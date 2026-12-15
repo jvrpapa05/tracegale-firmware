@@ -4,6 +4,18 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.5 (2026-12-15)
+
+What to do to move from rc.4: [docs/firmware/upgrading.md](docs/firmware/upgrading.md). Nothing in firmware.
+
+- **Deploying from CI.** Two GitHub Actions, `actions/deploy` and `actions/status`, upload each build and roll it out to a
+  cohort of test devices, such as a hardware-in-the-loop bench, with a deploy token: a server credential that belongs to a
+  project, reaches only the cohorts it names, does nothing but work with releases and rollouts, and expires. Neither action
+  waits for devices: your tests decide what a pass is. A workflow to copy is `actions/examples/tracegale-deploy.yml`, and
+  [Deploying from CI](docs/firmware/ci.md) explains the setup, with a checklist for fitting the workflow to your firmware.
+- **Server:** deploy tokens, `"replace": true` when starting a rollout, and the server's certificate authority to download
+  from the web app.
+
 ## 1.0.0-rc.4 (2026-12-15)
 
 What to do to move from rc.3: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
