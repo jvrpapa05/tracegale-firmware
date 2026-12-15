@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for tracegale_deploy.py that need no server. server/test/e2e_compose.py runs it against a real one."""
+
+import contextlib
+import io
+import json
+import os
+import ssl
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import tracegale_deploy as td
+
+
+class FakeApi:
+    """Answers as the server would, from a list of releases, and records what was asked."""
+
+    def __init__(self, releases, rollouts=()):
+        self.releases = releases
+        self.rollouts = list(rollouts)
+        self.calls = []
+        self.base = "https://fleet.test:8444"
+
+    def call(self, method, path, body=None, content_type=None, ok=None):
+        self.calls.append((method, path, json.loads(body) if body and content_type == "application/json" else None))
+        if method == "POST" and path.startswith("/api/v1/releases"):
+            return 201, {"release": self.releases[0]}
+        if method == "GET" and path == "/api/v1/releases":
+            return 200, {"releases": self.releases}
+        if method == "GET" and path.startswith("/api/v1/releases/"):
+            return 200, {"release": self.releases[0], "rollouts": self.rollouts}
+        if method == "POST" and path == "/api/v1/rollouts":
+            return 201, {"rollout": {"id": 9, "percent": 100}, "devices_matching": 2}
+        if method == "DELETE":
+            return 204, {}
+        raise AssertionError(f"unexpected {method} {path}")
+
+
+def release(id, token=7, hardware="board", live=0):
+    return {"id": id, "version": f"1.0.{id}", "hardware": hardware, "size": 10, "deploy_token_id": token, "live_rollouts": live}
+
+
+def run(argv, env=None):
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, env or {}, clear=False), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = td.main(argv)
+    return code, out.getvalue() + err.getvalue()
+
+
+class Arguments(unittest.TestCase):
+    def test_the_server_must_be_https(self):
+        code, text = run(["--server", "http://fleet.test", "status", "--rollout", "1"], {"TRACEGALE_DEPLOY_TOKEN": "tgd_x"})
+        self.assertEqual(code, 1)
+        self.assertIn("https://", text)
+
+    def test_the_token_comes_from_the_environment(self):
+        code, text = run(["--server", "https://fleet.test", "status", "--rollout", "1"], {"TRACEGALE_DEPLOY_TOKEN": ""})
+        self.assertEqual(code, 1)
+        self.assertIn("TRACEGALE_DEPLOY_TOKEN", text)
+
+    def test_errors_are_annotations_in_github_actions(self):
+        code, text = run(["--server", "ftp://x", "status", "--rollout", "1"], {"GITHUB_ACTIONS": "true", "TRACEGALE_DEPLOY_TOKEN": "t"})
+        self.assertEqual(code, 1)
+        self.assertTrue(text.startswith("::error::Tracegale:"), text)
+
+    def test_a_missing_image_says_which_file_to_upload(self):
+        with mock.patch.object(td, "Api", lambda *a: FakeApi([release(1)])):
+            code, text = run(["--server", "https://fleet.test", "deploy", "--image", "/nonexistent.bin", "--hardware", "b"],
+                             {"TRACEGALE_DEPLOY_TOKEN": "t"})
+        self.assertEqual(code, 1)
+        self.assertIn("zephyr.signed.bin", text)
+
+
+class Certificates(unittest.TestCase):
+    def test_an_untrusted_certificate_isnt_tried_again_and_says_what_to_pass(self):
+        error = ssl.SSLCertVerificationError(1, "certificate verify failed")
+        error.verify_message = "unable to get local issuer certificate"
+        api = td.Api("https://fleet.test", "t")
+        with mock.patch.object(td.urllib.request, "urlopen", side_effect=td.urllib.error.URLError(error)) as opened:
+            with self.assertRaises(td.Failed) as raised:
+                api.call("GET", "/api/v1/rollouts")
+        self.assertEqual(opened.call_count, 1)
+        self.assertIn("server-ca", str(raised.exception))
+
+
+class Deploy(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.image = Path(self.dir.name) / "zephyr.signed.bin"
+        self.image.write_bytes(b"image")
+        self.outputs = Path(self.dir.name) / "outputs"
+        self.outputs.write_text("")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def deploy(self, api, *extra):
+        with mock.patch.object(td, "Api", lambda *a: api):
+            return run(["--server", "https://fleet.test", "deploy", "--image", str(self.image), "--hardware", "board", *extra],
+                       {"TRACEGALE_DEPLOY_TOKEN": "t", "GITHUB_OUTPUT": str(self.outputs)})
+
+    def test_a_rollout_replaces_the_last_one_and_gives_its_ids(self):
+        api = FakeApi([release(3)])
+        code, text = self.deploy(api, "--cohort", "bench")
+        self.assertEqual(code, 0, text)
+        started = [c for c in api.calls if c[1] == "/api/v1/rollouts"]
+        self.assertEqual(started[0][2], {"release_id": 3, "cohort": "bench", "percent": 100, "replace": True})
+        self.assertIn("rollout-id=9\n", self.outputs.read_text())
+        self.assertIn("rollout-url=https://fleet.test:8444/rollouts/9\n", self.outputs.read_text())
+
+    def test_keep_others_leaves_earlier_rollouts(self):
+        api = FakeApi([release(3)])
+        self.deploy(api, "--cohort", "bench", "--keep-others", "--percent", "20")
+        started = [c for c in api.calls if c[1] == "/api/v1/rollouts"]
+        self.assertEqual(started[0][2]["replace"], False)
+        self.assertEqual(started[0][2]["percent"], 20)
+
+    def test_without_a_cohort_it_only_uploads(self):
+        api = FakeApi([release(3)])
+        code, _ = self.deploy(api)
+        self.assertEqual(code, 0)
+        self.assertFalse([c for c in api.calls if c[1] == "/api/v1/rollouts"])
+
+    def test_old_releases_of_its_own_are_deleted_past_the_newest_few(self):
+        # Newest first: 9 is this upload. 5 has a live rollout, 4 is another token's, 3 is other hardware's.
+        releases = [release(9), release(8), release(7), release(6), release(5, live=1), release(4, token=1), release(3, hardware="other"),
+                    release(2), release(1)]
+        api = FakeApi(releases)
+        code, text = self.deploy(api, "--keep", "3")
+        self.assertEqual(code, 0, text)
+        deleted = sorted(int(c[1].rsplit("/", 1)[1]) for c in api.calls if c[0] == "DELETE")
+        self.assertEqual(deleted, [1, 2, 6])
+
+    def test_a_release_a_person_uploaded_isnt_pruned_for(self):
+        api = FakeApi([release(9, token=None), release(8, token=None)])
+        self.deploy(api, "--keep", "1")
+        self.assertFalse([c for c in api.calls if c[0] == "DELETE"])
+
+
+if __name__ == "__main__":
+    unittest.main()

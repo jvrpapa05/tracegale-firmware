@@ -30,6 +30,8 @@ supports: 1,642 of 1,662 board configurations build `CONFIG_TRACEGALE=y` ([board
 - **HTTPS or MQTT** over the connection your application already has: Ethernet, Wi-Fi or cellular, or the modem of Nordic's
   nRF91 series. Tracegale never turns networking on itself.
 - **Credentials given at runtime**, never compiled in: one image serves every device.
+- **Deploys from CI:** GitHub Actions that upload each build and roll it out to your test devices, with a token limited to
+  their cohort ([Deploying from CI](docs/firmware/ci.md)).
 
 ## Add it to your application
 

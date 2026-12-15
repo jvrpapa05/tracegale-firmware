@@ -82,6 +82,7 @@ The firmware side is in `docs/firmware/README.md`.
 | Remove someone | **Accounts**, then **Disable**. They're logged out, and their API tokens stop working |
 | Forgotten password | Another administrator disables and re-adds them, or on the server: `docker compose exec server /tracegale reset-password <username>` |
 | An API token without the web view | `docker compose exec server /tracegale create-api-token <username> <name>` |
+| Let CI deploy firmware | A **deploy token**, under **Updates**, **Deploy tokens**, made by an administrator: it can only upload releases and roll them out to the cohorts it names. See "Deploy tokens" under "Updates" |
 
 Passwords need at least 12 characters, and are stored with Argon2id. After 10 wrong passwords an account waits 15 minutes, and
 each address can try only 10 logins a minute. Sessions last 12 hours.
@@ -263,11 +264,27 @@ marks its releases as not checked. Their running rollouts carry on, so end them 
 | `POST /api/v1/releases?hardware=<name>&note=<text>` | Upload a signed image as the body. 201, or 200 with `already_uploaded` |
 | `GET /api/v1/releases`, `GET /api/v1/releases/<id>` | List the releases, or one with its rollouts |
 | `DELETE /api/v1/releases/<id>` | Delete a release. 409 while a rollout of it is running or paused |
-| `POST /api/v1/rollouts` with `{"release_id", "cohort", "percent"}` | Start a rollout. An empty cohort means every device |
+| `POST /api/v1/rollouts` with `{"release_id", "cohort", "percent", "replace"}` | Start a rollout. An empty cohort means every device. With `"replace": true`, the other running or paused rollouts of the same hardware to the same cohort end once it has started |
 | `GET /api/v1/rollouts`, `GET /api/v1/rollouts/<id>` | List the rollouts, or one with its devices and their results |
 | `POST /api/v1/rollouts/<id>/percent` with `{"percent"}` | Change the percentage |
 | `POST /api/v1/rollouts/<id>/pause`, `.../resume`, `.../abort` | Pause, resume or end a rollout. 409 when its state doesn't allow it |
 | `POST /api/v1/devices/<id>/cohort` with `{"cohort"}` | Put a device in a cohort. An empty name takes it out |
+| `GET /api/v1/deploy-tokens`, `POST` with `{"name", "cohorts", "days"}` | List the project's deploy tokens, or make one, with an administrator's token. The token is in the answer, once. `days` is 30, 90, 180 or 365 |
+| `POST /api/v1/deploy-tokens/<id>/revoke` | Stop a deploy token at once |
+
+**Deploy tokens** are for CI that uploads each build and rolls it out to test devices by itself. One belongs to a project, not
+to a person, and starts with `tgd_`. It can use only the release and rollout routes above, apart from the signing keys and
+cohort ones, and with limits:
+
+- It uploads only images signed with a registered key, even when no key is registered, when it uploads nothing.
+- It starts, changes and ends only rollouts to the cohorts it names, never to every device, and deletes only releases it
+  uploaded itself.
+- Every other route refuses it with 403, and it can't make or list deploy tokens.
+- It expires after the days chosen, and stops at once when revoked or expired, with 401. It has no `?project=`: it works in
+  its own project only.
+
+What it does is in the audit log, under "deploy token" and its name, with no account. Its uploads show "deploy token" and its
+name as **Uploaded by**. GitHub Actions that use it, and a workflow to start from, are in `docs/firmware/ci.md`.
 
 Images are kept in the database, so a database backup includes them. The server keeps recently used images in memory, up to
 `TRACEGALE_IMAGE_CACHE_MB`, so that a fleet downloading one image doesn't read it from the database for every piece. Downloads

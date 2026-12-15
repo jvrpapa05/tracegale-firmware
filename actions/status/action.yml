@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+name: Tracegale rollout status
+description: >-
+  Reports what each device in a Tracegale rollout has done: installed, still downloading, or failed and why. It doesn't
+  wait, and doesn't fail the job for a device's outcome: your tests decide what a pass is, from its outputs or JSON.
+author: John Papa
+branding:
+  icon: activity
+  color: blue
+inputs:
+  server:
+    description: The server's admin address, such as https://fleet.example.com:8444.
+    required: true
+  token:
+    description: A deploy token, or an account's API token. Pass it from a secret.
+    required: true
+  server-ca:
+    description: The server's certificate authority (server-ca.pem) in PEM form, if the address doesn't use a public certificate.
+    required: false
+    default: ''
+  rollout-id:
+    description: The rollout, from the deploy action's rollout-id output.
+    required: true
+  json:
+    description: Write the whole answer, with every device, to this file.
+    required: false
+    default: tracegale-rollout.json
+outputs:
+  state:
+    description: The rollout's state, running, paused or ended.
+    value: ${{ steps.status.outputs.state }}
+  installed:
+    description: How many devices installed the release and run it.
+    value: ${{ steps.status.outputs.installed }}
+  offered:
+    description: How many are still downloading or about to.
+    value: ${{ steps.status.outputs.offered }}
+  failed:
+    description: How many gave up on it, after the server's retries.
+    value: ${{ steps.status.outputs.failed }}
+  reached:
+    description: How many devices the rollout has reached.
+    value: ${{ steps.status.outputs.reached }}
+runs:
+  using: composite
+  steps:
+    - id: status
+      shell: bash
+      env:
+        TRACEGALE_SERVER: ${{ inputs.server }}
+        TRACEGALE_DEPLOY_TOKEN: ${{ inputs.token }}
+        TRACEGALE_SERVER_CA: ${{ inputs.server-ca }}
+        TG_ROLLOUT: ${{ inputs.rollout-id }}
+        TG_JSON: ${{ inputs.json }}
+      run: |
+        python=$(command -v python3 || command -v python)
+        "$python" "$GITHUB_ACTION_PATH/../tracegale_deploy.py" status --rollout "$TG_ROLLOUT" --json "$TG_JSON"

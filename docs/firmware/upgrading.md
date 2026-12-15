@@ -17,6 +17,27 @@ Then do a pristine build (`west build -p always ...`), since Kconfig defaults ch
 page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
 backup first and migrates the database by itself.
 
+## From 1.0.0-rc.4 to 1.0.0-rc.5
+
+Nothing to change in firmware. This release adds deploying from CI.
+
+### New, if you want it
+
+- **Deploying from CI.** Your CI can upload each build and roll it out to a cohort of test devices, with a deploy token and
+  the GitHub Actions `actions/deploy` and `actions/status`. See [Deploying from CI](ci.md), which has a workflow to copy and
+  a checklist for fitting it to your firmware.
+
+### The server
+
+- Database version 13. `server/upgrade.sh` migrates it.
+- **Updates**, **Deploy tokens** is new, for administrators. An account's API tokens are unchanged, and still work for scripts.
+- `POST /api/v1/rollouts` takes an optional `"replace": true`. Without it, nothing changes.
+- The web app offers the server's certificate authority as `server-ca.pem`, under **Updates**, **From a build machine**.
+
+### After upgrading, check
+
+- **Updates** links to **Deploy tokens**, and an administrator can make one.
+
 ## From 1.0.0-rc.3 to 1.0.0-rc.4
 
 ### You may need to change

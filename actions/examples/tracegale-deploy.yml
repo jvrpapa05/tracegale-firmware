@@ -1,0 +1,114 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+#
+# Builds the firmware on every push to main, signs it with a key from the repository's secrets, and rolls it out to the
+# devices in one Tracegale cohort, such as a hardware-in-the-loop bench. Copy it to .github/workflows/ in your firmware's
+# repository, and change the lines marked CHANGE. docs/firmware/ci.md explains each part.
+#
+# Secrets and variables, under the repository's Settings, Secrets and variables, Actions:
+#   secret   TRACEGALE_DEPLOY_TOKEN  a deploy token, from the server's Updates, Deploy tokens page
+#   secret   MCUBOOT_SIGNING_KEY     the PEM private key that only your test devices' bootloader trusts
+#   variable TRACEGALE_SERVER        the server's admin address, such as https://fleet.example.com:8444
+#   variable TRACEGALE_SERVER_CA     server-ca.pem's contents, if that address doesn't use a public certificate
+name: Build and deploy to the test bench
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and the newest wins: an older build still running is cancelled.
+concurrency:
+  group: tracegale-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BOARD: nrf52840dk/nrf52840        # CHANGE: your board target
+  APP: app                          # CHANGE: your application's folder, relative to the repository
+  HARDWARE: nrf52840dk/nrf52840     # CHANGE: what the devices report, CONFIG_TRACEGALE_HARDWARE (the board target unless set)
+  COHORT: test-bench                # CHANGE: the cohort your deploy token may reach
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: firmware
+          persist-credentials: false
+
+      # A west workspace from the repository's west.yml, with the Zephyr SDK. If you build in a container or on your own
+      # runner already, keep your steps instead of this one.
+      - uses: zephyrproject-rtos/action-zephyr-setup@cc223fe61661d8573c1cd3f95f72f90cce729ae9 # v1.0.16
+        with:
+          app-path: firmware
+          toolchains: arm-zephyr-eabi   # CHANGE: your board's toolchain
+
+      # The key reaches the disk only for this job, readable only by it, and is removed at the end.
+      - name: Signing key
+        env:
+          MCUBOOT_SIGNING_KEY: ${{ secrets.MCUBOOT_SIGNING_KEY }}
+        run: |
+          if [ -z "$MCUBOOT_SIGNING_KEY" ]; then
+            echo "::error::Add the MCUBOOT_SIGNING_KEY secret. Without your own key Tracegale builds without updates."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$MCUBOOT_SIGNING_KEY" > "$RUNNER_TEMP/signing-key.pem"
+
+      - name: Build
+        working-directory: firmware
+        run: |
+          west build -p always -b "$BOARD" "$APP" --sysbuild -- \
+            -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="\"$RUNNER_TEMP/signing-key.pem\""
+          # Tracegale says here whether updates are on: they're off with MCUboot's development key.
+          grep -q '^CONFIG_TRACEGALE_OTA=y' "build/$(basename "$APP")/zephyr/.config" || {
+            echo "::error::Tracegale's updates are off in this build. See docs/firmware/README.md, Over-the-air updates."
+            exit 1
+          }
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/signing-key.pem"
+
+      - name: Deploy to the test bench
+        id: deploy
+        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.5   # CHANGE: the Tracegale version you build with
+        with:
+          server: ${{ vars.TRACEGALE_SERVER }}
+          server-ca: ${{ vars.TRACEGALE_SERVER_CA }}
+          token: ${{ secrets.TRACEGALE_DEPLOY_TOKEN }}
+          image: firmware/build/${{ env.APP }}/zephyr/zephyr.signed.bin
+          hardware: ${{ env.HARDWARE }}
+          cohort: ${{ env.COHORT }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware-${{ steps.deploy.outputs.version }}
+          path: |
+            firmware/build/${{ env.APP }}/zephyr/zephyr.signed.bin
+            firmware/build/${{ env.APP }}/zephyr/zephyr.elf
+    outputs:
+      rollout-id: ${{ steps.deploy.outputs.rollout-id }}
+
+  # Optional: your hardware-in-the-loop tests, on a runner next to the bench. The deploy above doesn't wait for the
+  # devices, and the status step below reports what they did without failing the job: your tests decide what a pass is,
+  # which may well be a device that refused a bad image.
+  # bench-tests:
+  #   needs: build-and-deploy
+  #   runs-on: [self-hosted, test-bench]
+  #   steps:
+  #     - run: ./run-bench-tests.sh   # yours: wait for the devices as your tests need, then test them
+  #     - id: status
+  #       if: always()
+  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.5
+  #       with:
+  #         server: ${{ vars.TRACEGALE_SERVER }}
+  #         server-ca: ${{ vars.TRACEGALE_SERVER_CA }}
+  #         token: ${{ secrets.TRACEGALE_DEPLOY_TOKEN }}
+  #         rollout-id: ${{ needs.build-and-deploy.outputs.rollout-id }}
+  #     - run: echo "${{ steps.status.outputs.installed }} installed, ${{ steps.status.outputs.failed }} failed"

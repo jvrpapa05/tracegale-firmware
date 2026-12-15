@@ -65,8 +65,7 @@ A release is one signed image, for one kind of hardware.
   reason.
 - Upload the ELF file of the same build too, under **Symbol files**, so that its crashes can be decoded.
 
-To upload releases from your build machine instead, use an API token as [Upload symbol files](05-symbol-files.md) shows. On the
-**Updates** page, **From a build machine** has the command with your server's address filled in.
+To upload and roll out each build from your CI instead, see [From CI](#from-ci) below.
 
 ## Put test devices in a cohort
 
@@ -137,6 +136,31 @@ On the rollout's page:
 - **End rollout** stops it for good. It asks you to confirm first.
 
 ![Ending a rollout, and what that does.](images/rollout-abort.png)
+
+## From CI
+
+Your CI can upload each build and roll it out to your test devices by itself, such as a hardware-in-the-loop bench, with no
+files copied by hand. It uses a **deploy token**, which can only upload releases and roll them out to the cohorts it names.
+
+1. Put the test devices in a cohort of their own, such as `test-bench`, as [above](#put-test-devices-in-a-cohort).
+2. Give those devices' bootloader a signing key of their own, and register its public half under **Signing keys**. Your CI
+   signs with that key, so a build that leaks from CI can't run on any other device. Keep your products' key offline.
+3. Open **Updates**, **Deploy tokens**, and choose **New deploy token**. Name the pipeline, enter the cohort, and choose how
+   long it lasts. An administrator does this.
+4. Copy the token into your repository's secrets as `TRACEGALE_DEPLOY_TOKEN`, and the page's other values into its variables.
+   The page shows the step to add to your workflow.
+
+![A new deploy token's page, with the secrets and the workflow step.](images/deploy-token-created.png)
+
+Each build then uploads its image and starts a rollout to the cohort, which ends the previous build's. The step finishes
+once the rollout has started: it doesn't wait for the devices. A later step can read what each device did, and your tests
+decide what a pass is. A ready-made GitHub Actions workflow, and how to fit it to your firmware, are in Tracegale's
+`docs/firmware/ci.md`.
+
+- **A deploy token can't** reach a device outside its cohorts, read devices, crashes or logs, register keys, or upload an
+  image no registered key signed.
+- **Everything it does** is in the **Audit log** under its name, such as *deploy token firmware CI*.
+- **It expires.** Make a new one before then. Revoke one at once if it leaks: what it started keeps running until you end it.
 
 ## When a release turns out bad
 

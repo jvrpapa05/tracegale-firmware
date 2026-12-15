@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+name: Tracegale deploy
+description: >-
+  Uploads a signed firmware image to a Tracegale server and rolls it out to a cohort of devices, such as a test bench.
+  Finishes once the rollout has started, without waiting for the devices.
+author: John Papa
+branding:
+  icon: upload-cloud
+  color: blue
+inputs:
+  server:
+    description: The server's admin address, such as https://fleet.example.com:8444.
+    required: true
+  token:
+    description: A deploy token, from the server's Updates, Deploy tokens page. Pass it from a secret.
+    required: true
+  server-ca:
+    description: The server's certificate authority (server-ca.pem) in PEM form, if the address doesn't use a public certificate.
+    required: false
+    default: ''
+  image:
+    description: The signed image, build/<app>/zephyr/zephyr.signed.bin.
+    required: true
+  hardware:
+    description: The hardware name the devices report (CONFIG_TRACEGALE_HARDWARE, the board target unless you set it).
+    required: true
+  cohort:
+    description: The cohort to roll it out to; one the token names. Leave empty to upload only.
+    required: false
+    default: ''
+  percent:
+    description: How much of the cohort, from 1 to 100.
+    required: false
+    default: '100'
+  note:
+    description: Shown with the release on the server.
+    required: false
+    default: 'Built by ${{ github.repository }} at ${{ github.sha }}'
+  replace:
+    description: End earlier rollouts of this hardware to the cohort, so the devices get only the newest build.
+    required: false
+    default: 'true'
+  keep:
+    description: Keep the token's newest N releases for this hardware and delete older ones no rollout uses; 0 keeps all.
+    required: false
+    default: '5'
+outputs:
+  release-id:
+    description: The release's ID on the server.
+    value: ${{ steps.deploy.outputs.release-id }}
+  version:
+    description: The image's version, from its MCUboot header.
+    value: ${{ steps.deploy.outputs.version }}
+  rollout-id:
+    description: The rollout's ID, for the status action. Empty if nothing was rolled out.
+    value: ${{ steps.deploy.outputs.rollout-id }}
+  rollout-url:
+    description: The rollout's page on the server.
+    value: ${{ steps.deploy.outputs.rollout-url }}
+runs:
+  using: composite
+  steps:
+    - id: deploy
+      shell: bash
+      # Inputs reach the script through the environment, never pasted into the command, so no value can run as shell.
+      env:
+        TRACEGALE_SERVER: ${{ inputs.server }}
+        TRACEGALE_DEPLOY_TOKEN: ${{ inputs.token }}
+        TRACEGALE_SERVER_CA: ${{ inputs.server-ca }}
+        TG_IMAGE: ${{ inputs.image }}
+        TG_HARDWARE: ${{ inputs.hardware }}
+        TG_COHORT: ${{ inputs.cohort }}
+        TG_PERCENT: ${{ inputs.percent }}
+        TG_NOTE: ${{ inputs.note }}
+        TG_REPLACE: ${{ inputs.replace }}
+        TG_KEEP: ${{ inputs.keep }}
+      run: |
+        args=(deploy --image "$TG_IMAGE" --hardware "$TG_HARDWARE" --percent "$TG_PERCENT" --note "${TG_NOTE:0:200}" --keep "$TG_KEEP")
+        if [ -n "$TG_COHORT" ]; then args+=(--cohort "$TG_COHORT"); fi
+        if [ "$TG_REPLACE" != "true" ]; then args+=(--keep-others); fi
+        python=$(command -v python3 || command -v python)
+        "$python" "$GITHUB_ACTION_PATH/../tracegale_deploy.py" "${args[@]}"
