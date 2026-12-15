@@ -4,7 +4,10 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
-## Unreleased
+## 1.0.0-rc.3 (2026-12-15)
+
+What to do to move from rc.2: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
 
 Fixes from two developers' reports: an ESP32-S2 with Wi-Fi and MQTT, and an nRF52840 whose SIMCom SIM7600 modem is a custom
 transport. Thank you to both.

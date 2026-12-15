@@ -201,6 +201,9 @@ class Site:
         for report in reports:
             self.pages[f"docs/reports/{report.name}"] = "reports/index.md" if report.name == "README.md" else f"reports/{report.name}"
         self.write("boards.md", self.rewrite_links((self.repo / "docs/firmware/boards.md").read_text(), "docs/firmware/boards.md", "boards.md"))
+        self.pages["docs/firmware/upgrading.md"] = "upgrading.md"
+        self.write("upgrading.md", self.rewrite_links((self.repo / "docs/firmware/upgrading.md").read_text(), "docs/firmware/upgrading.md",
+                                                      "upgrading.md"))
         entries = []
         for report in reports:
             page = self.pages[f"docs/reports/{report.name}"]
@@ -264,6 +267,7 @@ def main():
         ("How it works", ['"concepts/how-it-works.md"']),
         ("Reference", reference),
         ("Boards", '"boards.md"'),
+        ("Upgrading", '"upgrading.md"'),
         ("Test reports", reports),
     ])
     config = (source / "zensical.toml").read_text().replace("\n#@NAV@\n", "\n" + nav + "\n")

@@ -22,7 +22,8 @@ Tracegale uses the connection your application already has, and never turns on n
           path: modules/lib/tracegale
     ```
 
-    Zephyr finds the module by itself. For products, pin `revision` to a release tag.
+    Zephyr finds the module by itself. For products, pin `revision` to a release tag. Moving to a newer one:
+    [Upgrading Tracegale](upgrading.md).
 
     **If the manifest isn't yours,** as when you build against an nRF Connect SDK installed by `nrfutil sdk-manager` or VS Code,
     don't edit the SDK's `west.yml`: a reinstall loses the change. Instead, keep Tracegale in your application's own
@@ -30,7 +31,7 @@ Tracegale uses the connection your application already has, and never turns on n
 
     ```
     git submodule add https://github.com/jvrpapa05/tracegale-firmware modules/tracegale
-    git -C modules/tracegale checkout v1.0.0-rc.2
+    git -C modules/tracegale checkout v1.0.0-rc.3
     west build -b <board> -- -DZEPHYR_EXTRA_MODULES=$PWD/modules/tracegale
     ```
 

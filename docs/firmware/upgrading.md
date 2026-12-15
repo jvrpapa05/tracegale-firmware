@@ -1,0 +1,89 @@
+# Upgrading Tracegale
+
+What to do to move from one version to the next. Each section starts from the version before it. To skip versions, read
+every section on the way, oldest first. [CHANGELOG.md](../../CHANGELOG.md) lists everything that changed; this page is only
+what you need to do or check.
+
+**How to move to a version:** point your workspace at its tag, then fetch and rebuild.
+
+- With west: set `revision: v1.0.0-rc.3` (for example) on Tracegale's project in `west.yml`, then `west update`.
+- As a git submodule: `git -C modules/tracegale fetch --tags && git -C modules/tracegale checkout v1.0.0-rc.3`, then
+  commit the submodule.
+
+Then do a pristine build (`west build -p always ...`), since Kconfig defaults change between versions.
+
+**Firmware and server go together, in either order.** A device and a server of different versions work together within
+1.x: the messages between them only gain fields. A feature that needs both, such as a download's progress on the rollout's
+page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
+backup first and migrates the database by itself.
+
+## From 1.0.0-rc.2 to 1.0.0-rc.3
+
+Most applications need no change. Check the points that match yours.
+
+### You may need to change
+
+- **Your application reads the reset cause itself** with `hwinfo_get_reset_cause()` and clears it. Tracegale now reads and
+  clears it before `main()`, so your code would find 0. Either call `tracegale_reset_cause()` for the bits Tracegale read,
+  or set `CONFIG_TRACEGALE_RESET_REASON_CLEAR=n` and pass your reading to `tracegale_set_reset_cause()`.
+- **You provide `tracegale_update_restart()` and return without restarting for `TRACEGALE_RESTART_REVERT`.** It used to be
+  called once; it's now called again every minute until the device restarts. If your code counts the calls, or treats a
+  second call as an error, change it. The guide's example in "Updates and your application" handles both reasons.
+- **Your custom transport has buffers of a fixed size.** Nothing changed in `CONFIG_TRACEGALE_MAX_MESSAGE`, but check that
+  the buffers follow it: its default is 1,024 bytes with updates on.
+- **Your custom transport keeps credentials of its own,** such as in a modem's file system. Add the new optional `erase`
+  member of `struct tg_transport`, so `tracegale erase` removes them there too. Until you do, the modem keeps the private
+  key after an erase. A transport defined with designated initializers compiles unchanged.
+- **Your application uses Tracegale's internal headers** to ask whether the device is provisioned (`tg_store_ready()`). Use
+  the public `tracegale_provisioned()` instead, and drop `src/` from your include path.
+
+### Behaviour that changes by itself
+
+Nothing to do, unless you relied on the old behaviour.
+
+- **TLS memory.** Mbed TLS now takes its memory from the C library's heap, as it does without Tracegale. Before, adding
+  Tracegale turned on a fixed Mbed TLS heap for the whole application, which on some setups was only 512 bytes and broke
+  every connection. If you had set `CONFIG_MBEDTLS_ENABLE_HEAP=n` as a workaround, you can keep it or remove it. A build
+  whose Mbed TLS heap is on and under 12,000 bytes now stops, and says what to set.
+- **`tracegale commit` is stricter.** It loads the credentials the way TLS will, and refuses ones Mbed TLS can't use, which
+  rc.2 accepted and then failed at connect. A device provisioned with good credentials isn't affected.
+- **`tracegale_check_in()`** returns `-TRACEGALE_ERR_NOT_PROVISIONED` at once on a device with nothing to connect with,
+  rather than after its timeout, and joins an attempt already under way rather than starting a second.
+- **Crash reports on Xtensa** (ESP32, ESP32-S2, ESP32-S3) are now off by default, since the server can't decode their
+  backtraces. Cortex-M and RISC-V are unchanged.
+- **Logs:** `CONFIG_TRACEGALE_LOGS_MESSAGES_PER_CHECK_IN` sets the number of log messages per check-in, 8 as before.
+- **The first failure to connect after a start** is logged at info level, not as a warning.
+
+### Over-the-air updates
+
+- **A new image's trial** (`CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S`) counts from when the application first has its link, on
+  a device with `CONFIG_TRACEGALE_LINK_UP_AT_BOOT=n`, instead of from the start. If you set
+  `CONFIG_TRACEGALE_OTA_CONFIRM=n` only to stop good images being reverted on such a link, you can turn it back on.
+- **Without Tracegale's thread** (`CONFIG_TRACEGALE_AUTOSTART=n`), Tracegale now loads its stored state before `main()`
+  (`CONFIG_TRACEGALE_LOAD_AT_BOOT`), so the trial starts at boot. That initializes settings storage before `main()`. If your
+  settings backend needs your own code to run first, such as external flash your application powers, set
+  `CONFIG_TRACEGALE_LOAD_AT_BOOT=n` and call `tracegale_provisioned()` once it's ready.
+- **The second slot is erased as the download goes,** 32 KB at a time, and its end is erased before MCUboot is asked to
+  try the image. Set `CONFIG_TRACEGALE_OTA_ERASE_STEP=0` for the old behaviour, all of it first.
+- **`tracegale_update_pause(true)`** now waits until a write in progress has finished, which can take as long as one flash
+  erase. Don't call it where you can't wait that long, such as with interrupts locked; from an interrupt it returns at once,
+  as before.
+- **If you also update through MCUmgr,** call `tracegale_update_pause(true)` and then the new `tracegale_update_abandon()`
+  before an MCUmgr upload starts.
+- **A download interrupted by an upgrade continues.** A device that was partway through a download on rc.2 carries on from
+  the same place after it runs rc.3.
+- **Settings storage** gains three small values, `tracegale/ota_erased`, `tracegale/ota_head` and `tracegale/ota_wait`, besides
+  `tracegale/ota`. Make sure the settings partition has room for a few dozen more bytes.
+- **Size:** updates cost about 2 KB more flash and 117 bytes more RAM.
+
+### The server
+
+- Database version 12. `server/upgrade.sh` migrates it.
+- A rollout's page shows each device's download progress, for devices on any firmware version.
+- Starting a rollout that would reach no device now asks first, in the web app. The API is unchanged.
+
+### After upgrading, check
+
+- `tracegale status` on one device: it checks in, and names its last error and reset reason.
+- On a device with updates: roll a new version out to it, and watch the progress lines at each tenth of the image and the
+  percentage on the rollout's page.
