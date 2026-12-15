@@ -298,6 +298,11 @@ static void erase_slot(uint8_t area)
 	flash_area_close(fa);
 }
 
+void slot_erase(uint8_t area)
+{
+	erase_slot(area);
+}
+
 void scribble(uint8_t area, size_t at, const uint8_t *data, size_t len)
 {
 	const struct flash_area *fa = open_area(area);
@@ -436,6 +441,10 @@ void device_reset(const uint8_t *running, size_t len)
 	erase_slot(SLOT1);
 	scribble(SLOT0, 0, running, len);
 	(void)settings_delete(RECORD_NAME);
+	(void)settings_delete("tracegale/ota_wait");
+	(void)settings_delete("tracegale/ota_erased");
+	(void)settings_delete("tracegale/ota_head");
+	tracegale_link_set(true);
 	bootloader_refuses = false;
 	device_restart();
 	/* A trial that an earlier test left behind ends before this test starts. */

@@ -2,8 +2,9 @@
  * SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
  * SPDX-License-Identifier: Apache-2.0
  *
- * Where TLS finds the device's credentials. Zephyr's TLS credentials by default (cred_tls.c), or a modem's own storage when the
- * modem does TLS itself (cred_nrf_modem.c). The store calls these with its lock held.
+ * Where Tracegale's own TLS finds the device's credentials: Zephyr's TLS credentials by default (cred_tls.c), or the nRF91's
+ * modem (cred_nrf_modem.c). Internal: the store calls these only for Tracegale's HTTPS and MQTT bindings, never for a custom
+ * transport, which has erase() in include/tracegale/transport.h instead. The store calls them with its lock held.
  */
 
 #ifndef TG_CRED_H_
@@ -29,9 +30,7 @@ int tg_cred_install(const uint8_t cred[TRACEGALE_CREDENTIAL_COUNT][CONFIG_TRACEG
  * @brief Called after tg_cred_install() worked, with the store's copy of the private key.
  *
  * Where the link keeps the key for good, replace it with something that isn't the key, and set *len, so no copy stays in the
- * store's memory or settings storage. A backend that must write the key at every session, such as one whose modem forgets
- * it at power-off, leaves it as it is: the key then stays in settings storage, in plain flash unless the application
- * encrypts it. That is the same as with Zephyr's own TLS.
+ * store's memory or settings storage. Zephyr's TLS credentials need the key itself, and leave it.
  */
 void tg_cred_forget_key(uint8_t key[CONFIG_TRACEGALE_CRED_MAX_SIZE], uint16_t *len);
 

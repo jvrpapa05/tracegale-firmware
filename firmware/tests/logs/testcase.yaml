@@ -3,6 +3,8 @@
 
 tests:
   tracegale.logs:
+    extra_args:
+      - EXTRA_CONF_FILE=exclude.conf
     platform_allow:
       - native_sim
       - qemu_cortex_m3
@@ -11,7 +13,7 @@ tests:
       - native_sim
   tracegale.logs.deferred:
     extra_args:
-      - EXTRA_CONF_FILE=deferred.conf
+      - EXTRA_CONF_FILE=deferred.conf;exclude.conf
     platform_allow:
       - native_sim
       - qemu_cortex_m3
@@ -19,7 +21,7 @@ tests:
       - native_sim
   tracegale.logs.small:
     extra_args:
-      - EXTRA_CONF_FILE=small.conf
+      - EXTRA_CONF_FILE=small.conf;exclude.conf
     platform_allow:
       - native_sim
     integration_platforms:

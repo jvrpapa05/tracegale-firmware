@@ -2495,7 +2495,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 434704,
-  "ram": null,
+  "ram": 96752,
   "settings_off": false
  },
  {
@@ -2523,7 +2523,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 516384,
-  "ram": null,
+  "ram": 120128,
   "settings_off": false
  },
  {
@@ -2537,7 +2537,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 355620,
-  "ram": null,
+  "ram": 179248,
   "settings_off": false
  },
  {
@@ -2558,7 +2558,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 355620,
-  "ram": null,
+  "ram": 179248,
   "settings_off": false
  },
  {
@@ -2572,7 +2572,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 357348,
-  "ram": null,
+  "ram": 184000,
   "settings_off": false
  },
  {
@@ -2677,7 +2677,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 458800,
-  "ram": null,
+  "ram": 194304,
   "settings_off": false
  },
  {
@@ -2691,7 +2691,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 458800,
-  "ram": null,
+  "ram": 194304,
   "settings_off": false
  },
  {
@@ -2726,7 +2726,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 419780,
-  "ram": null,
+  "ram": 188472,
   "settings_off": false
  },
  {
@@ -2754,7 +2754,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 423268,
-  "ram": null,
+  "ram": 200292,
   "settings_off": false
  },
  {
@@ -2796,7 +2796,7 @@
   "link": "Ethernet",
   "whose": "",
   "flash": 421892,
-  "ram": null,
+  "ram": 205628,
   "settings_off": false
  },
  {
@@ -2817,7 +2817,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 434912,
-  "ram": null,
+  "ram": 96768,
   "settings_off": false
  },
  {
@@ -4574,7 +4574,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 419940,
-  "ram": null,
+  "ram": 188452,
   "settings_off": false
  },
  {
@@ -9642,7 +9642,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 419780,
-  "ram": null,
+  "ram": 188472,
   "settings_off": false
  },
  {
@@ -9677,7 +9677,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 419780,
-  "ram": null,
+  "ram": 188472,
   "settings_off": false
  },
  {
@@ -12624,7 +12624,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 434704,
-  "ram": null,
+  "ram": 96752,
   "settings_off": false
  },
  {
@@ -12764,7 +12764,7 @@
   "link": "Wi-Fi",
   "whose": "",
   "flash": 419812,
-  "ram": null,
+  "ram": 188600,
   "settings_off": false
  },
  {

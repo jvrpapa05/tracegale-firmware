@@ -124,6 +124,9 @@ bool in_slot(uint8_t area, size_t at, const uint8_t *data, size_t len);
 /* @return true if the slot is blank from there to its end. */
 bool blank_from(uint8_t area, size_t at);
 
+/* Erases a whole slot, as another updater would before writing it. */
+void slot_erase(uint8_t area);
+
 /* Writes bytes into a slot, at a multiple of 8. */
 void scribble(uint8_t area, size_t at, const uint8_t *data, size_t len);
 

@@ -6,8 +6,8 @@ numbers are stable. `detail` adds the system's error number, an HTTP status or t
 | Code | Name | Meaning | Detail | What to check |
 |---|---|---|---|---|
 | 1 | `NOT_PROVISIONED` | The server or a credential is missing | None | Provision the device, including all three credentials |
-| 2 | `DNS` | The server's name didn't resolve | Resolver error | The name, and that the application has DNS (`CONFIG_DNS_RESOLVER`) |
-| 3 | `CONNECT` | No TCP connection | `errno` | That the application's network is up, the address and port, and any firewall |
+| 2 | `DNS` | The server's name didn't resolve | Resolver error: see [Common details](#common-details) | The name, and that the application has DNS (`CONFIG_DNS_RESOLVER`) |
+| 3 | `CONNECT` | No connection, or Zephyr's TLS socket couldn't be set up | `errno`: see [Common details](#common-details) | That the application's network is up, the address and port, and any firewall. Detail 22 is usually TLS that couldn't load the credentials |
 | 4 | `TLS` | TLS failed | `errno`. `ECONNABORTED` is a failed handshake, and its number differs by platform: 103 on `native_sim`, 113 on Cortex-M | That the device has the server's CA, and that the certificate names the host you provisioned. The device's certificate must be from the server's CA, and credentials must be DER. On Zephyr v3.7, a refused connection can also show as this |
 | 5 | `SEND` | The connection failed during a message | Negative `errno` | The link, and the server's logs for the message ID |
 | 6 | `TIMEOUT` | No reply in time | Negative `errno` | The link, and `CONFIG_TRACEGALE_TIMEOUT_MS` |
@@ -18,7 +18,26 @@ numbers are stable. `detail` adds the system's error number, an HTTP status or t
 | 11 | `STORAGE` | Credentials couldn't be stored or used | None | Settings storage, and `CONFIG_TLS_MAX_CREDENTIALS_NUMBER`. On the nRF91 series, the modem refuses new credentials, and refuses to erase them, while its link is up |
 | 12 | `BAD_ARGUMENT` | A provisioning value is invalid | None | The value given |
 | 13 | `REFUSED` | Over MQTT, the broker refused the connection or the subscription | The broker's CONNACK code, or 128 for a refused subscription | Code 5 is a certificate the broker doesn't accept: one that isn't from the device CA, or has been revoked. 128 means the broker's access rules don't allow the device's own topics, which is a server setup fault |
-| 14 | `IDENTITY` | Over MQTT, the device's certificate names no identity | None | The certificate's common name must be the device's ID, as the server issues it. Only letters, digits, `-` and `_`, up to 36 characters |
+| 14 | `IDENTITY` | Over MQTT, the device's certificate names no identity | None | The certificate's common name must be the device's ID, as the server issues it. Only letters, digits, `-` and `_`, up to 39 characters |
+| 15 | `WAITING_FOR_APPROVAL` | An enrolling device is waiting for someone to approve it on the server | None | The device's page in the web app. It asks again by itself |
+
+`tracegale status` shows each code's name beside it, such as `last error: 3 (connect), detail 22`.
+
+### Common details
+
+The detail is the number Zephyr gave, as these builds number them; `native_sim` uses the host's numbers, which differ for
+some.
+
+| Error | Detail | What it usually means |
+|---|---|---|
+| 2 `DNS` | -11 | No network yet: the resolver had no interface to ask. Normal just after start-up, before Wi-Fi or cellular is up, and it clears by itself |
+| 2 `DNS` | -2 | The name doesn't exist |
+| 2 `DNS` | -3 | The resolver didn't answer in time |
+| 3 `CONNECT` | 22 | Zephyr's TLS couldn't load the credentials, and says nothing else. Most often Mbed TLS ran out of memory: `CONFIG_MBEDTLS_HEAP_SIZE` too small, or the C library's heap full. Since 1.0.0-rc.3, `tracegale commit` loads the credentials the same way, and says which one fails, and the build refuses a heap under 12,000 bytes |
+| 3 `CONNECT` | 12 | Out of memory, as above |
+| 3 `CONNECT` | 111 | Refused: nothing listens on that port, or a firewall said no |
+| 3 `CONNECT` | 116 | Timed out: the address isn't reachable, or a firewall drops the packets |
+| 3 `CONNECT` | 114, 118 | No route: the network is down, or the address is on no network the device has |
 
 ## Crash uploads
 

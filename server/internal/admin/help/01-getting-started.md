@@ -25,19 +25,28 @@ docker compose exec server /tracegale setup-code
 
 ## Find your way around
 
-After you log in, the **Overview** shows your fleet's health at a glance: how many devices are online, how many crashes came in this
-week, how many issues they make, and whether any crashes are waiting to be decoded. Each tile opens the list behind it.
+After you log in, the **Overview** shows your fleet's vital signs at a glance: how many devices are online, the share that didn't
+crash, how many crashes came in, and whether any are waiting to be decoded, then charts by day of devices, logs and crashes. Each
+number opens the list behind it, and the pills at the top right choose the period.
 
-![The Overview. The tiles across the top summarise the last 7 days.](images/overview.png)
+![The Overview. The numbers across the top summarise the last 14 days.](images/overview.png)
+
+The sidebar on the left lists the sections, in two groups. On a phone, the menu button at the top left opens it.
 
 | Section | What it's for |
 |---|---|
-| **Devices** | Add devices, see which are online, and open one to see its details and crashes |
+| **Overview** | The fleet's health at a glance |
+| **Devices** | See which devices are online, and open one for its details, crashes, logs, metrics and updates |
 | **Issues** | Crashes grouped by cause, with backtraces |
+| **Logs** and **Metrics** | What devices logged and measured |
+| **Updates** | Send signed firmware to devices, a few at a time |
 | **Symbol files** | Each firmware build's ELF file, which Tracegale needs to decode that build's crashes |
-| **Accounts** | Add or disable the people who can log in |
+| **Enrollment keys** | Let devices add themselves on first boot |
+| **Members** and **Audit log** | For administrators: who can log in, and every change anyone made |
+| **Get started** | Steps to connect your first device, with commands to copy |
 | **Help** | These guides |
 
-Your username, at the top right, opens your account: your password, and API tokens for build machines.
+The search box at the top finds a device by name or ID; press `/` to jump to it. Your name, at the top right, opens a menu:
+your account, with your password and API tokens for build machines; the theme, light, dark or your system's; and Log out.
 
 Next: [Add a device](02-add-device.md).

@@ -129,7 +129,9 @@ struct tracegale_status {
 	uint32_t next_attempt_s;
 	/** The reset reason reported to the server. See docs/protocol/README.md. */
 	uint32_t reset_reason;
-	/** Least free stack the Tracegale thread has had, in bytes. Needs CONFIG_INIT_STACKS, or it reads 0. */
+	/** Least free stack the Tracegale thread has had, in bytes; without it, that the threads which called
+	 *  tracegale_check_in() had after an attempt. Needs CONFIG_INIT_STACKS, or it reads 0.
+	 */
 	uint32_t stack_free;
 	/** Size of a stored crash not yet sent, in bytes, or 0. */
 	uint32_t crash_pending;
@@ -139,7 +141,10 @@ struct tracegale_status {
 	enum tracegale_update_state update_state;
 	/** How the last update ended, or TRACEGALE_UPDATE_NO_RESULT. Kept through restarts. */
 	enum tracegale_update_result update_result;
-	/** Bytes of the new image downloaded so far, and its size. Both 0 when no image is being downloaded. */
+	/** Bytes of the new image downloaded so far, and its size. Both 0 when no image is being downloaded. After a restart
+	 *  in the middle of a download, update_offset reads 0 until the download continues, since only then does Tracegale
+	 *  look in the slot for where it stopped.
+	 */
 	uint32_t update_offset;
 	uint32_t update_total;
 	/** Metric reports the server has acknowledged since boot. Always 0 without CONFIG_TRACEGALE_METRICS. */
@@ -210,6 +215,32 @@ int tracegale_enroll(const char *token);
  */
 int tracegale_set_serial(const char *serial);
 
+/**
+ * @brief The hardware's reset cause bits, as Zephyr's hwinfo_get_reset_cause() gives them (RESET_PIN, RESET_WATCHDOG and so on).
+ *
+ * Tracegale reads them early in boot and, with CONFIG_TRACEGALE_RESET_REASON_CLEAR, clears the hardware's, so an application
+ * that needs the cause reads it here instead. On Nordic's chips, which set no bit after a power-on reset, it gives RESET_POR.
+ *
+ * @return 0, or -ENOTSUP if the board can't tell, or CONFIG_TRACEGALE_RESET_REASON is off.
+ */
+int tracegale_reset_cause(uint32_t *bits);
+
+/**
+ * @brief Give Tracegale the reset cause, for an application that reads it itself, or knows better, such as from a bootloader.
+ *
+ * @p bits are Zephyr's hwinfo reset cause bits. Call it early, before the first check-in reports the cause.
+ */
+void tracegale_set_reset_cause(uint32_t bits);
+
+/**
+ * @brief Whether the device has a server and credentials to connect with.
+ *
+ * Loads them from settings storage first if Tracegale hasn't yet, so it's right from early in boot: an application can ask
+ * before lending a link, or before offering its own "check in now". An enrolling device isn't provisioned until it has its
+ * certificate.
+ */
+bool tracegale_provisioned(void);
+
 /** @brief Ask for an attempt now, instead of waiting for the next one. It doesn't wait: see tracegale_check_in(). */
 void tracegale_connect_now(void);
 
@@ -217,16 +248,17 @@ void tracegale_connect_now(void);
  * @brief Make one attempt now, and wait until it has finished.
  *
  * For a link the application turns on only for a moment, such as a modem it powers for a check-in: call this while the link
- * is up, and turn the link off when it returns. The attempt is one that starts after the call, whatever else is under way, and
- * it's made even while tracegale_link_set(false) holds the schedule back. It sends what's waiting, as a scheduled
- * check-in does.
+ * is up, and turn the link off when it returns. If an attempt is already under way, it waits for that one and returns its
+ * result, rather than making a second straight after; otherwise it makes one, even while tracegale_link_set(false) holds the
+ * schedule back. It sends what's waiting, as a scheduled check-in does.
  *
  * With CONFIG_TRACEGALE_AUTOSTART, Tracegale's thread makes the attempt, and this waits for it up to @p timeout. Without it,
  * the attempt runs on the calling thread and @p timeout isn't used: each message is bounded by CONFIG_TRACEGALE_TIMEOUT_MS.
  * Never call it from Tracegale's own thread, such as from tracegale_update_restart().
  *
- * @return 0 if the attempt worked, -TRACEGALE_ERR_TIMEOUT if it hadn't finished in time, or the attempt's negative
- *         tracegale_error, as in tracegale_status.last_error.
+ * @return 0 if the attempt worked; -TRACEGALE_ERR_NOT_PROVISIONED at once if there's nothing to attempt with;
+ *         -TRACEGALE_ERR_TIMEOUT if it hadn't finished in time; or the attempt's negative tracegale_error, as in
+ *         tracegale_status.last_error.
  */
 int tracegale_check_in(k_timeout_t timeout);
 
@@ -256,6 +288,31 @@ void tracegale_get_status(struct tracegale_status *status);
 void tracegale_update_pause(bool pause);
 
 /**
+ * @brief Give up a partly downloaded image, or one waiting to be installed, and leave the second slot to the application.
+ *
+ * For firmware that has another way to update, such as MCUmgr, writing the same slot. Call tracegale_update_pause(true)
+ * first, so that no new download begins, then this before the other updater starts writing. It returns once no write of
+ * Tracegale's is in progress, which can take as long as one flash write or erase. An image waiting to be installed is no
+ * longer installed at the next restart. The server isn't told, and may offer the image again once updates are allowed.
+ * Not from an interrupt.
+ *
+ * @return 0, or -TRACEGALE_ERR_STORAGE if the slot or settings storage can't be written. Always 0 without
+ *         CONFIG_TRACEGALE_OTA.
+ */
+int tracegale_update_abandon(void);
+
+/**
+ * @brief Called after each piece of an update is written. Applications can provide their own; Tracegale's does nothing.
+ *
+ * For an application that shows progress, or allows its link more time while an image is really arriving. It's called on
+ * the thread that runs the check-in, so it mustn't block. Tracegale also logs a line at each tenth of the image.
+ *
+ * @param offset Bytes of the image in the slot so far.
+ * @param total The image's size.
+ */
+void tracegale_update_progress(uint32_t offset, uint32_t total);
+
+/**
  * @brief Called when Tracegale wants the device restarted for an update. Applications can provide their own.
  *
  * Tracegale's own version restarts the device at once. An application that must finish something first provides this
@@ -263,7 +320,8 @@ void tracegale_update_pause(bool pause);
  *
  * - for TRACEGALE_RESTART_INSTALL, it's called again after each check-in, and the new image is installed at the next
  *   restart, whatever causes it;
- * - for TRACEGALE_RESTART_REVERT, it isn't called again, and the previous image comes back at the next restart.
+ * - for TRACEGALE_RESTART_REVERT, it's called again every minute, and the previous image comes back at the next restart,
+ *   whatever causes it.
  *
  * It's called on Tracegale's thread to install, and on the system work queue to revert, so it mustn't block for long.
  */

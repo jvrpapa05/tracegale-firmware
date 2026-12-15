@@ -28,10 +28,14 @@
 #endif
 #include "core.h"
 #include "der.h"
+#if defined(TG_CRED_CHECK_TLS)
+#include "cred_check.h"
+#endif
 #if defined(CONFIG_TRACEGALE_ENROLL)
 #include "enroll.h"
 #endif
 #include "store.h"
+#include "transport.h"
 
 LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 
@@ -212,8 +216,18 @@ static int use_pending(void)
 	return 0;
 }
 
+/* Loading happens once, by whichever comes first: Tracegale's thread, or the application asking tracegale_provisioned(). */
+static K_MUTEX_DEFINE(load_lock);
+static bool loaded;
+
 void tg_store_load(void)
 {
+	k_mutex_lock(&load_lock, K_FOREVER);
+	if (loaded) {
+		k_mutex_unlock(&load_lock);
+		return;
+	}
+	loaded = true;
 #if defined(CONFIG_SETTINGS)
 	int rc = settings_subsys_init();
 
@@ -222,6 +236,7 @@ void tg_store_load(void)
 	}
 	if (rc != 0) {
 		LOG_ERR("Can't load stored settings: %d", rc);
+		k_mutex_unlock(&load_lock);
 		return;
 	}
 #if defined(CONFIG_TRACEGALE_CRASH_KEEP)
@@ -236,6 +251,13 @@ void tg_store_load(void)
 	}
 	k_mutex_unlock(&lock);
 #endif
+	k_mutex_unlock(&load_lock);
+}
+
+bool tracegale_provisioned(void)
+{
+	tg_store_load();
+	return tg_store_ready();
 }
 
 void tg_store_attempt_begin(void)
@@ -405,6 +427,39 @@ size_t tg_store_pending_len(enum tracegale_credential type)
 	return type < TRACEGALE_CREDENTIAL_COUNT ? pending.cred_len[type] : 0;
 }
 
+#if defined(TG_CRED_CHECK_TLS)
+/* The credentials entered since the last commit, loaded as TLS will load them. */
+static int check_with_tls(void)
+{
+	const char *which = "";
+	const uint8_t *in[TRACEGALE_CREDENTIAL_COUNT];
+
+	for (int i = 0; i < TRACEGALE_CREDENTIAL_COUNT; i++) {
+		in[i] = (changed & BIT(i)) && pending.cred_len[i] > 0 ? pending.cred[i] : NULL;
+	}
+	/* A key that isn't DER is a modem's marker, which the modem itself checked. */
+	if (in[TRACEGALE_CREDENTIAL_DEVICE_KEY] != NULL &&
+	    tg_der_whole(pending.cred[TRACEGALE_CREDENTIAL_DEVICE_KEY], pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_KEY]) != 0) {
+		in[TRACEGALE_CREDENTIAL_DEVICE_KEY] = NULL;
+	}
+	int rc = tg_cred_check_tls(in[TRACEGALE_CREDENTIAL_CA], pending.cred_len[TRACEGALE_CREDENTIAL_CA], in[TRACEGALE_CREDENTIAL_DEVICE_CERT],
+				   pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_CERT], in[TRACEGALE_CREDENTIAL_DEVICE_KEY],
+				   pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_KEY], &which);
+
+	if (rc != 0) {
+		LOG_ERR("TLS can't load the %s: Mbed TLS error -0x%04x. If every credential fails, Mbed TLS's heap may be too "
+			"small: see CONFIG_MBEDTLS_HEAP_SIZE in docs/firmware/README.md", which, (unsigned int)-rc);
+		return -TRACEGALE_ERR_BAD_ARGUMENT;
+	}
+	return 0;
+}
+#else
+static int check_with_tls(void)
+{
+	return 0;
+}
+#endif
+
 /*
  * Checks the credentials entered since the last commit, before anything is stored: each must be one whole DER element, and
  * the key must belong to the certificate. A piece pasted twice or left out is caught here, rather than as a TLS failure.
@@ -424,7 +479,7 @@ static int check_changed(void)
 	    pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_CERT] == 0 || pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_KEY] == 0 ||
 	    tg_der_whole(pending.cred[TRACEGALE_CREDENTIAL_DEVICE_KEY], pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_KEY]) != 0) {
 		/* Nothing to compare, or the key is a modem's marker, whose key the modem already checked against a certificate. */
-		return 0;
+		return check_with_tls();
 	}
 	if (tg_der_cert_public_key(pending.cred[TRACEGALE_CREDENTIAL_DEVICE_CERT], pending.cred_len[TRACEGALE_CREDENTIAL_DEVICE_CERT],
 				   &cert_key, &cert_key_len) != 0) {
@@ -443,7 +498,7 @@ static int check_changed(void)
 		LOG_ERR("The private key doesn't belong to the device certificate");
 		return -TRACEGALE_ERR_BAD_ARGUMENT;
 	}
-	return 0;
+	return check_with_tls();
 }
 
 /* An MQTT device given the HTTPS port, or the reverse, fails with only a connect error, so it's said here. */
@@ -492,6 +547,16 @@ int tracegale_provision_erase(void)
 	k_mutex_lock(&lock, K_FOREVER);
 	ready = false;
 	rc = tls_erase();
+	/* A link that keeps credentials of its own, such as a modem's file system, removes them too. */
+	const struct tg_transport *transport = tg_transport_get();
+
+	if (transport->erase != NULL) {
+		int erased = transport->erase();
+
+		if (erased != 0 && rc == 0) {
+			rc = erased;
+		}
+	}
 	memset(&active, 0, sizeof(active));
 	memset(&pending, 0, sizeof(pending));
 	changed = 0;

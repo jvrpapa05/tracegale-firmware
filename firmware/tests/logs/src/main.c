@@ -14,6 +14,7 @@
 
 #include "core.h"
 #include "fake.h"
+#include "quiet.h"
 #include "logs.h"
 
 LOG_MODULE_REGISTER(test, LOG_LEVEL_DBG);
@@ -278,6 +279,27 @@ ZTEST(logs, test_every_record_survives_the_buffer_wrapping)
 			zassert_equal(r[i]->text_len, 6 + (expected * 7) % 60);
 		}
 	}
+}
+
+ZTEST(logs, test_excluded_modules_stay_on_the_device)
+{
+	bool excluded = false, kept = false;
+
+	if (strlen(CONFIG_TRACEGALE_LOGS_EXCLUDE) == 0) {
+		ztest_test_skip();
+	}
+	log_excluded();
+	log_not_excluded();
+	check_in();
+	for (int m = 0; m < srv.messages; m++) {
+		for (int i = 0; i < srv.msg[m].count; i++) {
+			excluded |= strcmp(srv.msg[m].rec[i].module, "quiet_two") == 0;
+			kept |= strcmp(srv.msg[m].rec[i].module, "quiet") == 0 &&
+				strcmp(srv.msg[m].rec[i].text, "For the server") == 0;
+		}
+	}
+	zassert_false(excluded, "a module in CONFIG_TRACEGALE_LOGS_EXCLUDE was sent");
+	zassert_true(kept, "a module whose name is only part of an excluded one was left out");
 }
 
 ZTEST_SUITE(logs, NULL, NULL, fake_before, NULL, NULL);

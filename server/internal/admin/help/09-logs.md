@@ -24,7 +24,7 @@ the options.
 
 ## Search
 
-**Logs** in the menu shows the newest records first. Search for any part of a message, choose a level and a device, and
+**Logs** in the sidebar shows the newest records first, under a chart of them by level over the period. Search for any part of a message, choose a level and a device, and
 pick a period above the list.
 
 ![The Logs page, searched for one device's warnings and errors.](images/logs.png)

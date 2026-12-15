@@ -56,13 +56,13 @@ can't change your own role. **Remove** takes someone out of this organization on
 ## Add a project
 
 On **Members**, under **Projects**, give the project a name and a short name, such as `pumps`, which scripts use to name it
-and which never changes. Then switch to it at the top of the page, and add its devices from **Devices**.
+and which never changes. Then switch to it in the project card at the top of the sidebar, and add its devices from **Devices**.
 
 A server administrator adds organizations from **Organizations**, each with its first project.
 
 ## See who did what
 
-**Audit log**, at the top of **Members**, lists every change anyone made, newest first: logins, failed logins, accounts and
+**Audit log**, in the sidebar under **Members**, lists every change anyone made, newest first: logins, failed logins, accounts and
 roles, devices, symbol files, coredump downloads, signing keys, releases and rollouts. Each has the account, the time, what it
 was done to, and the address it came from. Filter by account or action. Events are kept for 400 days.
 
@@ -87,7 +87,7 @@ That gives the account a new temporary password and logs it out everywhere.
 
 ## Your own password
 
-Choose your username at the top right, then **Change password**. Your other browsers are logged out. If you suspect someone else
+Choose your name at the top right, then **Your account**, then **Change password**. Your other browsers are logged out. If you suspect someone else
 used your account, choose **Log out everywhere else** too.
 
 Next: [Reach Tracegale from outside](11-remote-access.md).

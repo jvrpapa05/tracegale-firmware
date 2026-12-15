@@ -44,7 +44,7 @@ couldn't send then arrive later, in its next report.
 
 ## The whole fleet
 
-**Metrics** in the menu shows every metric across all devices. For a reading, the line is the fleet's average, and the
+**Metrics** in the sidebar shows every metric across all devices. For a reading, the line is the fleet's average, and the
 shaded band runs from the lowest value any device reported to the highest. For a counter, each column is the fleet's total.
 
 ![The fleet's metrics for the last 7 days.](images/metrics.png)

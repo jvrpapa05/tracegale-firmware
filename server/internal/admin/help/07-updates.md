@@ -84,6 +84,12 @@ A rollout offers one release to the devices you choose.
 8. Choose the release. To send it to your test devices first, enter their cohort. Leave **Cohort** empty for every device.
 9. Enter the percentage of those devices to offer it to, and choose **Start rollout**.
 
+If no device has reported the release's hardware in that cohort yet, the form says so before it starts anything, and lists
+the cohorts that do have that hardware. Change the cohort, or choose **Start anyway** for devices that haven't checked in
+yet.
+
+![A rollout that would reach no device: the form says so, and lists the cohorts with that hardware.](images/rollout-no-match.png)
+
 ![Starting a rollout: the release, who gets it, and how many of them.](images/rollout-new.png)
 
 Each device is offered the update at its next check-in. It downloads the image, restarts into it, and reports the result.
@@ -103,7 +109,9 @@ Below, each device has its own row, with the result it last reported.
 
 | Status | Meaning |
 |---|---|
-| **Offered** | The device has been told about the update, and is downloading it or waiting to restart |
+| **Offered** | The device has been told about the update, and hasn't started downloading it yet |
+| **Downloading, 40%** | How much of the image the device has, updated at each tenth. A slow link takes minutes: about 1 to 2 KB a second over cellular or MQTT |
+| **Downloaded** | The device has the whole image, and is waiting to restart into it |
 | **Trying again** | A try failed, and the device is offered the image again |
 | **Installed** | The device runs the new firmware, and has reached the server with it |
 | **Failed** | It failed three times, or in a way that trying again can't fix. The device isn't offered this rollout's image again |

@@ -42,9 +42,18 @@ static void fake_close(void)
 {
 }
 
+static atomic_t erased;
+
+static int fake_erase(void)
+{
+	atomic_inc(&erased);
+	return 0;
+}
+
 const struct tg_transport *tg_transport_get(void)
 {
-	static const struct tg_transport transport = {.open = fake_open, .exchange = fake_exchange, .close = fake_close};
+	static const struct tg_transport transport = {
+		.open = fake_open, .exchange = fake_exchange, .close = fake_close, .erase = fake_erase};
 
 	return &transport;
 }
@@ -66,6 +75,17 @@ static bool wait_for(enum tracegale_state wanted, int seconds)
 		k_msleep(100);
 	}
 	return false;
+}
+
+/* Ztest runs a suite's tests in the order of their names: this one first, before anything is provisioned. */
+ZTEST(link, test_a_device_not_provisioned_is_told_at_once)
+{
+	int64_t start = k_uptime_get();
+
+	zassert_false(tracegale_provisioned());
+	zassert_equal(tracegale_check_in(K_SECONDS(5)), -TRACEGALE_ERR_NOT_PROVISIONED);
+	zassert_true(k_uptime_get() - start < 500, "took %lld ms", k_uptime_get() - start);
+	zassert_equal(atomic_get(&opened), 0);
 }
 
 ZTEST(link, test_a_link_that_is_usually_off)
@@ -111,6 +131,29 @@ ZTEST(link, test_a_link_that_is_usually_off)
 	k_sleep(K_SECONDS(1));
 	zassert_equal(atomic_get(&opened), before + 1);
 	zassert_equal(now().state, TRACEGALE_STATE_IDLE);
+}
+
+/* After test_a_link_that_is_usually_off, with the link up. */
+ZTEST(link, test_an_attempt_under_way_is_joined)
+{
+	int before = atomic_get(&opened);
+
+	atomic_set(&open_delay_ms, 500);
+	tracegale_connect_now();
+	k_msleep(100);
+	zassert_ok(tracegale_check_in(K_SECONDS(5)));
+	atomic_set(&open_delay_ms, 0);
+	k_sleep(K_SECONDS(1));
+	zassert_equal(atomic_get(&opened), before + 1, "a second attempt was made straight after the first");
+}
+
+/* Last, by name. */
+ZTEST(link, test_erase_removes_the_links_own_credentials)
+{
+	zassert_true(tracegale_provisioned());
+	zassert_ok(tracegale_provision_erase());
+	zassert_equal(atomic_get(&erased), 1);
+	zassert_false(tracegale_provisioned());
 }
 
 ZTEST_SUITE(link, NULL, NULL, NULL, NULL, NULL);

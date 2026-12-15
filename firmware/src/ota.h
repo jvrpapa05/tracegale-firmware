@@ -18,6 +18,12 @@
 /** At boot, after settings are ready: works out what became of an update that was in progress. */
 void tg_ota_boot(void);
 
+/**
+ * The trial of a new image starts counting: at boot on a link that's up, or else when the application says its link is
+ * up or an attempt begins, whichever comes first. Called again, it does nothing.
+ */
+void tg_ota_trial_start(void);
+
 /** After the server accepted HELLO: a new image that can reach the server is confirmed, so MCUboot keeps it. */
 void tg_ota_connected(void);
 

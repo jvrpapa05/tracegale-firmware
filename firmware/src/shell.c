@@ -31,6 +31,29 @@
 
 static const char *const state_names[] = {"unprovisioned", "connecting", "idle", "backing off", "waiting for link"};
 
+
+/* The reset reasons of docs/protocol/README.md. */
+static const char *const reset_names[] = {"unknown", "power on", "reset pin", "software", "watchdog", "brownout", "debugger",
+					  "CPU lockup", "wake from low power"};
+
+static const char *name_of(const char *const names[], size_t count, unsigned int value)
+{
+	return value < count ? names[value] : "?";
+}
+
+/* The shell's own attempts are refused while the application says its link is down: on a link it powers, such as a modem,
+ * they could only fail, and the failure would stay in last_error.
+ */
+static bool link_refused(const struct shell *sh)
+{
+	if (tg_core_link_up()) {
+		return false;
+	}
+	shell_error(sh, "the application says its link is down, with tracegale_link_set(false); it checks in when the "
+			"application brings the link up");
+	return true;
+}
+
 static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 {
 	struct tracegale_status s;
@@ -49,12 +72,12 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 #endif
 	shell_print(sh, "attempts: %u", s.attempts);
 	shell_print(sh, "successes: %u", s.successes);
-	shell_print(sh, "last error: %d, detail %d", s.last_error, s.last_error_detail);
+	shell_print(sh, "last error: %d (%s), detail %d", s.last_error, tg_error_name(s.last_error), s.last_error_detail);
 	shell_print(sh, "last server error: %u", s.last_server_error);
 	shell_print(sh, "last message: %u", s.last_message_id);
 	shell_print(sh, "next attempt: %u s", s.next_attempt_s);
 	shell_print(sh, "stack free: %u", s.stack_free);
-	shell_print(sh, "reset reason: %u", s.reset_reason);
+	shell_print(sh, "reset reason: %u (%s)", s.reset_reason, name_of(reset_names, ARRAY_SIZE(reset_names), s.reset_reason));
 
 	const uint8_t *id;
 	size_t len = tg_build_id(&id);
@@ -168,6 +191,8 @@ static int cmd_cred(const struct shell *sh, size_t argc, char **argv)
 	}
 	if (strcmp(argv[2], "clear") == 0) {
 		tg_store_clear_pending(type);
+		/* A total like every other cred line, so a paste shows each credential starting again. */
+		shell_print(sh, "%s: 0 bytes", names[type]);
 		return 0;
 	}
 	if (base64_decode(decoded, sizeof(decoded), &len, argv[2], strlen(argv[2])) != 0) {
@@ -186,12 +211,41 @@ static int cmd_cred(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+/*
+ * The commands that follow carry a private key, or an enrollment token, and the terminal would keep them in its scroll-back.
+ * The shell echoes each character as "*" until commit or erase. The lines still reach the shell's history, in RAM until the
+ * device restarts.
+ */
+/* Tracegale's own flag, so commit never shows what an application hid itself, as with CONFIG_SHELL_START_OBSCURED. Zephyr v3.7
+ * has no shell_obscure_get() either.
+ */
+static bool hidden;
+
+static int cmd_hide(const struct shell *sh, size_t argc, char **argv)
+{
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+	hidden = true;
+	shell_obscure_set(sh, true);
+	shell_print(sh, "what you type is hidden until tracegale commit, erase or enroll");
+	return 0;
+}
+
+static void unhide(const struct shell *sh)
+{
+	if (hidden) {
+		hidden = false;
+		shell_obscure_set(sh, false);
+	}
+}
+
 static int cmd_commit(const struct shell *sh, size_t argc, char **argv)
 {
 	int rc = tracegale_provision_commit();
 
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
+	unhide(sh);
 	if (rc == -TRACEGALE_ERR_BAD_ARGUMENT) {
 		shell_error(sh, "error %d: a credential is incomplete, doubled, or the key doesn't match the certificate. "
 				"Check each cred total; the log says which", -rc);
@@ -211,6 +265,7 @@ static int cmd_erase(const struct shell *sh, size_t argc, char **argv)
 
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
+	unhide(sh);
 	if (rc != 0) {
 		shell_error(sh, "error %d", -rc);
 		return rc;
@@ -224,6 +279,7 @@ static int cmd_enroll(const struct shell *sh, size_t argc, char **argv)
 {
 	int rc = argc > 2 ? tracegale_set_serial(argv[2]) : 0;
 
+	unhide(sh);
 	if (rc != 0) {
 		shell_error(sh, "error %d: a serial is 1 to 64 printable characters, without spaces", -rc);
 		return rc;
@@ -239,20 +295,39 @@ static int cmd_enroll(const struct shell *sh, size_t argc, char **argv)
 }
 #endif
 
+/* Without Tracegale's thread, the shell's checkin runs the attempt on the shell's own thread, so only where that thread has
+ * a stack large enough for TLS.
+ */
+#if defined(CONFIG_TRACEGALE_AUTOSTART) || CONFIG_SHELL_STACK_SIZE >= 4096
+#define HAS_CHECKIN 1
+#endif
+
 static int cmd_connect(const struct shell *sh, size_t argc, char **argv)
 {
-	ARG_UNUSED(sh);
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
+#if !defined(CONFIG_TRACEGALE_AUTOSTART)
+	shell_error(sh, "this build has no Tracegale thread (CONFIG_TRACEGALE_AUTOSTART=n), so this does nothing: the "
+			"application checks in with tracegale_check_in()%s",
+		    IS_ENABLED(HAS_CHECKIN) ? ", and tracegale checkin makes one attempt on the shell's thread" : "");
+	return -ENOTSUP;
+#else
+	if (link_refused(sh)) {
+		return -ENETDOWN;
+	}
 	tracegale_connect_now();
 	return 0;
+#endif
 }
 
-#if defined(CONFIG_TRACEGALE_AUTOSTART)
+#if defined(HAS_CHECKIN)
 static int cmd_check_in(const struct shell *sh, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
+	if (link_refused(sh)) {
+		return -ENETDOWN;
+	}
 	int rc = tracegale_check_in(K_SECONDS(120));
 
 	if (rc != 0) {
@@ -316,6 +391,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_cmds,
 		      cmd_server, 2, 1),
 	SHELL_CMD_ARG(cred, NULL, "Add a piece of a credential, and check the total it reports: <ca|cert|key> <base64|clear>",
 		      cmd_cred, 3, 0),
+	SHELL_CMD_ARG(hide, NULL, "Hide what you type, such as a key or token, until commit, erase or enroll", cmd_hide, 1, 0),
 	SHELL_CMD_ARG(commit, NULL, "Use and store what was provisioned", cmd_commit, 1, 0),
 	SHELL_CMD_ARG(erase, NULL, "Forget the server and credentials", cmd_erase, 1, 0),
 #if defined(CONFIG_TRACEGALE_ENROLL)
@@ -323,7 +399,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_cmds,
 		      cmd_enroll, 2, 1),
 #endif
 	SHELL_CMD_ARG(connect, NULL, "Attempt now", cmd_connect, 1, 0),
-#if defined(CONFIG_TRACEGALE_AUTOSTART)
+#if defined(HAS_CHECKIN)
 	SHELL_CMD_ARG(checkin, NULL, "Attempt now, wait for it, and say how it went", cmd_check_in, 1, 0),
 #endif
 #if defined(CONFIG_TRACEGALE_LOGS)

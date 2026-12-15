@@ -27,7 +27,8 @@ they trust the CA and not this certificate.
 | 8444 | Administrators | This machine only |
 
 To reach the admin side from elsewhere, set `TRACEGALE_ADMIN_BIND`, and put it behind a firewall, a VPN or a reverse proxy with its own
-sign-on (see below). If no device uses MQTT, close port 8883 in your firewall, or set `TRACEGALE_MQTT_PORT` to bind it to this
+sign-on (see below). If you bind it to a LAN address, Docker must start after that address exists; see "Admin port gone after a
+reboot" below. If no device uses MQTT, close port 8883 in your firewall, or set `TRACEGALE_MQTT_PORT` to bind it to this
 machine only, such as `127.0.0.1:8883`.
 
 Browsers warn about the admin page, because the certificate comes from the server's own CA.
@@ -355,7 +356,8 @@ treatment:
   start of TLS (SNI), still passing the connection through untouched. Traefik calls this a TCP router with `HostSNI`. Tracegale's
   firmware sends the name it was provisioned with, so provision devices with the public name, not an address.
 - Set `TRACEGALE_ADMIN_BIND` to the LAN address the proxy reaches, and `TRACEGALE_TRUSTED_PROXY` to the proxy's address. Without
-  it, every administrator seems to come from the proxy, and they share one login rate limit.
+  it, every administrator seems to come from the proxy, and they share one login rate limit. Docker must then start after that
+  address exists, or the server is unreachable after a reboot; see "Admin port gone after a reboot".
 - If the proxy adds its own sign-on, let `/api/v1/symbols` through, so build machines can upload symbol files with their token.
   The web view's upload forms, at `/symbols` and `/releases`, need the same large-upload settings as the API's.
 - Uploads through a proxy are limited by its timeouts. Pangolin's is 30 minutes per request.
@@ -505,6 +507,46 @@ docker compose logs server
 ```
 
 Logs are JSON. Each device message logs its device and message ID, the same ID `tracegale status` shows on the device, and `device_events` stores it.
+
+### Admin port gone after a reboot
+
+When `TRACEGALE_ADMIN_BIND` is a LAN address, such as `192.168.1.20`, and the host gets that address from DHCP, Docker can restore
+the containers before the address arrives. nginx can't bind it, and Docker leaves nginx running with no network at all.
+
+**Symptom:** after a reboot, `docker compose ps` shows every container healthy, but nothing answers on 8443 or 8444, and nginx has
+no networks:
+
+```sh
+docker inspect tracegale-nginx-1 --format '{{json .NetworkSettings.Networks}} {{json .NetworkSettings.Ports}}'
+# {} {}    when it has gone wrong
+```
+
+nginx's health check only tests its configuration, so it still passes.
+
+**Fix:** recreate nginx. `docker compose restart nginx` does not help: it comes back with no network again.
+
+```sh
+docker compose up -d --force-recreate --no-deps nginx
+```
+
+**Prevent it:** make Docker start after the address exists. Docker's unit already waits for `network-online.target`, but on
+systemd-networkd hosts that target means nothing unless `systemd-networkd-wait-online` is enabled. Enable it, and limit it to the
+interface that carries the address, so it doesn't wait for Docker's own bridges:
+
+```ini
+# /etc/systemd/system/systemd-networkd-wait-online.service.d/override.conf
+[Service]
+ExecStart=
+ExecStart=/usr/lib/systemd/systemd-networkd-wait-online --interface=eth0 --ipv4 --timeout=30
+```
+
+```sh
+systemctl daemon-reload
+systemctl enable systemd-networkd-wait-online.service
+```
+
+With NetworkManager, enable `NetworkManager-wait-online.service` instead. A fixed address, such as a DHCP reservation or a static
+address, also makes it arrive sooner. Binding `0.0.0.0` avoids the race, but it opens the admin port on every interface.
 
 ## What each part can see
 

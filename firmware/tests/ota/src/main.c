@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/settings/settings.h>
 #include <zephyr/ztest.h>
 
 #include <tracegale/tracegale.h>
@@ -209,6 +210,12 @@ ZTEST(ota, test_a_write_cut_short_across_two_pages_is_erased)
 	zassert_true(36 * BLOCK < 2 * PAGE && 37 * BLOCK > 2 * PAGE);
 	scribble(SLOT1, image_start() + 36 * BLOCK, &next[36 * BLOCK], 2 * PAGE - 36 * BLOCK);
 	scribble(SLOT1, image_start() + 2 * PAGE, garbage, sizeof(garbage));
+	if (CONFIG_TRACEGALE_OTA_ERASE_STEP > 0) {
+		/* Before that write, the device had erased the third page and stored that it had. */
+		uint32_t erased = image_start() + 3 * PAGE;
+
+		zassert_ok(settings_save_one("tracegale/ota_erased", &erased, sizeof(erased)));
+	}
 
 	device_restart();
 	zassert_ok(checkin());
@@ -512,22 +519,175 @@ ZTEST(ota, test_the_running_image_is_not_downloaded)
 	zassert_true(in_slot(SLOT1, 0, garbage, sizeof(garbage)));
 }
 
-ZTEST(ota, test_the_whole_slot_is_erased_first)
+ZTEST(ota, test_every_page_is_erased_before_the_install)
 {
 	static const uint8_t blank[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 					  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	size_t far = slot_room() - 2 * PAGE;
 
-	/* Left by something else: at the start, and far behind where this image ends. */
+	/* Left by something else: at the start, just after where this image ends, and far behind it. */
 	scribble(SLOT1, 0, garbage, sizeof(garbage));
-	scribble(SLOT1, slot_room() - 2 * PAGE, garbage, sizeof(garbage));
+	scribble(SLOT1, image_start() + ROUND_UP(sizeof(next), PAGE), garbage, sizeof(garbage));
+	scribble(SLOT1, far, garbage, sizeof(garbage));
 	offer(next, sizeof(next), 5);
 	srv.drop_get_at = 2;
 	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
 	zassert_true(in_slot(SLOT1, image_start(), next, BLOCK));
-	zassert_true(blank_from(SLOT1, image_start() + BLOCK));
 	if (image_start() > 0) {
 		zassert_true(in_slot(SLOT1, 0, blank, sizeof(blank)));
 	}
+	if (CONFIG_TRACEGALE_OTA_ERASE_STEP == 0) {
+		zassert_true(blank_from(SLOT1, image_start() + BLOCK), "the whole slot is erased first");
+	} else {
+		zassert_true(in_slot(SLOT1, far, garbage, sizeof(garbage)), "far behind, it's erased later");
+	}
+
+	/* A power loss, and the download continues. What lies after the image doesn't confuse it. */
+	device_restart();
+	zassert_ok(checkin());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	zassert_true(in_slot(SLOT1, image_start(), next, sizeof(next)));
+	zassert_true(in_slot(SLOT1, far, blank, sizeof(blank)), "every page is erased before MCUboot is asked");
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_the_wait_counts_across_restarts)
+{
+	offer(next, sizeof(next), 5);
+	srv.corrupt_at = 5000;
+	zassert_ok(checkin());
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_DAMAGED);
+	srv.corrupt_at = -1;
+
+	/* A device that never runs as long as the wait in one go, such as one that browns out often, still gets through it. */
+	for (int i = 0; i < 3; i++) {
+		k_sleep(K_SECONDS(HOLD / 4));
+		device_restart();
+		zassert_ok(checkin());
+		zassert_equal(srv.checks, 1, "still waiting after %d restarts", i + 1);
+	}
+	k_sleep(K_SECONDS(HOLD / 4));
+	device_restart();
+	k_sleep(K_SECONDS(5));
+	zassert_ok(checkin());
+	zassert_equal(srv.checks, 2, "the time before each restart counts");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_the_trial_waits_for_a_link_that_is_down_at_boot)
+{
+	if (!swaps()) {
+		ztest_test_skip();
+	}
+	download_next();
+	/* The application keeps its link down until it has a use for it, which can be long after a start. */
+	tracegale_link_set(false);
+	device_restart();
+	zassert_equal(update_state(), TRACEGALE_UPDATE_TESTING);
+	k_sleep(K_SECONDS(TRIAL + 1));
+	zassert_equal(restarts.revert, 0, "a good image isn't reverted for a link it doesn't have yet");
+
+	tracegale_link_set(true);
+	zassert_ok(checkin());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+	k_sleep(K_SECONDS(TRIAL + 1));
+	zassert_equal(restarts.revert, 0);
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_INSTALLED);
+
+	/* When the link comes up and the image still can't reach the server, the trial counts from then. */
+	offer(other, sizeof(other), 6);
+	zassert_ok(checkin());
+	tracegale_link_set(false);
+	device_restart();
+	srv.offline = true;
+	k_sleep(K_SECONDS(TRIAL / 2));
+	tracegale_link_set(true);
+	k_sleep(K_SECONDS(TRIAL - 1));
+	zassert_equal(restarts.revert, 0);
+	k_sleep(K_SECONDS(2));
+	zassert_equal(restarts.revert, 1);
+}
+
+ZTEST(ota, test_abandon_a_partial_download)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 10;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(update_state(), TRACEGALE_UPDATE_DOWNLOADING);
+
+	/* The application's other updater takes the slot. */
+	tracegale_update_pause(true);
+	zassert_ok(tracegale_update_abandon());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+	slot_erase(SLOT1);
+	scribble(SLOT1, image_start(), other, sizeof(other));
+
+	/* Later, Tracegale's update starts over, rather than continue on the other image. */
+	tracegale_update_pause(false);
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, 0);
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_abandon_an_image_waiting_to_be_installed)
+{
+	download_next();
+	tracegale_update_pause(true);
+	zassert_ok(tracegale_update_abandon());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+	device_restart();
+	zassert_true(in_slot(SLOT0, 0, base, sizeof(base)), "MCUboot isn't asked to install it any more");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+	zassert_equal(restarts.install, 1);
+}
+
+ZTEST(ota, test_a_slot_another_updater_wrote_is_not_continued)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 30;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+
+	/* Something else rewrote the slot, without telling Tracegale, and the device restarted. */
+	slot_erase(SLOT1);
+	scribble(SLOT1, image_start(), other, sizeof(other));
+	device_restart();
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, 0, "the download starts over");
+	zassert_equal(srv.results, 0, "rather than end as damaged");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+static bool progress_watched;
+static int progress_calls;
+static uint32_t progress_last;
+
+void tracegale_update_progress(uint32_t offset, uint32_t total)
+{
+	if (!progress_watched) {
+		return;
+	}
+	zassert_equal(total, srv.total_len);
+	zassert_true(offset > progress_last);
+	progress_last = offset;
+	progress_calls++;
+}
+
+ZTEST(ota, test_progress)
+{
+	progress_calls = 0;
+	progress_last = 0;
+	progress_watched = true;
+	download_next();
+	progress_watched = false;
+	zassert_equal(progress_calls, GETS_NEXT, "once for each piece");
+	zassert_equal(progress_last, sizeof(next));
 }
 
 ZTEST(ota, test_image_not_confirmed_is_reverted)
@@ -548,8 +708,8 @@ ZTEST(ota, test_image_not_confirmed_is_reverted)
 	zassert_equal(restarts.revert, 0);
 	k_sleep(K_SECONDS(2));
 	zassert_equal(restarts.revert, 1, "Tracegale asks for a restart, so MCUboot brings the previous image back");
-	k_sleep(K_SECONDS(3 * TRIAL));
-	zassert_equal(restarts.revert, 1, "an application that puts it off isn't asked again");
+	k_sleep(K_SECONDS(180));
+	zassert_equal(restarts.revert, 4, "an application that puts it off is asked again every minute");
 	zassert_equal(restarts.install, 1);
 
 	device_restart();
@@ -686,7 +846,8 @@ ZTEST(ota, test_pause)
 	zassert_ok(checkin(), "a paused download isn't a failed check-in");
 	zassert_equal(srv.gets, 10, "it stops within one message");
 	zassert_equal(update_state(), TRACEGALE_UPDATE_DOWNLOADING);
-	zassert_equal(update_offset(), 10 * BLOCK);
+	zassert_equal(update_offset(), 9 * BLOCK, "the piece on its way when it paused isn't written");
+	zassert_true(blank_from(SLOT1, image_start() + 9 * BLOCK));
 	zassert_equal(srv.results, 0);
 
 	zassert_ok(checkin());
@@ -696,8 +857,8 @@ ZTEST(ota, test_pause)
 	srv.on_get = NULL;
 	tracegale_update_pause(false);
 	zassert_ok(checkin());
-	zassert_equal(srv.first_offset, 10 * BLOCK);
-	zassert_equal(srv.bytes_sent, sizeof(next));
+	zassert_equal(srv.first_offset, 9 * BLOCK);
+	zassert_equal(srv.bytes_sent, sizeof(next) + BLOCK);
 	device_restart();
 	expect_installed(next, sizeof(next), 5);
 }

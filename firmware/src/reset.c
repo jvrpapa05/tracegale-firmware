@@ -4,7 +4,10 @@
  */
 
 #include <zephyr/drivers/hwinfo.h>
+#include <zephyr/init.h>
 #include <zephyr/kernel.h>
+
+#include <tracegale/tracegale.h>
 
 #include "reset.h"
 
@@ -27,20 +30,52 @@ uint32_t tg_reset_reason_from_cause(uint32_t cause)
 	return 0;
 }
 
+/* The hardware's cause bits, read once at boot. Kept so the application can have them too, after Tracegale has cleared them. */
+static uint32_t cause;
+static bool known;
+
+/*
+ * Read early, before the application's main(), so the order no longer matters. Before, the thread read and cleared the cause
+ * when it first checked in, so an application reading it too got nothing, or cleared it first (found 2026-11-23).
+ */
+static int read_at_boot(void)
+{
+	uint32_t bits = 0;
+
+	/* Boards without support report this as an error, and the reason stays 0, meaning unknown. */
+	if (hwinfo_get_reset_cause(&bits) != 0) {
+		return 0;
+	}
+	/* Nordic's chips flag no source after a power-on reset, or a brownout, so nothing set there means power on. */
+	if (bits == 0 && IS_ENABLED(CONFIG_SOC_FAMILY_NORDIC_NRF)) {
+		bits = RESET_POR;
+	}
+	cause = bits;
+	known = true;
+	if (IS_ENABLED(CONFIG_TRACEGALE_RESET_REASON_CLEAR)) {
+		(void)hwinfo_clear_reset_cause();
+	}
+	return 0;
+}
+
+SYS_INIT(read_at_boot, POST_KERNEL, 0);
+
 uint32_t tg_reset_reason(void)
 {
-	static bool read;
-	static uint32_t reason;
+	return known ? tg_reset_reason_from_cause(cause) : 0;
+}
 
-	if (!read) {
-		uint32_t cause = 0;
-
-		read = true;
-		/* Boards without support report this as an error, and the reason stays 0, meaning unknown. */
-		if (hwinfo_get_reset_cause(&cause) == 0) {
-			reason = tg_reset_reason_from_cause(cause);
-			(void)hwinfo_clear_reset_cause();
-		}
+int tracegale_reset_cause(uint32_t *bits)
+{
+	if (!known) {
+		return -ENOTSUP;
 	}
-	return reason;
+	*bits = cause;
+	return 0;
+}
+
+void tracegale_set_reset_cause(uint32_t bits)
+{
+	cause = bits;
+	known = true;
 }

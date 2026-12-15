@@ -4,6 +4,11 @@ Tracegale was built for every board Zephyr v4.5.0 supports, with `scripts/board-
 running: a board listed as built compiles and links with Tracegale, and real hardware is tested separately (see
 [README.md](README.md)). Report: [the board survey](../reports/2026-11-15-board-survey.md).
 
+Building misses what only shows when the firmware runs. On an ESP32-S2, which built, `tracegale status` faulted reading
+the build ID, until 1.0.0-rc.3 moved it to where Espressif's chips can read flash; see
+[the report](../reports/2026-11-23-developer-feedback.md). A RAM figure on an Espressif chip is its data and its code
+in RAM together, which share the same memory; Wi-Fi then takes much of what's left, at run time.
+
 ## Summary
 
 | | Built | No v1 network | Too small or filtered | Errors | Total |
@@ -67,24 +72,24 @@ size means the linker reported none: `native_sim` runs on the host, and a few mu
 | emtrion | `emsbc_neon_cm7/stm32f769xx` | Ethernet | Built | 280,164 | 75,484 |
 | enjoydigital | `litex_vexiiriscv/litex_vexiiriscv` | Ethernet | No secure random numbers in upstream Zephyr: enable the chip's generator, or use the vendor's SDK |  |  |
 | enjoydigital | `litex_vexriscv/litex_vexriscv` | Ethernet | Built, settings off |  | 508,976 |
-| espressif | `esp32_devkitc/esp32/procpu` | Wi-Fi | Built | 434,704 |  |
-| espressif | `esp32_ethernet_kit/esp32/procpu` | Wi-Fi | Built | 516,384 |  |
-| espressif | `esp32c3_devkitc/esp32c3` | Wi-Fi | Built | 355,620 |  |
-| espressif | `esp32c3_devkitm/esp32c3` | Wi-Fi | Built | 355,620 |  |
-| espressif | `esp32c3_rust/esp32c3` | Wi-Fi | Built | 357,348 |  |
+| espressif | `esp32_devkitc/esp32/procpu` | Wi-Fi | Built | 434,704 | 96,752 |
+| espressif | `esp32_ethernet_kit/esp32/procpu` | Wi-Fi | Built | 516,384 | 120,128 |
+| espressif | `esp32c3_devkitc/esp32c3` | Wi-Fi | Built | 355,620 | 179,248 |
+| espressif | `esp32c3_devkitm/esp32c3` | Wi-Fi | Built | 355,620 | 179,248 |
+| espressif | `esp32c3_rust/esp32c3` | Wi-Fi | Built | 357,348 | 184,000 |
 | espressif | `esp32c5_devkitc/esp32c5/hpcore` | Wi-Fi | Built | 421,168 |  |
 | espressif | `esp32c61_devkitc/esp32c61` | Wi-Fi | Built | 421,024 |  |
 | espressif | `esp32c6_devkitc/esp32c6/hpcore` | Wi-Fi | Built | 420,676 |  |
 | espressif | `esp32h2_devkitm/esp32h2` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | espressif | `esp32p4_function_ev_board/esp32p4/hpcore` | Wi-Fi | Built | 490,452 |  |
 | espressif | `esp32p4x_function_ev_board/esp32p4/hpcore` | Wi-Fi | Built | 490,544 |  |
-| espressif | `esp32s2_devkitc/esp32s2` | Wi-Fi | Built | 458,800 |  |
-| espressif | `esp32s2_saola/esp32s2` | Wi-Fi | Built | 458,800 |  |
-| espressif | `esp32s3_devkitc/esp32s3/procpu` | Wi-Fi | Built | 419,780 |  |
-| espressif | `esp32s3_eye/esp32s3/procpu` | Wi-Fi | Built | 423,268 |  |
+| espressif | `esp32s2_devkitc/esp32s2` | Wi-Fi | Built | 458,800 | 194,304 |
+| espressif | `esp32s2_saola/esp32s2` | Wi-Fi | Built | 458,800 | 194,304 |
+| espressif | `esp32s3_devkitc/esp32s3/procpu` | Wi-Fi | Built | 419,780 | 188,472 |
+| espressif | `esp32s3_eye/esp32s3/procpu` | Wi-Fi | Built | 423,268 | 200,292 |
 | espressif | `esp8684_devkitm/esp32c2` | Wi-Fi | Built | 355,396 |  |
-| espressif | `esp_threadbr/esp32s3/procpu/ethernet` | Ethernet | Built | 421,892 |  |
-| espressif | `esp_wrover_kit/esp32/procpu` | Wi-Fi | Built | 434,912 |  |
+| espressif | `esp_threadbr/esp32s3/procpu/ethernet` | Ethernet | Built | 421,892 | 205,628 |
+| espressif | `esp_wrover_kit/esp32/procpu` | Wi-Fi | Built | 434,912 | 96,768 |
 | ezurio | `bl654_sensor_board/nrf52840` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | ezurio | `bl654_usb/nrf52840` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | ezurio | `bl654_usb/nrf52840/bare` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
@@ -105,7 +110,7 @@ size means the linker reported none: `native_sim` runs on the host, and a few mu
 | kincony | `kincony_kc868_a8/esp32/procpu` | Ethernet | Built | 502,768 |  |
 | m5stack | `m5stack_nanoc6/esp32c6/hpcore` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | m5stack | `m5stack_unitc6l/esp32c6/hpcore` | Wi-Fi | Built | 421,908 |  |
-| makerfabs | `matouch_mtro128g/esp32s3/procpu` | Wi-Fi | Built | 419,940 |  |
+| makerfabs | `matouch_mtro128g/esp32s3/procpu` | Wi-Fi | Built | 419,940 | 188,452 |
 | microchip | `pic32cx_sg41_cult/pic32cx1025sg41128` | Ethernet | Built | 270,588 | 74,472 |
 | microchip | `pic32cx_sg61_cult/pic32cx1025sg61128` | Ethernet | Built | 270,588 | 74,472 |
 | microchip | `sam_e54_xpro/atsame54p20a` | Ethernet | Built | 271,600 | 75,420 |
@@ -236,8 +241,8 @@ size means the linker reported none: `native_sim` runs on the host, and a few mu
 | ruiside | `art_pi/stm32h750xx` | Ethernet | Too small for the whole stack |  |  |
 | ruiside | `ra8p1_titan/r7ka8p1kflcac/cm85` | Ethernet | Built | 292,352 | 158,384 |
 | ruiside | `ra8p1_titan_mini/r7ka8p1kflcac/cm85` | Ethernet | Built | 288,928 | 117,568 |
-| seeed | `reterminal_e1001/esp32s3/procpu` | Wi-Fi | Built | 419,780 |  |
-| seeed | `reterminal_e1003/esp32s3/procpu` | Wi-Fi | Built | 419,780 |  |
+| seeed | `reterminal_e1001/esp32s3/procpu` | Wi-Fi | Built | 419,780 | 188,472 |
+| seeed | `reterminal_e1003/esp32s3/procpu` | Wi-Fi | Built | 419,780 | 188,472 |
 | seeed | `xiao_ble/nrf52840` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | seeed | `xiao_ble/nrf52840/sense` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | seeed | `xiao_esp32c5/esp32c5/hpcore` | Wi-Fi | Built | 421,280 |  |
@@ -295,8 +300,8 @@ size means the linker reported none: `native_sim` runs on the host, and a few mu
 | u-blox | `ubx_bmd380eval/nrf52840` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
 | u-blox | `ubx_evk_iris_w1@fidelix/rw612/ethernet` | Ethernet | Built | 523,964 | 104,344 |
 | u-blox | `ubx_evkninab3/nrf52840` |  | Its only network isn't Ethernet, Wi-Fi or cellular (Thread, IEEE 802.15.4 or a serial link), so it can't reach the server in v1 |  |  |
-| udoo | `udoo_key/esp32/procpu` | Wi-Fi | Built | 434,704 |  |
-| vicharak | `shrike_fi/esp32s3/procpu` | Wi-Fi | Built | 419,812 |  |
+| udoo | `udoo_key/esp32/procpu` | Wi-Fi | Built | 434,704 | 96,752 |
+| vicharak | `shrike_fi/esp32s3/procpu` | Wi-Fi | Built | 419,812 | 188,600 |
 | waveshare | `esp32p4_wifi6_dev_kit/esp32p4/hpcore` | Wi-Fi | Built | 490,656 |  |
 | waveshare | `waveshare_esp32p4_eth/esp32p4/hpcore` | Ethernet | Built | 490,372 |  |
 | wch | `ch32v307v_evt_r1/ch32v307` | Ethernet | Too small for the whole stack |  |  |

@@ -15,9 +15,16 @@ tests:
     extra_configs:
       - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
       - CONFIG_TRACEGALE_OTA_HOLD_S=100
-  # A mode in which the image starts at the beginning of the slot in every version.
+  # The slot erased a page at a time just ahead of the download, so most pages of a test image are erased late.
+  tracegale.ota.progressive:
+    extra_configs:
+      - CONFIG_TRACEGALE_OTA_ERASE_STEP=4096
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
+      - CONFIG_TRACEGALE_OTA_HOLD_S=100
+  # A mode in which the image starts at the beginning of the slot in every version, with the whole slot erased first.
   tracegale.ota.overwrite:
     extra_configs:
+      - CONFIG_TRACEGALE_OTA_ERASE_STEP=0
       - CONFIG_MCUBOOT_BOOTLOADER_MODE_OVERWRITE_ONLY=y
       - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
       - CONFIG_TRACEGALE_OTA_HOLD_S=100
@@ -28,3 +35,8 @@ tests:
       - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=0
       - CONFIG_TRACEGALE_OTA_DOWNGRADE=y
       - CONFIG_TRACEGALE_OTA_HOLD_S=0
+  # A download spread over several check-ins.
+  tracegale.ota.budget:
+    extra_configs:
+      - CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN=2000
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60

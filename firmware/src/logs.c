@@ -30,7 +30,7 @@
 #define CAPACITY       CONFIG_TRACEGALE_LOGS_BUFFER_SIZE
 #define MAX_RECORDS    256U
 #define MAX_MODULE     32U
-#define MAX_MESSAGES   8
+#define MAX_MESSAGES   CONFIG_TRACEGALE_LOGS_MESSAGES_PER_CHECK_IN
 /* The outer array, version, type, an ID of up to 5 bytes, and the body's map. */
 #define ENVELOPE_SIZE  9U
 
@@ -323,7 +323,9 @@ int tg_logs_send(const struct tg_transport *transport, uint8_t *buf, size_t cap,
 		/* Not at start-up, where the random generator may not be ready. Records before the first send share it anyway. */
 		boot = sys_rand32_get() | 1U;
 	}
-	/* A limit for each check-in, so a device that logs without pause still gets to its update. */
+	/* A limit for each check-in, so a device that logs without pause still gets to its update. Records logged while this
+	 * runs, including Tracegale's own, wait for the next check-in.
+	 */
 	for (int i = 0; i < MAX_MESSAGES && more && rc == 0; i++) {
 		rc = send_one(transport, buf, cap, next_id, detail, &more);
 	}
@@ -347,6 +349,33 @@ static int out(int c, void *ctx)
 	return 0;
 }
 
+/* Whether a module is one of CONFIG_TRACEGALE_LOGS_EXCLUDE's names, which are separated by spaces or commas. */
+static bool excluded(const char *module)
+{
+	const char *list = CONFIG_TRACEGALE_LOGS_EXCLUDE;
+
+	if (module == NULL || list[0] == '\0') {
+		return false;
+	}
+	size_t len = strlen(module);
+
+	while (*list != '\0') {
+		while (*list == ' ' || *list == ',') {
+			list++;
+		}
+		const char *end = list;
+
+		while (*end != '\0' && *end != ' ' && *end != ',') {
+			end++;
+		}
+		if ((size_t)(end - list) == len && len > 0 && memcmp(list, module, len) == 0) {
+			return true;
+		}
+		list = end;
+	}
+	return false;
+}
+
 static void process(const struct log_backend *const backend, union log_msg_generic *generic)
 {
 	struct log_msg *msg = &generic->log;
@@ -364,6 +393,9 @@ static void process(const struct log_backend *const backend, union log_msg_gener
 	}
 	if (source >= 0) {
 		module = log_source_name_get(log_msg_get_domain(msg), source);
+	}
+	if (excluded(module)) {
+		return;
 	}
 	if (package_len > 0) {
 		(void)cbpprintf((cbprintf_cb)out, &line, package);

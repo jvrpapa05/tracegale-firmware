@@ -55,7 +55,7 @@ reported two things directly: the web app gave the wrong port for MQTT, and prov
 | 10 | Setup assumed the application owns the west manifest | Setup covers a git submodule with `ZEPHYR_EXTRA_MODULES` | rc.2 |
 | 11 | Two hardware revisions share one board target, so one could be offered the other's update | The hardware-name note covers revisions | rc.2 |
 | 12 | The web app gave the HTTPS port, 8443, to an MQTT device, which needs 8883; the device said only `last error 3` | **Add a device** asks HTTPS or MQTT and gives that port; `tracegale server <host>` takes the binding's port; a mismatched port warns | rc.2 |
-| 13 | Pages didn't update without a reload | Overview, devices, device, issues and crash pages reload every 30 seconds, with a link to stop | rc.2 |
+| 13 | Pages didn't update without a reload | Pages that show the fleet redraw what changed as data arrives, within a second or two, without a reload, and can be paused | After rc.2 |
 | 14 | A piece pasted twice was stored, and TLS failed with no clue | `tracegale commit` checks each credential's DER structure and that the key belongs to the certificate; commands start by clearing; the page shows expected totals | rc.2, `tests/core` |
 | User | "Provisioning the MCU is very hard, there are a lot of copy-paste procedure" | Enrollment: a build file and a token, and each device gets its own certificate on first boot, with nothing pasted; tested end to end over HTTPS and MQTT | rc.2 |
 

@@ -14,6 +14,8 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-15 | [Two developers' feedback on over-the-air updates](2026-12-15-developer-feedback-updates.md) | Updates worked first time on an ESP32-S2 and an nRF52840; the teams' reading found a wait that never ended on devices that restart often, and good images reverted on links that are usually off; both fixed, with 16 smaller points |
+| 2026-11-23 | [Two developers' feedback on the firmware](2026-11-23-developer-feedback.md) | Two outside developers, on an ESP32-S2 and an nRF52840, found two defects, a fault in `tracegale status` on Espressif chips and TLS failing with the submodule setup; both fixed, with 19 smaller points |
 | 2026-11-16 | [First integration on real hardware](2026-11-16-first-hardware-integration.md) | A production nRF52840 board checked in through its SIM7600G modem's own MQTT and TLS to the live server; 14 points of friction found, each fixed or recorded |
 | 2026-11-16 | [Tracegale on every board Zephyr supports](2026-11-15-board-survey.md) | 1,642 of 1,662 board configurations build the one line, 178 build the whole stack; the survey found and fixed a random-number security gap |
 | 2026-11-15 | [Two MQTT clients, measured](2026-11-15-mqtt-clients.md) | Tracegale's own 2.2 KB MQTT client, or Zephyr's library shared with the application; both pass the same end-to-end checks; devices now work behind name-routing proxies |

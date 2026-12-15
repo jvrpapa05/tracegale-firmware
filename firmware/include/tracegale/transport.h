@@ -13,9 +13,19 @@
  *
  * Credentials. Provisioning and enrollment store the server's CA, the device certificate and its private key, in DER form,
  * and open() reads them with tg_store_credential(). A link that keeps credentials of its own, such as a modem's file system,
- * writes them there in open(), when they differ from what it holds. Tracegale's credential backends aren't used with a custom
- * transport. The private key then stays in Tracegale's settings storage, in plain flash unless the application encrypts it,
- * as with Zephyr's own TLS.
+ * writes them there in open(), when they differ from what it holds, and removes them in erase(). Tracegale's own credential
+ * backends, the tg_cred_*() functions in its source, are never called with a custom transport: an application that defines
+ * them has them ignored. The private key also stays in Tracegale's settings storage, in plain flash unless the application
+ * encrypts it, as with Zephyr's own TLS.
+ *
+ * Threads and stack. With CONFIG_TRACEGALE_AUTOSTART, every call to the transport comes from Tracegale's own thread, whose
+ * stack is CONFIG_TRACEGALE_STACK_SIZE: 2048 bytes by default with a custom transport. A driver with line buffers, such as
+ * one for AT commands, often needs more; tracegale_get_status() reports what's left in stack_free. Without AUTOSTART, the
+ * calls come from the thread that calls tracegale_check_in(), whose stack must hold them. During an update the same thread
+ * also erases and writes flash and hashes the image, so allow about 1.5 KB more than the transport needs by itself.
+ *
+ * Buffers. A message and its reply are up to CONFIG_TRACEGALE_MAX_MESSAGE bytes, whose default doubles from 512 to 1024
+ * when updates are on (CONFIG_TRACEGALE_OTA). The transport's own buffers must follow it.
  *
  * Lifecycle. All calls come from one thread at a time: Tracegale's own, or the caller of tracegale_check_in() without
  * CONFIG_TRACEGALE_AUTOSTART. Each attempt is:
@@ -64,6 +74,13 @@ struct tg_transport {
 	int (*exchange)(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail);
 	/** Disconnects, after an open() that worked. */
 	void (*close)(void);
+	/**
+	 * Optional, NULL if not needed. Removes the credentials the link keeps of its own, such as files in a modem, when the
+	 * device is erased with tracegale_provision_erase() or `tracegale erase`. Called on the caller's thread, never during
+	 * an attempt. A link that's off may remember to remove them when it next can, before anything else: Tracegale won't call
+	 * open() on a device that isn't provisioned. @return 0, or a negative tracegale_error, which the erase returns.
+	 */
+	int (*erase)(void);
 };
 
 /** Provided by the application with CONFIG_TRACEGALE_TRANSPORT_CUSTOM. */

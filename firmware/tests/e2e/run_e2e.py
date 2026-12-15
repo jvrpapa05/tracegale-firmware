@@ -145,15 +145,21 @@ class Server:
         self.proc.wait()
 
 
-def provision(device, port, creds, host="localhost"):
+def provision(device, port, creds, host="localhost", expect="provisioned"):
+    # As the web app's commands do: the shell then echoes stars, so the key stays out of the terminal's scroll-back.
+    device.command("tracegale hide", "hidden until")
+    # Each credential starts again, as in the web app's commands, so what a refused commit left behind doesn't count.
+    for name in ("ca", "cert", "key"):
+        device.command(f"tracegale cred {name} clear", f"{name}: 0 bytes")
     device.command(f"tracegale server {host} {port}")
     for name, data in creds.items():
         for start in range(0, len(data), CHUNK):
             piece = base64.b64encode(data[start:start + CHUNK]).decode()
             total = min(start + CHUNK, len(data))
             # The device reports its running total, which also catches a piece being cut off.
-            device.command(f"tracegale cred {name} {piece}", f"{name}: {total} bytes")
-    device.command("tracegale commit", "provisioned")
+            output = device.command(f"tracegale cred {name} {piece}", f"{name}: {total} bytes")
+            assert piece[:16] not in output, f"the shell echoed a piece of the {name}"
+    return device.command("tracegale commit", expect)
 
 
 def find_qemu(name):
@@ -317,11 +323,18 @@ def main():
             assert status["attempts"] == "0", status
             passed.append("a new device waits to be provisioned, and doesn't connect")
 
+            # One whole DER element, so Tracegale's own checks pass, which isn't a certificate: commit loads it with Mbed TLS,
+            # as the connection would, and refuses it. A 512-byte Mbed TLS heap used to fail this way only when connecting.
+            provision(device, port, dict(creds, ca=bytes.fromhex("3003020101")), expect="error 12")
+            device.expect("TLS can't load the CA certificate")
+            assert device.status()["state"] == "unprovisioned"
+            passed.append("commit refuses a credential that TLS can't load, and says which")
+
             # Nothing is listening yet, so the device must back off, not spin or crash.
             provision(device, port, creds)
             status = device.wait_status(lambda s: s["state"] == "backing off")
             # Zephyr v3.7 reports a refused connection as a failed handshake, so it shows as error 4 there.
-            assert status["last error"][:2] in ("3,", "4,"), status
+            assert status["last error"].split()[0] in ("3", "4"), status
             passed.append("with no server, it reports a connection error and backs off")
 
             server = Server(folder, port, "good")
@@ -352,8 +365,8 @@ def main():
             impostor = Server(folder, port, "wrong")
             try:
                 device.command("tracegale connect")
-                status = device.wait_status(lambda s: s["last error"].startswith("4,"), kick=True)
-                assert status["state"] == "backing off" or status["last error"].startswith("4,"), status
+                status = device.wait_status(lambda s: s["last error"].startswith("4 (tls)"), kick=True)
+                assert status["state"] == "backing off" or status["last error"].startswith("4 (tls)"), status
                 assert impostor.stats()["messages"] == 0, impostor.stats()
                 passed.append("a server with the wrong certificate gets a TLS error, and no messages")
             finally:

@@ -15,8 +15,26 @@ if(CONFIG_TRACEGALE)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_SHELL src/shell.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_TRANSPORT_HTTPS src/transport_https.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_ENROLL src/enroll.c)
-  # The key pair is made with Mbed TLS, or its PSA Crypto, whose headers come with its library target.
-  # Linked by name: the Mbed TLS module defines the target after this one is read. The nRF Connect SDK's security library
+  # Commit loads the credentials with Mbed TLS where it's the TLS library: not where a modem does TLS.
+  if(CONFIG_TRACEGALE_TLS AND NOT CONFIG_TRACEGALE_MODEM_SOCKETS)
+    zephyr_library_sources(src/cred_check.c)
+    zephyr_library_compile_definitions(TG_CRED_CHECK_TLS)
+    if(CONFIG_MBEDTLS AND NOT CONFIG_NRF_SECURITY)
+      zephyr_library_link_libraries(mbedTLS)
+    endif()
+  endif()
+  # Mbed TLS's own heap holds a TLS connection's certificates and keys; under about 12 KB they can't be loaded, and every
+  # connection fails with only a connect error. Zephyr's own default for the size is 512 bytes, and which default wins
+  # depends on the order Kconfig reads them, as on Zephyr main (found 2026-11-23).
+  if(CONFIG_TRACEGALE_TLS AND NOT CONFIG_TRACEGALE_MODEM_SOCKETS AND CONFIG_MBEDTLS_ENABLE_HEAP
+     AND CONFIG_MBEDTLS_HEAP_SIZE LESS 12000)
+    message(FATAL_ERROR
+      "Tracegale: Mbed TLS's heap is ${CONFIG_MBEDTLS_HEAP_SIZE} bytes, too small to load TLS credentials, so every "
+      "connection would fail. Set CONFIG_MBEDTLS_HEAP_SIZE=16384, or CONFIG_MBEDTLS_ENABLE_HEAP=n if your application "
+      "already gives Mbed TLS the C library's heap.")
+  endif()
+  # The key pair is made with Mbed TLS, or its PSA Crypto, whose headers come with its library target. Linked by name: the
+  # Mbed TLS module defines the target after this one is read. The nRF Connect SDK's security library
   # puts its headers on the global include path itself.
   if(CONFIG_TRACEGALE_ENROLL AND CONFIG_MBEDTLS AND NOT CONFIG_NRF_SECURITY)
     zephyr_library_link_libraries(mbedTLS)
@@ -59,7 +77,11 @@ if(CONFIG_TRACEGALE)
   zephyr_library_sources(src/build_id.c)
   if(CONFIG_TRACEGALE_BUILD_ID)
     zephyr_ld_options(-Wl,--build-id=sha1)
-    zephyr_linker_sources(SECTIONS build_id.ld)
+    if(CONFIG_SOC_FAMILY_ESPRESSIF_ESP32)
+      zephyr_linker_sources(RODATA build_id_rodata.ld)
+    else()
+      zephyr_linker_sources(SECTIONS build_id.ld)
+    endif()
   else()
     zephyr_linker_sources(SECTIONS build_id_none.ld)
   endif()
@@ -111,5 +133,9 @@ if(CONFIG_TRACEGALE)
   elseif(CONFIG_BOOTLOADER_MCUBOOT AND NOT CONFIG_TRACEGALE_OTA AND CONFIG_MCUBOOT_ENCRYPTION_KEY_FILE)
     message(WARNING
       "Tracegale: OTA updates are off, because this build encrypts its images, which Tracegale can't install yet.")
+  elseif(CONFIG_TRACEGALE_OTA)
+    message(NOTICE
+      "Tracegale: OTA updates are on for this build. CONFIG_TRACEGALE_OTA=n turns them off, if the application updates "
+      "itself another way.")
   endif()
 endif()

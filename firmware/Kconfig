@@ -119,6 +119,19 @@ if TRACEGALE_CORE
 config TRACEGALE_AUTOSTART
 	bool "Start reporting automatically once provisioned"
 	default y
+	help
+	  Tracegale's own thread checks in on a schedule. Turn it off to check in only when the application calls
+	  tracegale_check_in(), on the calling thread.
+
+config TRACEGALE_LOAD_AT_BOOT
+	bool "Load stored state before main() without Tracegale's thread"
+	default y if TRACEGALE_OTA
+	depends on !TRACEGALE_AUTOSTART && SETTINGS
+	help
+	  Loads the credentials and an update's progress from settings storage at boot, so that a new image's trial
+	  starts then rather than at the first tracegale_check_in(). On a boot with an update in progress, this hashes the
+	  running image once, before main(). Off, the state is loaded by the first tracegale_check_in() or
+	  tracegale_provisioned().
 
 config TRACEGALE_LINK_UP_AT_BOOT
 	bool "The application's link counts as up at boot"
@@ -299,6 +312,19 @@ config TRACEGALE_RESET_REASON
 	bool "Report why the device last reset"
 	default y
 	imply HWINFO
+	help
+	  Reads the hardware's reset cause early in boot, before the application's main(), and reports it at each check-in. An
+	  application that needs the cause too reads it with tracegale_reset_cause(), or gives Tracegale its own reading with
+	  tracegale_set_reset_cause().
+
+config TRACEGALE_RESET_REASON_CLEAR
+	bool "Clear the hardware's reset cause after reading it"
+	default y
+	depends on TRACEGALE_RESET_REASON
+	help
+	  Many chips keep reset cause bits until software clears them, so without clearing, the next reset would report this
+	  one's cause as well. Turn this off if the application, or its bootloader, clears the cause itself: Tracegale then
+	  leaves it.
 
 config TRACEGALE_SHELL
 	bool "Shell commands"
@@ -408,16 +434,36 @@ config TRACEGALE_LOGS_LINE_MAX
 	help
 	  Longer messages are cut short.
 
+config TRACEGALE_LOGS_MESSAGES_PER_CHECK_IN
+	int "Most log messages sent at each check-in"
+	range 1 64
+	default 8
+	help
+	  Each message carries as many records as fit in CONFIG_TRACEGALE_MAX_MESSAGE. The limit lets a device that logs without
+	  pause still get to the rest of its check-in, such as an update; what's left goes at the next one. Records logged
+	  during a check-in, including Tracegale's own, also go at the next one.
+
+config TRACEGALE_LOGS_EXCLUDE
+	string "Log modules not to send"
+	default ""
+	help
+	  Names of log modules, as LOG_MODULE_REGISTER gives them, separated by spaces or commas, such as "wifi_esp32 net_mqtt".
+	  Their records still reach the console and other backends. To filter by level at run time instead, use Zephyr's
+	  CONFIG_LOG_RUNTIME_FILTERING on the backend named "tracegale_logs", as in the shell command
+	  "log backend tracegale_logs level warning".
+
 endif # TRACEGALE_LOGS
 
 config TRACEGALE_CRASH
 	bool "Report crashes"
-	default y
+	default y if CPU_CORTEX_M || RISCV
 	depends on ARCH_SUPPORTS_COREDUMP
 	select DEBUG_COREDUMP
 	help
 	  Keeps a coredump when the device crashes, restarts, and sends the dump to the server, which decodes it into a
-	  backtrace. On by default where Zephyr supports coredumps. See docs/firmware/README.md.
+	  backtrace. On by default on Arm Cortex-M and RISC-V, where it's tested and the server decodes it. Elsewhere, such
+	  as Xtensa on most ESP32 chips, it's off: the server would keep the dump, but its debugger can't decode a backtrace
+	  for that architecture. See docs/firmware/README.md.
 
 if TRACEGALE_CRASH
 
@@ -538,6 +584,26 @@ config TRACEGALE_OTA_HOLD_S
 	  back. It bounds how often a server, even a breached one, can make a device erase its flash and restart. 0
 	  turns it off.
 
+	  The time is the device's running time, added up across restarts: it's saved every twelfth of this (between 10
+	  seconds and 5 minutes), and each restart during the wait counts as that much.
+
+config TRACEGALE_OTA_ERASE_STEP
+	int "Bytes of the second slot erased at a time, ahead of the download"
+	default 32768
+	help
+	  The slot is erased in steps just ahead of the download, and the rest of it before MCUboot is asked to try the
+	  image, rather than all of it before the first byte. On chips whose CPU stops while a page erases, such as the
+	  nRF52 series, that avoids seconds in which the application can't run. Each step stores its end in settings
+	  storage. 0 erases the whole slot first.
+
+config TRACEGALE_OTA_BYTES_PER_CHECK_IN
+	int "Most bytes of an image downloaded in one check-in"
+	default 0
+	help
+	  A download stops after this many bytes and continues at the next check-in, so that one check-in doesn't last as
+	  long as a whole image takes. Useful without Tracegale's thread, where tracegale_check_in() runs the download on
+	  the calling thread. 0 downloads the whole image in one check-in, if the connection lasts.
+
 endif # TRACEGALE_OTA
 
 module = TRACEGALE
@@ -598,10 +664,18 @@ config MAIN_STACK_SIZE
 	int
 	default 2048
 
+# Mbed TLS takes memory from the C library's heap, as it does without Tracegale, unless that heap is missing or small. Then it
+# gets a heap of its own. Turning that on everywhere changed TLS for the rest of an application too (found 2026-11-23). The
+# conditions are those under which Zephyr's COMMON_LIBC_MALLOC_ARENA_SIZE defaults to 0, 2 KB or 16 KB rather than all the RAM
+# left: reading that symbol here made a dependency loop on Zephyr v3.7, through its Wi-Fi supplicant's Kconfig.
 config MBEDTLS_ENABLE_HEAP
 	bool
-	default y
+	default y if MINIMAL_LIBC || MMU || (USERSPACE && MPU_REQUIRES_POWER_OF_TWO_ALIGNMENT)
 
+# Each default applies only if no earlier one does, and Zephyr's own is 512 bytes, too small to load one certificate. Zephyr's
+# wins wherever Tracegale's Kconfig comes after Mbed TLS's: as ZEPHYR_EXTRA_MODULES, or listed after it in a west manifest
+# (found 2026-11-23). CMakeLists.txt then stops the build with what to set. A range can't raise it: Zephyr treats the clamp's
+# warning as an error.
 config MBEDTLS_HEAP_SIZE
 	int
 	default 16384

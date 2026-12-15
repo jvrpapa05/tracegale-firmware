@@ -79,6 +79,23 @@ static uint32_t new_id(void)
 	return ++next_id;
 }
 
+/* Whether a connection has opened since boot. Until one has, a failure is most often the network still coming up. */
+static bool reached;
+
+static void log_open_failure(int rc, int detail)
+{
+	/* Zephyr's TLS sockets give EINVAL, without a message, for credentials Mbed TLS can't load. */
+	const char *hint = rc == -TRACEGALE_ERR_CONNECT && detail == EINVAL
+				   ? "; TLS may be unable to load the credentials, or short of memory: see docs/firmware/errors.md"
+				   : "";
+
+	if (!reached) {
+		LOG_INF("Can't connect yet to %s: error %d (%s), detail %d%s", tg_store_host(), -rc, tg_error_name(rc), detail, hint);
+	} else {
+		LOG_WRN("Can't connect to %s: error %d (%s), detail %d%s", tg_store_host(), -rc, tg_error_name(rc), detail, hint);
+	}
+}
+
 static uint32_t reset_reason(void)
 {
 #if defined(CONFIG_TRACEGALE_RESET_REASON)
@@ -133,9 +150,10 @@ static int attempt(void)
 	rc = transport->open(&detail);
 	if (rc != 0) {
 		note_error(rc, detail);
-		LOG_WRN("Can't connect: error %d, detail %d", -rc, detail);
+		log_open_failure(rc, detail);
 		return rc;
 	}
+	reached = true;
 	tg_write_begin(&w, buffer, sizeof(buffer), TG_HELLO, id, 5);
 	tg_write_text(&w, 0, TG_FW_VERSION);
 	tg_write_bytes(&w, 1, build_id, build_id_len);
@@ -285,10 +303,18 @@ void tracegale_update_pause(bool pause)
 {
 	ARG_UNUSED(pause);
 }
+
+int tracegale_update_abandon(void)
+{
+	return 0;
+}
 #endif
 
 #if defined(CONFIG_TRACEGALE_AUTOSTART)
 extern const k_tid_t tracegale_thread;
+#else
+/* The least stack that callers of tracegale_check_in() had left, for status. */
+static uint32_t caller_stack_least = UINT32_MAX;
 #endif
 
 void tracegale_get_status(struct tracegale_status *out)
@@ -319,11 +345,30 @@ void tracegale_get_status(struct tracegale_status *out)
 	if (k_thread_stack_space_get(tracegale_thread, &unused) == 0) {
 		out->stack_free = unused;
 	}
+#elif !defined(CONFIG_TRACEGALE_AUTOSTART)
+	if (caller_stack_least != UINT32_MAX) {
+		out->stack_free = caller_stack_least;
+	}
 #endif
 }
 
 /* Whether the application's link is up, from tracegale_link_set(). */
 static atomic_t link_up = ATOMIC_INIT(IS_ENABLED(CONFIG_TRACEGALE_LINK_UP_AT_BOOT));
+const char *tg_error_name(int error)
+{
+	static const char *const names[] = {"none", "not provisioned", "dns", "connect", "tls", "send", "timeout", "http status",
+					    "bad reply", "server", "too large", "storage", "bad argument", "refused", "identity",
+					    "waiting for approval"};
+	unsigned int i = error < 0 ? -error : error;
+
+	return i < ARRAY_SIZE(names) ? names[i] : "?";
+}
+
+bool tg_core_link_up(void)
+{
+	return atomic_get(&link_up) != 0;
+}
+
 /* Set by tracegale_connect_now() and tracegale_check_in(): attempt now, whatever the schedule or the link. */
 static atomic_t asked;
 
@@ -387,6 +432,10 @@ static int scheduled_attempt(void)
 	atomic_val_t number = atomic_inc(&attempts_started) + 1;
 
 	status.state = TRACEGALE_STATE_CONNECTING;
+#if defined(CONFIG_TRACEGALE_OTA)
+	/* A new image's trial counts from here at the latest, on a link the application keeps down between check-ins. */
+	tg_ota_trial_start();
+#endif
 	tg_store_attempt_begin();
 	/* Credentials could have been erased while this thread waited for the lock. */
 	int rc = tg_store_ready() ? tg_core_attempt() : enroll();
@@ -418,10 +467,25 @@ void tracegale_connect_now(void)
 int tracegale_check_in(k_timeout_t timeout)
 {
 	k_timepoint_t until = sys_timepoint_calc(timeout);
-	/* The next attempt to start: one under way now began before this call, and doesn't count. */
-	atomic_val_t target = atomic_get(&attempts_started) + 1;
 
-	tracegale_connect_now();
+	/* Nothing to attempt: said at once, rather than after the whole timeout. Loading is done here if the thread hasn't yet. */
+	tg_store_load();
+#if defined(CONFIG_TRACEGALE_ENROLL)
+	tg_enroll_load();
+#endif
+	if (!can_attempt()) {
+		return -TRACEGALE_ERR_NOT_PROVISIONED;
+	}
+	/* The attempt under way, if there is one, and its result; otherwise the next. Asking for another straight after one
+	 * already running only made two attempts back to back, the second often failing on a link that had just been used.
+	 */
+	atomic_val_t started = atomic_get(&attempts_started);
+	atomic_val_t target = started;
+
+	if (started == atomic_get(&attempts_finished)) {
+		target = started + 1;
+		tracegale_connect_now();
+	}
 	while ((atomic_val_t)(atomic_get(&attempts_finished) - target) < 0) {
 		if (k_sem_take(&done, sys_timepoint_timeout(until)) != 0) {
 			return -TRACEGALE_ERR_TIMEOUT;
@@ -434,6 +498,11 @@ int tracegale_check_in(k_timeout_t timeout)
 
 void tracegale_link_set(bool up)
 {
+#if defined(CONFIG_TRACEGALE_OTA)
+	if (up) {
+		tg_ota_trial_start();
+	}
+#endif
 	if (atomic_set(&link_up, up) != up && up) {
 		/* The loop checks whether an attempt came due while the link was down. */
 		k_sem_give(&wake);
@@ -452,6 +521,17 @@ static void load_once(void)
 #endif
 	}
 }
+
+#if defined(CONFIG_TRACEGALE_LOAD_AT_BOOT)
+/* Stored state is loaded before main(), so that a new image's trial starts at boot, not at the first check-in. */
+static int load_at_boot(void)
+{
+	tg_store_load();
+	return 0;
+}
+
+SYS_INIT(load_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+#endif
 
 void tg_core_wake(void)
 {
@@ -473,6 +553,13 @@ int tracegale_check_in(k_timeout_t timeout)
 	}
 	int rc = scheduled_attempt();
 
+#if defined(CONFIG_INIT_STACKS) && defined(CONFIG_THREAD_STACK_INFO)
+	size_t unused = 0;
+
+	if (k_thread_stack_space_get(k_current_get(), &unused) == 0 && unused < caller_stack_least) {
+		caller_stack_least = unused;
+	}
+#endif
 	if (!atomic_get(&link_up)) {
 		status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
 	}
@@ -481,6 +568,11 @@ int tracegale_check_in(k_timeout_t timeout)
 
 void tracegale_link_set(bool up)
 {
+#if defined(CONFIG_TRACEGALE_OTA)
+	if (up) {
+		tg_ota_trial_start();
+	}
+#endif
 	atomic_set(&link_up, up);
 	if (status.state != TRACEGALE_STATE_UNPROVISIONED && status.state != TRACEGALE_STATE_CONNECTING) {
 		status.state = up ? (status.last_error == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF)

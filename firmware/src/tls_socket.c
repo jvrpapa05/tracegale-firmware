@@ -46,7 +46,8 @@ static int connect_to(int *out, const struct zsock_addrinfo *addr, const char *h
 		return 0;
 	}
 	*detail = errno;
-	LOG_WRN("Can't connect to %s: %d", host, *detail);
+	/* The check-in's own message says so, with the error. */
+	LOG_DBG("Can't connect to %s: %d", host, *detail);
 	zsock_close(sock);
 	/* Zephyr's TLS layer reports a failed handshake, including a certificate it refused, as ECONNABORTED on connect. */
 	return *detail == ECONNABORTED ? -TRACEGALE_ERR_TLS : -TRACEGALE_ERR_CONNECT;

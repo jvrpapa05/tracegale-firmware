@@ -45,6 +45,13 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 
 #define STATE_NAME "tracegale/ota"
 #define STATE_VERSION 1
+/* Values kept beside the record, each written by itself: how long the wait after a failure has lasted so far, how far the
+ * slot has been erased for this download, and a hash of the first piece written. Each name must not be the record's name
+ * followed by "/", since loading the record loads that subtree.
+ */
+#define WAIT_NAME "tracegale/ota_wait"
+#define ERASED_NAME "tracegale/ota_erased"
+#define HEAD_NAME "tracegale/ota_head"
 /* The most an IMG_DATA adds around its data, from "Cost per message" in docs/protocol/README.md. */
 #define DATA_OVERHEAD 25
 /* MCUboot's image header: a magic number first, and the version at byte 20. */
@@ -55,6 +62,14 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 #define MAX_STALLS 3
 /* The longest wait after failed updates, however many there were. */
 #define HOLD_MAX_S 86400U
+/* How often the time waited is saved, and what a restart during the wait counts as, since the time since the last save
+ * is lost with RAM. A twelfth of the wait, so a wait survives about twelve restarts at most, between 10 s and 5 minutes.
+ */
+#define WAIT_SAVE_S CLAMP(CONFIG_TRACEGALE_OTA_HOLD_S / 12, 10, 300)
+/* How often an application that put off the restart to revert is asked again. */
+#define REVERT_AGAIN_S 60
+/* Hashing and erasing give lower-priority threads a turn this often, so a long one doesn't hold up the application. */
+#define GIVE_WAY_BYTES 4096
 
 enum phase {
 	PHASE_NONE = TRACEGALE_UPDATE_NONE,
@@ -93,13 +108,34 @@ struct offer {
 	uint8_t sha256[TG_SHA256_SIZE];
 };
 
+/* The first piece written, so that a download continues only on a slot nothing else has written since. */
+struct ota_head {
+	uint32_t len;
+	uint8_t sha256[8];
+};
+
 static struct ota_state st;
 /* How much of the image is in the slot. Known after this boot erased the slot or looked at it. */
 static uint32_t offset;
 static bool offset_known;
+/* The slot is erased from its start up to here for this download, and only this download has written to it. */
+static uint32_t erased_to;
+static struct ota_head head;
 static atomic_t paused;
-/* When the wait after a failed update began: at that failure, or at boot if the failure was before it. */
+/* Held while the slot is written or erased, and while the record changes with it, so tracegale_update_pause() and
+ * tracegale_update_abandon() can wait until no write is in flight.
+ */
+static K_MUTEX_DEFINE(slot_lock);
+/* The wait after a failed update: seconds already waited before hold_from, and the uptime it has counted on from. */
+static K_MUTEX_DEFINE(wait_lock);
+static uint32_t waited_before;
 static int64_t hold_from;
+/* The trial of a new image has begun counting. */
+static bool trial_started;
+/* For the progress line: the tenth of the image last logged. */
+static uint32_t tenth_logged;
+/* Least free stack seen on the thread that ran the download, or UINT32_MAX. */
+static uint32_t stack_least = UINT32_MAX;
 
 __weak void tracegale_update_restart(enum tracegale_restart_reason reason)
 {
@@ -108,9 +144,20 @@ __weak void tracegale_update_restart(enum tracegale_restart_reason reason)
 	sys_reboot(SYS_REBOOT_WARM);
 }
 
+__weak void tracegale_update_progress(uint32_t offset_now, uint32_t total)
+{
+	ARG_UNUSED(offset_now);
+	ARG_UNUSED(total);
+}
+
 void tracegale_update_pause(bool pause)
 {
 	atomic_set(&paused, pause ? 1 : 0);
+	if (pause && !k_is_in_isr() && !k_is_pre_kernel()) {
+		/* A write that was already under way finishes before this returns, and no other starts. */
+		k_mutex_lock(&slot_lock, K_FOREVER);
+		k_mutex_unlock(&slot_lock);
+	}
 	if (!pause && st.phase == PHASE_DOWNLOADING) {
 		/* Continues at once, on a link that is up. */
 		tg_core_wake();
@@ -125,6 +172,82 @@ static int save(void)
 		LOG_ERR("Can't store the update's state: %d", rc);
 	}
 	return rc;
+}
+
+static int save_erased(void)
+{
+	return settings_save_one(ERASED_NAME, &erased_to, sizeof(erased_to));
+}
+
+static int save_head(void)
+{
+	return settings_save_one(HEAD_NAME, &head, sizeof(head));
+}
+
+/* Lets threads of lower priority run. Never on the system work queue, which is cooperative and mustn't sleep. */
+static void give_way(void)
+{
+	if (!k_is_pre_kernel() && !k_is_in_isr()) {
+		k_sleep(K_TICKS(1));
+	}
+}
+
+#if CONFIG_TRACEGALE_OTA_HOLD_S > 0
+/* Seconds the current wait has lasted, across restarts. Caller holds wait_lock. */
+static uint32_t waited_s(void)
+{
+	int64_t now = (k_uptime_get() - hold_from) / MSEC_PER_SEC;
+
+	return (uint32_t)MIN((int64_t)waited_before + MAX(now, 0), (int64_t)UINT32_MAX);
+}
+
+/* How long the wait lasts after this many failures in a row. */
+static uint32_t hold_length(void)
+{
+	uint32_t hold = CONFIG_TRACEGALE_OTA_HOLD_S;
+
+	for (uint8_t i = 1; i < st.streak && hold < HOLD_MAX_S; i++) {
+		hold *= 2;
+	}
+	return MIN(hold, HOLD_MAX_S);
+}
+
+static void wait_save(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(wait_work, wait_save);
+
+/* Saves how long the wait has lasted, now and then, so that restarts don't start it over. */
+static void wait_save(struct k_work *work)
+{
+	uint32_t waited;
+
+	ARG_UNUSED(work);
+	k_mutex_lock(&wait_lock, K_FOREVER);
+	waited = waited_s();
+	if (st.streak > 0) {
+		(void)settings_save_one(WAIT_NAME, &waited, sizeof(waited));
+	}
+	k_mutex_unlock(&wait_lock);
+	if (st.streak > 0 && waited < hold_length()) {
+		(void)k_work_reschedule(&wait_work, K_SECONDS(WAIT_SAVE_S));
+	}
+}
+#endif
+
+/* A wait starts now, from nothing. @param store whether to store it, which a failing flash may not allow. */
+static void wait_start(bool store)
+{
+	k_mutex_lock(&wait_lock, K_FOREVER);
+	waited_before = 0;
+	hold_from = k_uptime_get();
+	if (store) {
+		uint32_t zero = 0;
+
+		(void)settings_save_one(WAIT_NAME, &zero, sizeof(zero));
+	}
+	k_mutex_unlock(&wait_lock);
+#if CONFIG_TRACEGALE_OTA_HOLD_S > 0
+	(void)k_work_reschedule(&wait_work, K_SECONDS(WAIT_SAVE_S));
+#endif
 }
 
 /* Records how an update ended. It's sent to the server by send_result(). */
@@ -145,30 +268,33 @@ static void conclude(uint8_t outcome)
 		if (st.streak < UINT8_MAX) {
 			st.streak++;
 		}
-		hold_from = k_uptime_get();
 	}
 	offset_known = false;
 	(void)save();
+	if (outcome != TRACEGALE_UPDATE_INSTALLED) {
+		wait_start(true);
+	}
 }
 
 /*
  * After failed updates, a new one waits: by default an hour after the first failure, and twice as long after each
- * further one. The time is counted from the failure. A failure that ended in a restart is counted from that boot, since
- * a device without a clock can't tell how long it was off. This bounds how often a server, even a breached one, can make
- * a device erase its flash and restart.
+ * further one. The time is the device's running time since the failure, added up across restarts, since a device
+ * without a clock can't tell how long it was off. It's saved now and then, and a restart counts as the time between two
+ * saves, so a device that restarts often still gets through. This bounds how often a server, even a breached one, can
+ * make a device erase its flash and restart.
  */
 static bool held(void)
 {
 #if CONFIG_TRACEGALE_OTA_HOLD_S > 0
-	uint32_t hold = CONFIG_TRACEGALE_OTA_HOLD_S;
+	bool waiting;
 
 	if (st.streak == 0) {
 		return false;
 	}
-	for (uint8_t i = 1; i < st.streak && hold < HOLD_MAX_S; i++) {
-		hold *= 2;
-	}
-	return (k_uptime_get() - hold_from) / MSEC_PER_SEC < MIN(hold, HOLD_MAX_S);
+	k_mutex_lock(&wait_lock, K_FOREVER);
+	waiting = waited_s() < hold_length();
+	k_mutex_unlock(&wait_lock);
+	return waiting;
 #else
 	return false;
 #endif
@@ -180,7 +306,7 @@ static int hash_area(const struct flash_area *fa, size_t start, size_t len, uint
 	struct tg_sha256 ctx;
 
 	tg_sha256_init(&ctx);
-	for (size_t done = 0; done < len;) {
+	for (size_t done = 0, since = 0; done < len;) {
 		size_t n = MIN(cap, len - done);
 
 		if (flash_area_read(fa, start + done, scratch, n) != 0) {
@@ -188,6 +314,12 @@ static int hash_area(const struct flash_area *fa, size_t start, size_t len, uint
 		}
 		tg_sha256_update(&ctx, scratch, n);
 		done += n;
+		since += n;
+		if (since >= GIVE_WAY_BYTES) {
+			/* A whole image takes a while, at boot too, while the application starts. */
+			give_way();
+			since = 0;
+		}
 	}
 	tg_sha256_final(&ctx, digest);
 	return 0;
@@ -239,8 +371,46 @@ static int erase_pages(const struct flash_area *fa, size_t from, size_t to)
 			return -TRACEGALE_ERR_STORAGE;
 		}
 		from = begin + len;
+		if (from < to) {
+			/* The CPU may stop during each page's erase. Between pages, the application gets a turn. */
+			give_way();
+		}
 	}
 	return 0;
+}
+
+/* The page boundary at or after this offset in the slot. */
+static size_t page_end(const struct flash_area *fa, size_t at)
+{
+	struct flash_pages_info page;
+
+	if (at >= fa->fa_size ||
+	    flash_get_page_info_by_offs(flash_area_get_device(fa), fa->fa_off + at, &page) != 0 ||
+	    page.start_offset < fa->fa_off) {
+		return fa->fa_size;
+	}
+	return MIN(page.start_offset - fa->fa_off + page.size, fa->fa_size);
+}
+
+/* Erases more of the slot, so that it's erased at least up to this offset. Caller holds slot_lock. */
+static int erase_ahead(const struct flash_area *fa, size_t to)
+{
+	size_t step = CONFIG_TRACEGALE_OTA_ERASE_STEP > 0 ? CONFIG_TRACEGALE_OTA_ERASE_STEP : fa->fa_size;
+	size_t end;
+
+	if (to <= erased_to) {
+		return 0;
+	}
+	end = MIN(MAX(to, (size_t)erased_to + step), fa->fa_size);
+	end = page_end(fa, end - 1);
+	if (erase_pages(fa, erased_to, end) != 0) {
+		return -TRACEGALE_ERR_STORAGE;
+	}
+	/* Stored before anything is written past the old end, so that after a power loss the search for where the
+	 * download stopped begins in erased flash.
+	 */
+	erased_to = end;
+	return save_erased() == 0 ? 0 : -TRACEGALE_ERR_STORAGE;
 }
 
 static int is_blank(const struct flash_area *fa, size_t from, size_t to, uint8_t *scratch, size_t cap, bool *blank)
@@ -274,7 +444,8 @@ static int find_offset(const struct flash_area *fa, size_t start, uint8_t *scrat
 {
 	const struct device *dev = flash_area_get_device(fa);
 	size_t end = start + st.total_len;
-	size_t pos = end;
+	/* Past what was erased for this download, the slot holds whatever was there before. */
+	size_t pos = MIN(end, erased_to);
 
 	offset = 0;
 	while (pos > 0) {
@@ -303,6 +474,24 @@ static int find_offset(const struct flash_area *fa, size_t start, uint8_t *scrat
 	}
 	offset_known = true;
 	return 0;
+}
+
+/*
+ * Whether the slot still starts with what this download wrote there. Another updater, such as MCUmgr, writes the same
+ * slot, and a download mustn't continue on top of its image.
+ */
+static bool head_intact(const struct flash_area *fa, size_t start, uint8_t *scratch, size_t cap)
+{
+	uint8_t digest[TG_SHA256_SIZE];
+
+	if (head.len == 0 || offset == 0) {
+		/* Not known, or nothing of the slot is kept anyway. */
+		return true;
+	}
+	if (offset < head.len || hash_area(fa, start, head.len, scratch, cap, digest) != 0) {
+		return false;
+	}
+	return memcmp(digest, head.sha256, sizeof(head.sha256)) == 0;
 }
 
 /* Sends one message and reads the reply. Bad data can only fail this attempt. */
@@ -450,6 +639,31 @@ static uint8_t header_check(const uint8_t *header, const struct flash_area *runn
 	return 0;
 }
 
+/* Notes the least free stack on the thread that runs the download. */
+static void note_stack(void)
+{
+#if defined(CONFIG_INIT_STACKS) && defined(CONFIG_THREAD_STACK_INFO)
+	size_t unused = 0;
+
+	if (k_thread_stack_space_get(k_current_get(), &unused) == 0 && unused < stack_least) {
+		stack_least = unused;
+	}
+#endif
+}
+
+/* A line in the log at each tenth of the image, and the application's hook after each piece. */
+static void progress(void)
+{
+	uint32_t tenth = (uint32_t)((uint64_t)offset * 10U / st.total_len);
+
+	if (tenth != tenth_logged && offset < st.total_len) {
+		tenth_logged = tenth;
+		LOG_INF("Update %u: %u of %u bytes, %u%%", st.image_ref, offset, st.total_len, tenth * 10U);
+	}
+	LOG_DBG("Update %u: %u of %u bytes", st.image_ref, offset, st.total_len);
+	tracegale_update_progress(offset, st.total_len);
+}
+
 /*
  * Downloads from where the slot ends, until the image is complete, the application pauses updates, or something fails.
  *
@@ -463,11 +677,17 @@ static int download(const struct tg_transport *transport, uint8_t *buf, size_t c
 	size_t align = MAX(flash_area_align(slot), 1U);
 	size_t want = ROUND_DOWN(cap - DATA_OVERHEAD, align);
 	uint32_t stalls = 0;
+	uint32_t fetched = 0;
 
 	if (want < HEADER_SIZE) {
 		return -TRACEGALE_ERR_TOO_LARGE;
 	}
 	while (offset < st.total_len && atomic_get(&paused) == 0) {
+		if (CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && fetched >= CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN) {
+			LOG_INF("Update %u: %u of %u bytes. The rest comes at the next check-in", st.image_ref, offset,
+				st.total_len);
+			break;
+		}
 		size_t len = MIN(want, st.total_len - offset);
 		struct tg_message reply;
 		uint32_t id = next_id();
@@ -517,13 +737,40 @@ static int download(const struct tg_transport *transport, uint8_t *buf, size_t c
 		size_t padded = ROUND_UP(usable, align);
 
 		memset(&buf[usable], flash_area_erased_val(slot), padded - usable);
+		k_mutex_lock(&slot_lock, K_FOREVER);
+		if (atomic_get(&paused) != 0 || st.phase != PHASE_DOWNLOADING) {
+			/* Paused or abandoned while this piece was on its way: nothing more is written. */
+			k_mutex_unlock(&slot_lock);
+			break;
+		}
+		if (erase_ahead(slot, start + offset + padded) != 0) {
+			k_mutex_unlock(&slot_lock);
+			LOG_ERR("Update %u: can't erase the slot at %u", st.image_ref, erased_to);
+			*outcome = TRACEGALE_UPDATE_STORAGE;
+			return 0;
+		}
 		if (flash_area_write(slot, start + offset, buf, padded) != 0) {
+			k_mutex_unlock(&slot_lock);
 			LOG_ERR("Update %u: can't write flash at %u", st.image_ref, (unsigned int)(start + offset));
 			*outcome = TRACEGALE_UPDATE_STORAGE;
 			return 0;
 		}
+		if (offset == 0) {
+			uint8_t digest[TG_SHA256_SIZE];
+			struct tg_sha256 ctx;
+
+			tg_sha256_init(&ctx);
+			tg_sha256_update(&ctx, buf, usable);
+			tg_sha256_final(&ctx, digest);
+			head.len = usable;
+			memcpy(head.sha256, digest, sizeof(head.sha256));
+			(void)save_head();
+		}
 		offset += usable;
-		LOG_DBG("Update %u: %u of %u bytes", st.image_ref, offset, st.total_len);
+		k_mutex_unlock(&slot_lock);
+		fetched += usable;
+		note_stack();
+		progress();
 	}
 	return 0;
 }
@@ -540,15 +787,33 @@ static uint8_t install(const struct flash_area *slot, size_t start, uint8_t *scr
 		LOG_ERR("Update %u: what was downloaded isn't the image that was offered", st.image_ref);
 		return TRACEGALE_UPDATE_DAMAGED;
 	}
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	if (st.phase != PHASE_DOWNLOADING) {
+		/* Abandoned meanwhile. */
+		k_mutex_unlock(&slot_lock);
+		return 0;
+	}
+	/* MCUboot's trailer at the end of the slot must be erased before MCUboot is asked, as all of it is. */
+	if (erase_ahead(slot, slot->fa_size) != 0) {
+		k_mutex_unlock(&slot_lock);
+		return TRACEGALE_UPDATE_STORAGE;
+	}
 	/* Asked for before it's recorded. If power is lost between the two, tg_ota_boot() still finds the new image
 	 * running. The other order would report a failure for an image that was never tried.
 	 */
 	if (boot_request_upgrade(BOOT_UPGRADE_TEST) != 0) {
+		k_mutex_unlock(&slot_lock);
 		return TRACEGALE_UPDATE_STORAGE;
 	}
 	st.phase = PHASE_INSTALLING;
 	(void)save();
-	LOG_INF("Update %u: downloaded and intact. It's installed at the next restart", st.image_ref);
+	k_mutex_unlock(&slot_lock);
+	if (stack_least != UINT32_MAX) {
+		LOG_INF("Update %u: downloaded and intact, with %u bytes of stack left at the least. It's installed at the next "
+			"restart", st.image_ref, stack_least);
+	} else {
+		LOG_INF("Update %u: downloaded and intact. It's installed at the next restart", st.image_ref);
+	}
 	return 0;
 }
 
@@ -572,12 +837,23 @@ static uint8_t begin(const struct flash_area *slot, const struct offer *offer, b
 		}
 	}
 	LOG_INF("Update %u: %u bytes. Erasing the slot for it", offer->image_ref, offer->total_len);
-	/* All of it, including pages that read as blank: an erase that was cut short can leave such a page unreliable. */
-	if (erase_pages(slot, 0, slot->fa_size) != 0) {
+	/* Every page, including pages that read as blank, since an erase that was cut short can leave such a page
+	 * unreliable: the first part now, the rest just ahead of the download, so the device isn't held up for long.
+	 */
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	erased_to = 0;
+	head.len = 0;
+	int rc = save_head();
+
+	if (rc == 0) {
+		rc = erase_ahead(slot, 1);
+	}
+	k_mutex_unlock(&slot_lock);
+	if (rc != 0) {
 		LOG_ERR("Update %u: can't erase the slot", offer->image_ref);
 		/* Not stored, since this flash is failing, but it still makes the next try wait. */
 		st.streak = MIN(st.streak + 1, UINT8_MAX);
-		hold_from = k_uptime_get();
+		wait_start(false);
 		return TRACEGALE_UPDATE_STORAGE;
 	}
 	st.version = STATE_VERSION;
@@ -593,6 +869,8 @@ static uint8_t begin(const struct flash_area *slot, const struct offer *offer, b
 	}
 	offset = 0;
 	offset_known = true;
+	tenth_logged = 0;
+	stack_least = UINT32_MAX;
 	return 0;
 }
 
@@ -635,8 +913,14 @@ static int take(const struct tg_transport *transport, uint8_t *buf, size_t cap, 
 		}
 		if (!offset_known && find_offset(slot, start, buf, cap) != 0) {
 			outcome = TRACEGALE_UPDATE_STORAGE;
-		}
-		if (outcome == 0) {
+		} else if (!head_intact(slot, start, buf, cap)) {
+			LOG_WRN("Update %u: something else wrote to the slot since, so the download starts over", st.image_ref);
+			outcome = begin(slot, offer, same);
+			if (outcome != 0) {
+				rc = decline(transport, buf, cap, next_id(), offer, outcome, detail);
+				goto out;
+			}
+		} else {
 			LOG_INF("Update %u: continuing at %u of %u bytes", st.image_ref, offset, st.total_len);
 		}
 	} else {
@@ -744,16 +1028,42 @@ void tg_ota_closed(void)
 #if CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S > 0
 static void revert(struct k_work *work)
 {
-	ARG_UNUSED(work);
 	if (st.phase == PHASE_TESTING && !boot_is_img_confirmed()) {
 		LOG_ERR("Update %u: not confirmed after %d s. Restarting, so the bootloader brings the previous image back",
 			st.image_ref, CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S);
 		tracegale_update_restart(TRACEGALE_RESTART_REVERT);
+		/* Still here: the application put it off, so it's asked again later. */
+		(void)k_work_reschedule(k_work_delayable_from_work(work), K_SECONDS(REVERT_AGAIN_S));
 	}
 }
 
 static K_WORK_DELAYABLE_DEFINE(revert_work, revert);
 #endif
+
+struct value {
+	void *out;
+	size_t len;
+	bool found;
+};
+
+static int value_read(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg, void *param)
+{
+	struct value *v = param;
+
+	if (key == NULL && len == v->len && read_cb(cb_arg, v->out, v->len) == (ssize_t)v->len) {
+		v->found = true;
+	}
+	return 0;
+}
+
+/* Reads one value of this size. @return true if it was there. */
+static bool value_load(const char *name, void *out, size_t len)
+{
+	struct value v = {.out = out, .len = len};
+
+	(void)settings_load_subtree_direct(name, value_read, &v);
+	return v.found;
+}
 
 static int state_read(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg, void *param)
 {
@@ -771,11 +1081,26 @@ static int state_read(const char *key, size_t len, settings_read_cb read_cb, voi
 void tg_ota_boot(void)
 {
 	uint8_t scratch[128];
+	uint32_t waited = 0;
 
 	memset(&st, 0, sizeof(st));
 	offset_known = false;
-	hold_from = k_uptime_get();
+	trial_started = false;
 	(void)settings_load_subtree_direct(STATE_NAME, state_read, NULL);
+	/* Missing, as after firmware without it: the whole slot was erased before the download. */
+	if (!value_load(ERASED_NAME, &erased_to, sizeof(erased_to))) {
+		erased_to = UINT32_MAX;
+	}
+	if (!value_load(HEAD_NAME, &head, sizeof(head))) {
+		head.len = 0;
+	}
+	k_mutex_lock(&wait_lock, K_FOREVER);
+	hold_from = k_uptime_get();
+	/* What wasn't saved before the restart is lost, so the restart counts as the time between two saves. */
+	waited_before = st.streak > 0 && value_load(WAIT_NAME, &waited, sizeof(waited))
+				? (uint32_t)MIN((uint64_t)waited + WAIT_SAVE_S, UINT32_MAX)
+				: 0;
+	k_mutex_unlock(&wait_lock);
 	if (st.phase == PHASE_DOWNLOADING || st.phase == PHASE_INSTALLING || st.phase == PHASE_TESTING) {
 		/* What's running tells what MCUboot did with the image, in every mode it has. */
 		if (running_is(st.sha256, st.total_len, scratch, sizeof(scratch))) {
@@ -792,11 +1117,51 @@ void tg_ota_boot(void)
 			conclude(TRACEGALE_UPDATE_NOT_STARTED);
 		}
 	}
+#if CONFIG_TRACEGALE_OTA_HOLD_S > 0
+	if (held()) {
+		(void)k_work_reschedule(&wait_work, K_SECONDS(WAIT_SAVE_S));
+	}
+#endif
+	if (tg_core_link_up()) {
+		tg_ota_trial_start();
+	}
+}
+
+void tg_ota_trial_start(void)
+{
 #if CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S > 0
-	if (st.phase == PHASE_TESTING && !boot_is_img_confirmed()) {
+	/* On a link that's down at boot, counted from when the application first has it, or first checks in. */
+	if (!trial_started && st.phase == PHASE_TESTING && !boot_is_img_confirmed()) {
+		trial_started = true;
 		(void)k_work_reschedule(&revert_work, K_SECONDS(CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S));
 	}
 #endif
+}
+
+int tracegale_update_abandon(void)
+{
+	const struct flash_area *slot;
+	int rc = 0;
+
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	if (st.phase == PHASE_INSTALLING) {
+		/* MCUboot was asked to try it. Erasing the slot's last page takes the request back. */
+		if (flash_area_open(SLOT_UPDATE, &slot) != 0) {
+			rc = -TRACEGALE_ERR_STORAGE;
+		} else {
+			rc = erase_pages(slot, slot->fa_size - 1, slot->fa_size);
+			flash_area_close(slot);
+		}
+	}
+	if (rc == 0 && (st.phase == PHASE_DOWNLOADING || st.phase == PHASE_INSTALLING)) {
+		LOG_INF("Update %u: abandoned. The slot is left to the application", st.image_ref);
+		st.phase = PHASE_NONE;
+		offset_known = false;
+		head.len = 0;
+		rc = save() == 0 && save_head() == 0 ? 0 : -TRACEGALE_ERR_STORAGE;
+	}
+	k_mutex_unlock(&slot_lock);
+	return rc;
 }
 
 void tg_ota_status(struct tracegale_status *out)

@@ -24,7 +24,7 @@ build without a build ID, is refused with the reason.
 
 To upload every build automatically, your build or CI can do it with an API token.
 
-4. Choose your username at the top right, to open your account. Under **API tokens**, give the new token a name, such as the
+4. Choose your name at the top right, then **Your account**. Under **API tokens**, give the new token a name, such as the
    machine that will use it, and choose **Create token**.
 
 ![Your account page. New tokens are made in the outlined box.](images/account-tokens.png)

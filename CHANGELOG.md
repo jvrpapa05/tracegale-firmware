@@ -4,6 +4,100 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## Unreleased
+
+Fixes from two developers' reports: an ESP32-S2 with Wi-Fi and MQTT, and an nRF52840 whose SIMCom SIM7600 modem is a custom
+transport. Thank you to both.
+
+- **`tracegale status` no longer faults on Espressif chips.** The build ID sat at its flash offset, which those chips can't
+  read; it's now with the read-only data, which they map.
+- **TLS no longer fails with a 512-byte Mbed TLS heap.** Wherever Tracegale's Kconfig came after Mbed TLS's, as with the
+  submodule method in the setup guide, Zephyr's default size of 512 bytes won, and every connection failed with only
+  "error 3, detail 22". Mbed TLS now stays on the C library's heap, as without Tracegale, unless that heap is missing or
+  small, so adding Tracegale no longer changes TLS for the rest of the application. A build whose Mbed TLS heap is under
+  12,000 bytes stops with what to set.
+- **`tracegale commit` loads the credentials as TLS will**, and refuses ones Mbed TLS can't use, with its error code.
+- **`tracegale hide`** shows what's typed as stars until `commit`, so a private key or token stays out of the terminal's
+  scroll-back.
+- **`tracegale_check_in()`** returns `-TRACEGALE_ERR_NOT_PROVISIONED` at once on a device with nothing to connect with, and
+  joins an attempt already under way rather than making a second straight after. The shell's `checkin` and `connect`
+  refuse while the application says its link is down.
+- **The reset cause** is read early in boot, before `main()`. `tracegale_reset_cause()` gives the application the bits,
+  `tracegale_set_reset_cause()` takes its own reading, and `CONFIG_TRACEGALE_RESET_REASON_CLEAR=n` leaves the hardware's
+  alone. On Nordic's chips, a power-on reset, which sets no bit, reports as power on.
+- **Logs:** `CONFIG_TRACEGALE_LOGS_EXCLUDE` leaves modules out; `CONFIG_TRACEGALE_LOGS_MESSAGES_PER_CHECK_IN` sets the limit,
+  eight before.
+- **Messages:** the first failure to connect after a start is logged at info level; `status` names the error and the reset
+  reason; [errors.md](docs/firmware/errors.md) lists the common details, such as 22 for credentials TLS couldn't load.
+- **Crash reports default on only on Cortex-M and RISC-V,** where they're tested and the server decodes them; Xtensa's it
+  can't.
+- **Documentation:** what the one line changes in a build; checking in only when asked (`CONFIG_TRACEGALE_AUTOSTART=n`); RAM
+  on Wi-Fi chips, including `CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=4096`.
+
+### Over-the-air updates
+
+From the same two developers, after their first updates on hardware, which worked the first time on both boards.
+
+- **The wait after a failed update ends on a device that restarts often.** It counted only time without a restart, so a
+  device that restarts more often than the wait lasts never took an update again. It's now running time added up across
+  restarts.
+- **A good image is no longer reverted on a link that's usually off.** With `CONFIG_TRACEGALE_LINK_UP_AT_BOOT=n`, the
+  trial counts from when the application first has the link. Without Tracegale's thread, stored state is loaded before
+  `main()` (`CONFIG_TRACEGALE_LOAD_AT_BOOT`), so the trial starts at boot rather than at the first check-in.
+- **The slot is erased as the download goes,** 32 KB at a time (`CONFIG_TRACEGALE_OTA_ERASE_STEP`), rather than all of it
+  first, and other threads run between pages and while the image is hashed at boot.
+- **Sharing the slot with another updater:** `tracegale_update_pause(true)` returns once no write is in flight, and nothing
+  more is written; `tracegale_update_abandon()` gives the slot up; a download that finds the slot rewritten starts over.
+- **Progress:** a log line at each tenth of the image, and `tracegale_update_progress()` for each piece.
+  `CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` spreads a download over check-ins.
+- **The restart to revert** is asked for again every minute while the application puts it off.
+- **Shell:** without Tracegale's thread, `tracegale connect` says it does nothing, and `tracegale checkin` runs on the
+  shell's thread where its stack allows.
+- **Size:** about 2 KB more flash and 117 bytes more RAM for updates.
+- **Documentation:** how long an update takes and what changes it, the signing-key setup with the submodule method, stack
+  during an update, and which file to upload from the nRF Connect SDK.
+
+### For custom transports
+
+- A message and its reply are up to `CONFIG_TRACEGALE_MAX_MESSAGE` bytes, whose default is 1024 with updates on; the
+  transport's buffers must follow it. During an update the transport's thread also writes flash and hashes the image.
+- `struct tg_transport` has an optional last member, `int (*erase)(void)`, called when the device is erased, to remove
+  credentials the link keeps of its own. A transport defined with designated initializers needs no change.
+- `bool tracegale_provisioned(void)` says whether the device has a server and credentials, loading them first if needed.
+- Tracegale's own credential backends (`tg_cred_*`) are never called with a custom transport.
+- The transport runs on Tracegale's thread, `CONFIG_TRACEGALE_STACK_SIZE` (2048 bytes by default with a custom transport),
+  or on the caller's with `CONFIG_TRACEGALE_AUTOSTART=n`.
+
+## 1.0.0-rc.2 (2026-11-17)
+
+Fixes from the first integration on real hardware, an nRF52840 board with a SIMCom SIM7600G modem.
+
+- **Enrollment: devices add themselves.** Built with an enrollment key's file (`tracegale.conf` from the server's web app),
+  a device makes its own key pair on first boot, which never leaves it, asks for its certificate, and checks in. The token
+  is built in (`CONFIG_TRACEGALE_ENROLL_TOKEN`) or typed once (`tracegale enroll <token> [serial]`). Over HTTPS and MQTT,
+  with Tracegale's TLS or a custom transport; not yet with the nRF91 series' modem.
+- **The port follows the binding:** `tracegale server <host>` without a port takes the HTTPS or MQTT one, and a device given
+  the other binding's port warns at `tracegale commit`.
+- **`tracegale commit` checks the credentials:** each must be one whole DER element, and the key must belong to the
+  certificate; it returns error 12 otherwise.
+- **A link that's usually off:** `tracegale_link_set()`, `tracegale_check_in()` and `CONFIG_TRACEGALE_LINK_UP_AT_BOOT`.
+- `CONFIG_TRACEGALE_CRASH_REBOOT` is off with the nRF Connect SDK's `CONFIG_RESET_ON_FATAL_ERROR`, which used to fail to link.
+- `tracegale_set_serial()`, and a sample custom transport, `samples/custom_link`.
+
+### For custom transports
+
+- **Include `<tracegale/transport.h>`,** the public contract, in place of Tracegale's internal headers.
+- **`TG_IDENTITY_MAX` is 39, up from 36**, to fit an enrolled device's identity. A transport that sized MQTT topic buffers
+  from it gets three more bytes by recompiling; one that hard-coded 36 must grow its buffers.
+- `CONFIG_TRACEGALE_BINDING_MQTT=y` for a transport that speaks the MQTT binding, so the device takes the MQTT port.
+- `enum tracegale_state` has `TRACEGALE_STATE_WAITING_FOR_LINK` at its end; `enum tracegale_error` has 15,
+  `TRACEGALE_ERR_WAITING_FOR_APPROVAL`.
+
+## 1.0.0-rc.1 (2026-11-16)
+
+A release candidate for 1.0.0, to be tested on real hardware. Supported: Zephyr v4.5, v4.4 and v3.7 (LTS), and the nRF
+Connect SDK v3.4, v3.3 and v2.9.
+
 ## 0.9.0
 
 The first public release, ahead of 1.0.
