@@ -87,7 +87,9 @@ erase or a reflash. Open **Devices**, then **Waiting for approval**, and open th
 > **Copy the commands now.** They hold the device's private key, and the server doesn't keep it. If you lose them, revoke the
 > device and add it again.
 
-4. Open the device's shell, over its serial port or however you reach it.
+4. Build the device's firmware with `CONFIG_TRACEGALE_SHELL_PROVISION=y` in `prj.conf`. It adds these commands to the shell,
+   which are off by default, since anyone who reaches a shell could otherwise change the device's server. Then open the
+   device's shell, over its serial port or however you reach it.
 5. Paste the commands. Each `tracegale cred` line reports the total so far, and the page says what each total should end at.
    If one is larger, a line was pasted twice: paste all the commands again, since they start by clearing. `tracegale commit`
    also refuses credentials that are incomplete, doubled, or don't belong together.

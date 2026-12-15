@@ -4,6 +4,26 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.4 (2026-12-15)
+
+What to do to move from rc.3: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Faster updates over MQTT.** A download keeps several requests in flight (`CONFIG_TRACEGALE_OTA_WINDOW`, 4 by default)
+  instead of waiting for each reply, so on a link whose round trip sets the rate it's up to about 4 times faster. Replies
+  may come in any order; the slot is still written in order, so a download continues after a power cut as before. Over
+  HTTPS pieces still go one at a time.
+- **The shell can no longer change the server or credentials by default.** `tracegale server`, `cred`, `commit` and `erase`
+  need `CONFIG_TRACEGALE_SHELL_PROVISION=y`, since the shell has no login. `status`, `hide`, `enroll` and the rest stay.
+  The samples turn it on.
+- **Updates are off in a build whose MCUboot has its public development key,** which would run any image signed with it.
+  The build warns, and still succeeds; set your own key and updates turn on.
+- **`status`'s "last message"** stays the check-in's when there was nothing to update, as without updates.
+
+### For custom transports
+
+- `struct tg_transport` has two more optional members, `send()` and `receive()`. With them, a download keeps several
+  requests in flight; without them, nothing changes.
+
 ## 1.0.0-rc.3 (2026-12-15)
 
 What to do to move from rc.2: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

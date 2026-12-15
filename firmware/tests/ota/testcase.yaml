@@ -15,6 +15,12 @@ tests:
     extra_configs:
       - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
       - CONFIG_TRACEGALE_OTA_HOLD_S=100
+  # One piece at a time even on a link that could send several.
+  tracegale.ota.one_by_one:
+    extra_configs:
+      - CONFIG_TRACEGALE_OTA_WINDOW=1
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
+      - CONFIG_TRACEGALE_OTA_HOLD_S=100
   # The slot erased a page at a time just ahead of the download, so most pages of a test image are erased late.
   tracegale.ota.progressive:
     extra_configs:

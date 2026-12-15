@@ -178,16 +178,68 @@ static void fake_close(void)
 {
 }
 
+/* Replies to requests sent and not yet received, in the order the server made them. */
+#define QUEUE 8
+static struct {
+	uint8_t data[256];
+	size_t len;
+	int rc;
+	int detail;
+} queue[QUEUE];
+static int queued;
+
+static int fake_send(const uint8_t *tx, size_t tx_len, int *detail)
+{
+	ARG_UNUSED(detail);
+	zassert_true(queued < QUEUE, "more requests in flight than the window allows");
+	queue[queued].detail = 0;
+	queue[queued].rc = fake_exchange(tx, tx_len, queue[queued].data, sizeof(queue[queued].data), &queue[queued].len,
+					 &queue[queued].detail);
+	queued++;
+	srv.most_in_flight = MAX(srv.most_in_flight, queued);
+	return 0;
+}
+
+static int fake_receive(uint8_t *rx, size_t cap, size_t *rx_len, int *detail)
+{
+	int pick = srv.reorder && queued >= 2 ? 1 : 0;
+	int rc;
+
+	if (queued == 0) {
+		*detail = 110;
+		return -TRACEGALE_ERR_TIMEOUT;
+	}
+	rc = queue[pick].rc;
+	*detail = queue[pick].detail;
+	if (rc == 0) {
+		zassert_true(queue[pick].len <= cap);
+		memcpy(rx, queue[pick].data, queue[pick].len);
+		*rx_len = queue[pick].len;
+	}
+	queued--;
+	memmove(&queue[pick], &queue[pick + 1], (queued - pick) * sizeof(queue[0]));
+	return rc;
+}
+
+static void fake_close_windowed(void)
+{
+	/* Whatever was in flight goes with the connection. */
+	queued = 0;
+}
+
 static const struct tg_transport fake = {.open = fake_open, .exchange = fake_exchange, .close = fake_close};
+static const struct tg_transport fake_windowed = {
+	.open = fake_open, .exchange = fake_exchange, .close = fake_close_windowed, .send = fake_send, .receive = fake_receive};
 
 const struct tg_transport *tg_transport_get(void)
 {
-	return &fake;
+	return srv.window ? &fake_windowed : &fake;
 }
 
 void fake_server_reset(void)
 {
 	memset(&srv, 0, sizeof(srv));
+	queued = 0;
 	srv.chunk_max = UINT32_MAX;
 	srv.corrupt_at = -1;
 }

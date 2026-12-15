@@ -277,10 +277,10 @@ static int recv_publish(uint8_t first, uint32_t remaining, uint8_t *rx, size_t r
 	return mine ? 1 : 0;
 }
 
-static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+/* Publishes one message on the up topic, at QoS 1, without waiting for anything. */
+static int mqtt_send(const uint8_t *tx, size_t tx_len, int *detail)
 {
 	uint8_t head[8 + TOPIC_MAX];
-	k_timepoint_t deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
 	size_t n, topic_len = strlen(up);
 	int rc;
 
@@ -296,8 +296,17 @@ static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t r
 	if (rc == 0) {
 		rc = send_all(tx, tx_len);
 	}
-	if (rc != 0) {
-		return as_error(rc, detail);
+	return rc == 0 ? 0 : as_error(rc, detail);
+}
+
+/* Waits for the next reply on the down topic. */
+static int mqtt_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+{
+	k_timepoint_t deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
+	int rc = 0;
+
+	if (sock < 0) {
+		return -TRACEGALE_ERR_SEND;
 	}
 	/* The reply comes on the down topic. The broker's PUBACK for this message may come before or after it, and is passed
 	 * over, since a reply proves the server has the message.
@@ -334,6 +343,13 @@ static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t r
 	return as_error(rc, detail);
 }
 
+static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+{
+	int rc = mqtt_send(tx, tx_len, detail);
+
+	return rc == 0 ? mqtt_receive(rx, rx_cap, rx_len, detail) : rc;
+}
+
 static void mqtt_close(void)
 {
 	if (sock >= 0) {
@@ -346,7 +362,8 @@ static void mqtt_close(void)
 
 const struct tg_transport *tg_transport_get(void)
 {
-	static const struct tg_transport mqtt = {.open = mqtt_open, .exchange = mqtt_exchange, .close = mqtt_close};
+	static const struct tg_transport mqtt = {
+		.open = mqtt_open, .exchange = mqtt_exchange, .close = mqtt_close, .send = mqtt_send, .receive = mqtt_receive};
 
 	return &mqtt;
 }

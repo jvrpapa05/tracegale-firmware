@@ -238,6 +238,8 @@ static int attempt(void)
 #if defined(CONFIG_TRACEGALE_OTA)
 	/* After the crashes, which matter more and are much smaller. */
 	if (rc == 0) {
+		uint32_t before = next_id;
+
 		rc = tg_ota_run(transport, buffer, sizeof(buffer), new_id, pending, &detail);
 		if (rc != 0) {
 			if (rc == -TRACEGALE_ERR_SERVER) {
@@ -246,7 +248,10 @@ static int attempt(void)
 			note_error(rc, detail);
 			LOG_WRN("Update not finished yet: error %d, detail %d", -rc, detail);
 		}
-		status.last_message_id = next_id;
+		/* Only an update message changes it, so with nothing to update it stays the check-in's. */
+		if (next_id != before) {
+			status.last_message_id = next_id;
+		}
 	}
 #endif
 	transport->close();

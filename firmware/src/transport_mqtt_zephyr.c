@@ -286,9 +286,9 @@ static int mqtt_open(int *detail)
 	return 0;
 }
 
-static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+/* Publishes one message on the up topic, at QoS 1, without waiting for anything. */
+static int mqtt_send(const uint8_t *tx, size_t tx_len, int *detail)
 {
-	k_timepoint_t deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
 	struct mqtt_publish_param param = {
 		.message = {
 			.topic = {.topic = {.utf8 = (const uint8_t *)up, .size = strlen(up)}, .qos = MQTT_QOS_1_AT_LEAST_ONCE},
@@ -302,15 +302,25 @@ static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t r
 	}
 	packet_id = packet_id == UINT16_MAX ? 2 : packet_id + 1;
 	param.message_id = packet_id;
+	rc = mqtt_publish(&client, &param);
+	return rc == 0 ? 0 : as_error(rc, detail);
+}
+
+/* Waits for the next reply on the down topic. mqtt_input() reads one packet at a time, so a second reply waits its turn. */
+static int mqtt_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+{
+	k_timepoint_t deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
+	int rc;
+
+	if (!connected) {
+		return -TRACEGALE_ERR_SEND;
+	}
 	seen.reply = false;
 	seen.code = 0;
 	seen.rx = rx;
 	seen.rx_cap = rx_cap;
 	seen.rx_len = rx_len;
-	rc = mqtt_publish(&client, &param);
-	if (rc == 0) {
-		rc = wait_for(&seen.reply, deadline);
-	}
+	rc = wait_for(&seen.reply, deadline);
 	if (rc == 0) {
 		rc = seen.code;
 	}
@@ -322,6 +332,13 @@ static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t r
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	return rc == 0 ? 0 : as_error(rc, detail);
+}
+
+static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+{
+	int rc = mqtt_send(tx, tx_len, detail);
+
+	return rc == 0 ? mqtt_receive(rx, rx_cap, rx_len, detail) : rc;
 }
 
 static void mqtt_close(void)
@@ -339,7 +356,8 @@ static void mqtt_close(void)
 
 const struct tg_transport *tg_transport_get(void)
 {
-	static const struct tg_transport mqtt = {.open = mqtt_open, .exchange = mqtt_exchange, .close = mqtt_close};
+	static const struct tg_transport mqtt = {
+		.open = mqtt_open, .exchange = mqtt_exchange, .close = mqtt_close, .send = mqtt_send, .receive = mqtt_receive};
 
 	return &mqtt;
 }

@@ -664,6 +664,103 @@ ZTEST(ota, test_a_slot_another_updater_wrote_is_not_continued)
 	expect_installed(next, sizeof(next), 5);
 }
 
+/* ---- Several requests in flight ---- */
+
+static void pause_at_10(void);
+
+/* The window tests need one larger than a single request. */
+static void window_or_skip(void)
+{
+	if (CONFIG_TRACEGALE_OTA_WINDOW < 2) {
+		ztest_test_skip();
+	}
+	srv.window = true;
+}
+
+ZTEST(ota, test_window_download)
+{
+	window_or_skip();
+	download_next();
+	zassert_equal(srv.most_in_flight, CONFIG_TRACEGALE_OTA_WINDOW, "the window is used");
+	zassert_equal(srv.gets, GETS_NEXT, "each piece asked for once");
+	zassert_equal(srv.bytes_sent, sizeof(next));
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_window_replies_out_of_order)
+{
+	window_or_skip();
+	srv.reorder = true;
+	download_next();
+	zassert_true(srv.gets > GETS_NEXT, "pieces that came out of order are asked for again");
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_window_connection_drops)
+{
+	window_or_skip();
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 20;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(update_state(), TRACEGALE_UPDATE_DOWNLOADING);
+	/* What arrived before the drop is in the slot, in order, with nothing after it. */
+	zassert_equal(update_offset(), 19 * BLOCK);
+	zassert_true(in_slot(SLOT1, image_start(), next, 19 * BLOCK));
+	zassert_true(blank_from(SLOT1, image_start() + 19 * BLOCK));
+
+	srv.drop_get_at = 0;
+	device_restart();
+	zassert_ok(checkin());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+static void refuse_at_12(void)
+{
+	if (srv.gets == 12) {
+		srv.error_on_get = TG_WIRE_ERR_RATE_LIMITED;
+	}
+}
+
+ZTEST(ota, test_window_server_refuses_partway)
+{
+	window_or_skip();
+	srv.on_get = refuse_at_12;
+	offer(next, sizeof(next), 5);
+	zassert_equal(checkin(), -TRACEGALE_ERR_SERVER, "a refusal fails the attempt, after the rest in flight are read");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_DOWNLOADING);
+	zassert_equal(update_offset(), 11 * BLOCK);
+
+	srv.on_get = NULL;
+	srv.error_on_get = 0;
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, 11 * BLOCK, "it continues where the slot ends");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_window_pause)
+{
+	window_or_skip();
+	srv.on_get = pause_at_10;
+	offer(next, sizeof(next), 5);
+	zassert_ok(checkin());
+	uint32_t at = update_offset();
+
+	zassert_true(at > 0 && at < 10 * BLOCK);
+	zassert_true(blank_from(SLOT1, image_start() + at), "nothing is written after the pause");
+	srv.on_get = NULL;
+	tracegale_update_pause(false);
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, at);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
 static bool progress_watched;
 static int progress_calls;
 static uint32_t progress_last;

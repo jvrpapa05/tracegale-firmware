@@ -14,9 +14,9 @@ server, adding Tracegale to your firmware, and every option.
 
 ## Status
 
-**Version 1.0.0-rc.3, a release candidate for 1.0.** Tested on emulators and in builds for real boards from Nordic, STMicroelectronics, NXP and
+**Version 1.0.0-rc.4, a release candidate for 1.0.** Tested on emulators and in builds for real boards from Nordic, STMicroelectronics, NXP and
 Espressif, and run on real boards by two outside teams, an nRF52840 with a cellular modem and an ESP32-S2 on Wi-Fi, including
-over-the-air updates; rc.3 has the fixes from their reports. Moving from an earlier version:
+over-the-air updates; rc.3 and rc.4 have the fixes from their reports. Moving from an earlier version:
 [docs/firmware/upgrading.md](docs/firmware/upgrading.md). Interfaces may still change before 1.0. Built for every board Zephyr v4.5
 supports: 1,642 of 1,662 board configurations build `CONFIG_TRACEGALE=y` ([board list](docs/firmware/boards.md)).
 

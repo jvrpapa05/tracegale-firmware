@@ -31,7 +31,7 @@ Tracegale uses the connection your application already has, and never turns on n
 
     ```
     git submodule add https://github.com/jvrpapa05/tracegale-firmware modules/tracegale
-    git -C modules/tracegale checkout v1.0.0-rc.3
+    git -C modules/tracegale checkout v1.0.0-rc.4
     west build -b <board> -- -DZEPHYR_EXTRA_MODULES=$PWD/modules/tracegale
     ```
 
@@ -64,6 +64,8 @@ Every one of these is a default, which a line in your `prj.conf` overrides:
   Zephyr reads modules in, it can win; the build then stops and says what to set, since every connection would fail.
   Until 1.0.0-rc.3, Tracegale always turned that heap on, which changed TLS for the rest of an application too.
 - **Crash reports** on Arm Cortex-M and RISC-V. See [Crash reports](#crash-reports).
+- **The shell** gets a `tracegale` command for status and enrollment when the application has a shell. The commands that
+  change the server and credentials need `CONFIG_TRACEGALE_SHELL_PROVISION=y`; see [Provisioning by hand](#provisioning-by-hand).
 - **The reset cause:** Tracegale reads the hardware's reset cause early in boot and clears it, so the next reset reports
   only its own. An application that needs the cause too reads it with `tracegale_reset_cause()`; one that reads and clears it
   itself sets `CONFIG_TRACEGALE_RESET_REASON_CLEAR=n`, and can hand Tracegale its reading with `tracegale_set_reset_cause()`.
@@ -140,6 +142,8 @@ Tracegale's internal source. In short:
 
 - **Lifecycle:** `open`, then `exchange` for each message, then `close`. `close` follows every `open` that worked, and is never
   called after one that failed, so a failing `open` cleans up after itself. All calls come from one thread at a time.
+- **Faster updates:** optional `send` and `receive` functions let a download keep several requests in flight, which on a
+  modem link makes it several times faster. See `transport.h`.
 - **Thread and stack:** with `CONFIG_TRACEGALE_AUTOSTART`, the calls come from Tracegale's own thread, whose stack is
   `CONFIG_TRACEGALE_STACK_SIZE`, 2048 bytes by default with a custom transport. A driver with line buffers, as AT commands
   have, often needs more. `stack_free` in `tracegale status` shows what was left at the deepest point.
@@ -328,6 +332,16 @@ when you make the key, or give the token in the shell instead.
 For a few devices, or a modem that can't enroll yet. Each device needs its server and its own credentials, provided at runtime.
 Certificates are in DER form.
 
+The shell commands that change the server and credentials are off by default, since the shell has no login and anyone who
+reaches it could otherwise point the device at another server or erase it. Turn them on in builds you provision by hand:
+
+```
+CONFIG_TRACEGALE_SHELL_PROVISION=y
+```
+
+The samples have it on, for trying Tracegale out. Products that [enroll](#enrollment) don't need it: `tracegale enroll`
+works without it, and only on a device that isn't provisioned yet, with the server the firmware was built for.
+
 Through the shell, in pieces of up to 120 bytes before base64, because shell lines are limited to 256 characters by default and anything
 longer is cut off. The web app's **Add a device** page gives these commands, with the port for the binding you choose there and
 each credential's expected total:
@@ -360,8 +374,8 @@ Or from code, with `tracegale_provision_server()`, `tracegale_provision_credenti
 
 **Protect the private key:** settings storage isn't encrypted by Tracegale, so the key sits in plain flash unless your hardware encrypts
 it. Anyone with physical access could read it. That exposes only this device, since each has its own credentials (threat T5), and it can be
-revoked. Shell commands can also replace the credentials, so turn `CONFIG_TRACEGALE_SHELL` off in production builds if anyone untrusted can
-reach the shell.
+revoked. With `CONFIG_TRACEGALE_SHELL_PROVISION`, shell commands can also replace the credentials, so leave it off in production
+builds if anyone untrusted can reach the shell. Before 1.0.0-rc.4 those commands were always there.
 
 **Random numbers:** TLS is only as safe as its random numbers. Where upstream Zephyr has no random number driver for a chip,
 such as the nRF5340's application core, its Mbed TLS falls back to `TEST_RANDOM_GENERATOR`, whose numbers are predictable, or
@@ -451,9 +465,13 @@ A backend that stores nothing to read back, such as the logging backend, builds 
 
 ## Over-the-air updates
 
-On by default when the build has MCUboot with two image slots, and the application has settings storage (`CONFIG_SETTINGS`
-with a backend, `CONFIG_FLASH` and `CONFIG_FLASH_MAP`). With sysbuild, Tracegale turns MCUboot on for every board that has
-a `boot_partition`. The build warns when updates are off, and says why.
+On by default when the build has MCUboot with two image slots, signed with a key of your own, and the application has
+settings storage (`CONFIG_SETTINGS` with a backend, `CONFIG_FLASH` and `CONFIG_FLASH_MAP`). With sysbuild, Tracegale turns
+MCUboot on for every board that has a `boot_partition`. The build warns when updates are off, and says why.
+
+**With MCUboot's development key, updates are off.** That key is public, so a device whose MCUboot holds it would run any
+image signed with it, and the server refuses such images anyway. The build still succeeds, so the samples build out of the
+box, and it warns. Set your own key (see [Before you ship](#before-you-ship)) and updates turn on.
 
 Tracegale only moves bytes. **MCUboot alone decides whether an image runs**, by checking its signature with a key the
 server never has. A breached server can therefore offer a device a wrong image, but can't make it run one (threat T1).
@@ -461,7 +479,7 @@ server never has. A breached server can therefore offer a device a wrong image, 
 ### Before you ship
 
 - **Use your own signing key, and keep it offline.** Without one, the image is signed with MCUboot's development key, which
-  is public: anyone can sign firmware with it. The build warns about this. Create a key with MCUboot's `imgtool.py keygen`,
+  is public: anyone can sign firmware with it. The build warns about this, and Tracegale leaves updates off. Create a key with MCUboot's `imgtool.py keygen`,
   and set `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE` in `sysbuild.conf`. MCUboot, which has the public half, can't be updated over
   the air, so the key in a shipped device is there for good.
   The server refuses to take an image signed with a development key, so a release needs your own key from the start.
@@ -546,6 +564,7 @@ is breached or has a bug:
 | `CONFIG_TRACEGALE_OTA_MAX_ATTEMPTS` | 3 | Times one image is tried on a device |
 | `CONFIG_TRACEGALE_OTA_HOLD_S` | 3600 | The wait after a failed update. 0 turns it off |
 | `CONFIG_TRACEGALE_OTA_ERASE_STEP` | 32768 | Bytes of the slot erased at a time, just ahead of the download. 0 erases the whole slot first |
+| `CONFIG_TRACEGALE_OTA_WINDOW` | 4 | Pieces asked for before the first reply, over MQTT or a custom transport with `send` and `receive`. 1 asks for one at a time |
 | `CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` | 0 | The most of an image downloaded in one check-in; the rest comes at the next. 0 is no limit |
 | `CONFIG_TRACEGALE_LOAD_AT_BOOT` | `y` with updates and no Tracegale thread | Load stored state before `main()`, so a new image's trial starts at boot |
 | `CONFIG_TRACEGALE_HARDWARE` | The board target, such as `nrf52840dk/nrf52840` | The name the device reports, which a release must be uploaded for. Up to 64 bytes |
@@ -594,8 +613,13 @@ void tracegale_update_restart(enum tracegale_restart_reason reason)
 ### How long an update takes
 
 A download is one request and one reply for each piece of `CONFIG_TRACEGALE_MAX_MESSAGE` less 25 bytes, 999 bytes by
-default, so its time is set by the round trip of one exchange, not by the link's speed. Over MQTT, each piece is a QoS 1
-publish and its acknowledgement each way through the broker. Measured by two teams on their own hardware:
+default. When the device waits for each reply before asking for the next, the round trip of one exchange sets the rate, not
+the link's speed. So over MQTT, or a custom transport that provides `send` and `receive`, the device keeps
+`CONFIG_TRACEGALE_OTA_WINDOW` requests in flight, 4 by default. Replies may come in any order, as they do through a broker;
+the device still writes the slot in order, so a download can be continued after a power cut, and asks again for a piece that
+came early. Over HTTPS, Zephyr's HTTP client waits for each reply, so pieces go one at a time.
+
+Measured by two teams on their own hardware, with 1.0.0-rc.2, which asked for one piece at a time:
 
 | Device and link | Image | Time | Rate |
 |---|---|---|---|
@@ -609,8 +633,11 @@ publish and its acknowledgement each way through the broker. Measured by two tea
 - **Wi-Fi power saving** on Espressif chips delays incoming packets until the next beacon, which can add most of a round
   trip. It's the first thing to try on a slow Wi-Fi download.
 - **Data:** the image, plus about 60 bytes for each piece over HTTPS or MQTT, plus the TLS records around them.
-- Asking for several pieces before the first reply arrives would hide the round trip. The server keeps no state for a
-  download, so the protocol allows it, but the firmware doesn't do it yet.
+- **With the window,** a link whose round trip sets the rate gets up to that many times faster: about 4 times with the
+  default, until the link's own speed or the flash writes are what limit it. That's what to expect on the links above; it
+  hasn't been measured on them yet. The gain also needs the network stack to take in several replies, about 1 KB each, at
+  once: with Zephyr's own TCP, a receive window (`CONFIG_NET_TCP_MAX_RECV_WINDOW_SIZE`) of about 4 KB. With a smaller one,
+  replies wait their turn at the sender, which still works, with less gain. A modem's own TCP usually buffers more.
 
 ### Limits
 
@@ -857,12 +884,13 @@ the update code, Zephyr's flash stream and image manager, and the larger message
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5.0 | 9,000 bytes | 758 bytes |
-| v4.4.2 | 9,080 bytes | 758 bytes |
-| v3.7.2 | 8,380 bytes | 750 bytes |
+| v4.5.0 | 9,768 bytes | 758 bytes |
+| v4.4.2 | 9,884 bytes | 758 bytes |
+| v3.7.2 | 9,056 bytes | 750 bytes |
 
 About 2 KB of flash and 117 bytes of RAM of that came in 1.0.0-rc.3 with erasing as the download goes, the wait counted
-across restarts, sharing the slot with another updater, and progress.
+across restarts, sharing the slot with another updater, and progress; about 0.8 KB more in rc.4 with several requests in
+flight.
 
 MCUboot itself, and the second slot that holds a new image, are the larger cost of updates, and they're the same with any
 update system.

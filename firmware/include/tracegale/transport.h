@@ -81,6 +81,15 @@ struct tg_transport {
 	 * open() on a device that isn't provisioned. @return 0, or a negative tracegale_error, which the erase returns.
 	 */
 	int (*erase)(void);
+	/**
+	 * Optional, both or neither. send() sends one message without waiting for its reply, and receive() waits for the next
+	 * reply to any message sent, up to CONFIG_TRACEGALE_TIMEOUT_MS, in whatever order the replies come. With them, an
+	 * update's download keeps several requests in flight (CONFIG_TRACEGALE_OTA_WINDOW), which on a slow link makes it
+	 * several times faster. Without them, exchange() is used for everything. Only a download uses them, between exchange()
+	 * calls, on the same thread; replies are told apart by their message ID, so the transport passes them on as they come.
+	 */
+	int (*send)(const uint8_t *tx, size_t tx_len, int *detail);
+	int (*receive)(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail);
 };
 
 /** Provided by the application with CONFIG_TRACEGALE_TRANSPORT_CUSTOM. */

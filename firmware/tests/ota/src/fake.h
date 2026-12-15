@@ -54,6 +54,12 @@ struct fake_server {
 	bool wrong_offset;
 	/* Called at each IMG_GET, before it's answered. */
 	void (*on_get)(void);
+	/* The link can send without waiting, as MQTT can, so a download keeps several requests in flight. */
+	bool window;
+	/* With window: each pair of replies waiting comes back the other way round, as a broker may deliver them. */
+	bool reorder;
+	/* With window: the most requests seen waiting for their replies at once. */
+	int most_in_flight;
 
 	/* What it saw. */
 	int hellos;

@@ -158,6 +158,7 @@ static int cmd_metrics(const struct shell *sh, size_t argc, char **argv)
 }
 #endif
 
+#if defined(CONFIG_TRACEGALE_SHELL_PROVISION)
 static int cmd_server(const struct shell *sh, size_t argc, char **argv)
 {
 	/* Without a port, the one for this firmware's binding. */
@@ -210,12 +211,14 @@ static int cmd_cred(const struct shell *sh, size_t argc, char **argv)
 	shell_print(sh, "%s: %u bytes", names[type], (unsigned int)tg_store_pending_len(type));
 	return 0;
 }
+#endif
 
 /*
  * The commands that follow carry a private key, or an enrollment token, and the terminal would keep them in its scroll-back.
  * The shell echoes each character as "*" until commit or erase. The lines still reach the shell's history, in RAM until the
  * device restarts.
  */
+
 /* Tracegale's own flag, so commit never shows what an application hid itself, as with CONFIG_SHELL_START_OBSCURED. Zephyr v3.7
  * has no shell_obscure_get() either.
  */
@@ -231,7 +234,7 @@ static int cmd_hide(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
-static void unhide(const struct shell *sh)
+static __maybe_unused void unhide(const struct shell *sh)
 {
 	if (hidden) {
 		hidden = false;
@@ -239,6 +242,7 @@ static void unhide(const struct shell *sh)
 	}
 }
 
+#if defined(CONFIG_TRACEGALE_SHELL_PROVISION)
 static int cmd_commit(const struct shell *sh, size_t argc, char **argv)
 {
 	int rc = tracegale_provision_commit();
@@ -273,6 +277,8 @@ static int cmd_erase(const struct shell *sh, size_t argc, char **argv)
 	shell_print(sh, "erased");
 	return 0;
 }
+
+#endif
 
 #if defined(CONFIG_TRACEGALE_ENROLL)
 static int cmd_enroll(const struct shell *sh, size_t argc, char **argv)
@@ -387,13 +393,17 @@ SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_test_cmds,
 
 SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_cmds,
 	SHELL_CMD_ARG(status, NULL, "Show state", cmd_status, 1, 0),
+#if defined(CONFIG_TRACEGALE_SHELL_PROVISION)
 	SHELL_CMD_ARG(server, NULL, "Set the server: <host> [port], the port for this firmware's binding if left out",
 		      cmd_server, 2, 1),
 	SHELL_CMD_ARG(cred, NULL, "Add a piece of a credential, and check the total it reports: <ca|cert|key> <base64|clear>",
 		      cmd_cred, 3, 0),
+#endif
 	SHELL_CMD_ARG(hide, NULL, "Hide what you type, such as a key or token, until commit, erase or enroll", cmd_hide, 1, 0),
+#if defined(CONFIG_TRACEGALE_SHELL_PROVISION)
 	SHELL_CMD_ARG(commit, NULL, "Use and store what was provisioned", cmd_commit, 1, 0),
 	SHELL_CMD_ARG(erase, NULL, "Forget the server and credentials", cmd_erase, 1, 0),
+#endif
 #if defined(CONFIG_TRACEGALE_ENROLL)
 	SHELL_CMD_ARG(enroll, NULL, "Enroll with the token of this build's enrollment key: <token> [serial, if not the chip's ID]",
 		      cmd_enroll, 2, 1),

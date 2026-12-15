@@ -40,6 +40,11 @@ export ZEPHYR_BASE="$workspace/zephyr"
 
 rm -rf "$out"
 
+# A signing key for the builds whose updates are checked. With MCUboot's own development key, Tracegale turns updates off.
+mkdir -p "$out"
+signing_key="$out/test-signing-key.pem"
+python3 "$workspace/bootloader/mcuboot/scripts/imgtool.py" keygen -k "$signing_key" -t ecdsa-p256
+
 # Fails unless every named option is on in a build's configuration.
 # Usage: expect_on <.config> <board> <option ...>
 expect_on() {
@@ -64,7 +69,8 @@ check_sysbuild() {
   case "$tag" in
     ncs-v2.*) meta=(-DCONFIG_BUILD_OUTPUT_META=n -Dmcuboot_CONFIG_BUILD_OUTPUT_META=n) ;;
   esac
-  west build -p always --sysbuild -b "$board" -d "$dir" "$sample" -- "$@" "${meta[@]}"
+  west build -p always --sysbuild -b "$board" -d "$dir" "$sample" -- "$@" "${meta[@]}" \
+    "-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$signing_key\""
   grep -q '^SB_CONFIG_BOOTLOADER_MCUBOOT=y' "$dir/zephyr/.config" || {
     echo "$board: expected MCUboot" >&2
     return 1

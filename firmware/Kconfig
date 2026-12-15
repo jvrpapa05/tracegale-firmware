@@ -332,7 +332,19 @@ config TRACEGALE_SHELL
 	depends on SHELL
 	select BASE64
 	help
-	  Adds the "tracegale" shell command, to show state and to provision a device.
+	  Adds the "tracegale" shell command, to show state and to enroll a device with a token. Changing the server or
+	  credentials needs TRACEGALE_SHELL_PROVISION as well.
+
+config TRACEGALE_SHELL_PROVISION
+	bool "Shell commands that change the server and credentials"
+	depends on TRACEGALE_SHELL
+	help
+	  Adds "tracegale server", "tracegale cred", "tracegale commit" and "tracegale erase", for provisioning a device by
+	  hand with the commands the web app's Add a device page gives. Anyone who reaches the shell, over a serial port for
+	  example, could then point the device at another server or erase it, since the shell has no login. Off by default:
+	  turn it on for development, or for devices you provision by hand, and leave it off in products that enroll. Enrolling
+	  with a token ("tracegale enroll") doesn't need it: it works only on a device not provisioned yet, and only with the
+	  server this firmware was built for.
 
 config TRACEGALE_SHELL_TEST
 	bool "Shell commands that crash on purpose"
@@ -595,6 +607,18 @@ config TRACEGALE_OTA_ERASE_STEP
 	  image, rather than all of it before the first byte. On chips whose CPU stops while a page erases, such as the
 	  nRF52 series, that avoids seconds in which the application can't run. Each step stores its end in settings
 	  storage. 0 erases the whole slot first.
+
+config TRACEGALE_OTA_WINDOW
+	int "Pieces of an image asked for before the first reply"
+	default 4
+	range 1 8
+	help
+	  A download asks for this many pieces before it waits for a reply, so it isn't held to one round trip per piece,
+	  which is what sets its rate on a slow link. It needs a link that can send without waiting: Tracegale's MQTT
+	  bindings, or a custom transport with send() and receive(). Over HTTPS, pieces are asked for one at a time. Replies
+	  are read one at a time into the one message buffer, so this costs Tracegale no RAM. The gain depends on the network
+	  stack taking in several replies, about 1 KB each, at once: with a smaller receive window they wait at the sender,
+	  which still works, with less gain. 1 asks for one piece at a time.
 
 config TRACEGALE_OTA_BYTES_PER_CHECK_IN
 	int "Most bytes of an image downloaded in one check-in"

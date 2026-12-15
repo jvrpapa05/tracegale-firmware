@@ -196,8 +196,9 @@ if the power goes off while the device waits for the network.
 
 ## Before you ship
 
-- Turn off `CONFIG_TRACEGALE_SHELL_TEST`, and `CONFIG_TRACEGALE_SHELL` if anyone untrusted can reach the shell, because the shell
-  can replace the device's credentials.
+- Turn off `CONFIG_TRACEGALE_SHELL_TEST` and `CONFIG_TRACEGALE_SHELL_PROVISION` if anyone untrusted can reach the shell,
+  because with them the shell can restart the device or replace its credentials. Both are off unless you turned them on.
+- Sign with a key of your own. With MCUboot's public development key, Tracegale leaves updates off.
 - Upload the release build's ELF file, and keep a copy.
 
 All the options, and what each costs, are in `docs/firmware/README.md` in the repository.

@@ -48,6 +48,13 @@ source .venv/bin/activate
 export ZEPHYR_BASE="$workspace/zephyr"
 
 rm -rf "$out"
+mkdir -p "$out"
+
+# A signing key for builds whose updates are checked. With MCUboot's own development key, Tracegale turns updates off.
+imgtool="$workspace/bootloader/mcuboot/scripts/imgtool.py"
+signing_key="$out/test-signing-key.pem"
+python3 "$imgtool" keygen -k "$signing_key" -t ecdsa-p256
+key_arg=("-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$signing_key\"")
 
 # Checks that one prj.conf line behaves correctly under sysbuild.
 # Usage: check_sysbuild <board> <expect MCUboot: yes or no>
@@ -118,15 +125,27 @@ python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e/zephyr/zephyr.exe"
 # In CI mode, the MQTT simulator builds and the QEMU run are left to the local check.
 if [ "$ci" = no ]; then
 # The same device with the MQTT binding, which the server's end-to-end test runs against the broker in its Docker stack.
+# Both MQTT builds have updates on, with a stand-in for MCUboot as in the unit tests, so the server's test can download a
+# real image through the broker with several requests in flight. Their first slot is empty, so they take older images.
+# Only on the newest Zephyr, whose builds that test uses: before v4.5, MCUboot on native_sim stops the build with a Kconfig
+# warning about the code partition.
+ota_sim=()
+if [ "$(printf '%s\n' "$repo"/ci/manifests/west-v*.yml | sort -V | tail -n 1)" = "$repo/ci/manifests/west-$tag.yml" ]; then
+  ota_sim=(-DCONFIG_BOOTLOADER_MCUBOOT=y -DCONFIG_TRACEGALE_OTA_DOWNGRADE=y)
+fi
 west build -p always --no-sysbuild -b native_sim -d "$out/e2e-mqtt" "$repo/firmware/samples/connect" -- \
-  -DEXTRA_CONF_FILE="$sim_overlay" -DCONFIG_TRACEGALE_TRANSPORT_MQTT=y
+  -DEXTRA_CONF_FILE="$sim_overlay" -DCONFIG_TRACEGALE_TRANSPORT_MQTT=y "${ota_sim[@]}"
+if [ "${#ota_sim[@]}" -gt 0 ] && ! grep -q '^CONFIG_TRACEGALE_OTA=y' "$out/e2e-mqtt/zephyr/.config"; then
+  echo "expected updates in the MQTT build" >&2
+  exit 1
+fi
 grep -q '^CONFIG_TRACEGALE_TRANSPORT_MQTT=y' "$out/e2e-mqtt/zephyr/.config" || {
   echo "expected the MQTT binding in the MQTT build" >&2
   exit 1
 }
 # And with Zephyr's MQTT library, which Tracegale uses when the application has it on.
 west build -p always --no-sysbuild -b native_sim -d "$out/e2e-mqtt-zephyr" "$repo/firmware/samples/connect" -- \
-  -DEXTRA_CONF_FILE="$sim_overlay" -DCONFIG_TRACEGALE_TRANSPORT_MQTT=y -DCONFIG_MQTT_LIB=y
+  -DEXTRA_CONF_FILE="$sim_overlay" -DCONFIG_TRACEGALE_TRANSPORT_MQTT=y -DCONFIG_MQTT_LIB=y "${ota_sim[@]}"
 grep -q '^CONFIG_TRACEGALE_MQTT_CLIENT_ZEPHYR=y' "$out/e2e-mqtt-zephyr/zephyr/.config" || {
   echo "expected Zephyr's MQTT library with CONFIG_MQTT_LIB=y" >&2
   exit 1
@@ -232,13 +251,19 @@ python3 "$repo/scripts/ci/size_report.py" \
   "${update[@]}"
 
 # What over-the-air updates cost, on a build that has MCUboot: the same application with and without them.
-west build -p always --sysbuild -b "$board" -d "$out/size/ota/on" "$repo/firmware/samples/connect"
+west build -p always --sysbuild -b "$board" -d "$out/size/ota/on" "$repo/firmware/samples/connect" -- "${key_arg[@]}"
 west build -p always --sysbuild -b "$board" -d "$out/size/ota/off" "$repo/firmware/samples/connect" \
-  -- -DCONFIG_TRACEGALE_OTA=n
+  -- -DCONFIG_TRACEGALE_OTA=n "${key_arg[@]}"
 grep -q '^CONFIG_TRACEGALE_OTA=y' "$out/size/ota/on/connect/zephyr/.config" || {
-  echo "$board: expected updates to be on in a build with MCUboot" >&2
+  echo "$board: expected updates to be on in a build with MCUboot and a signing key of its own" >&2
   exit 1
 }
+# With MCUboot's public development key, anyone could sign what the device runs, so Tracegale leaves updates off.
+west build -p always --sysbuild -b "$board" -d "$out/ota-dev-key" "$repo/firmware/samples/connect"
+if grep -q '^CONFIG_TRACEGALE_OTA=y' "$out/ota-dev-key/connect/zephyr/.config"; then
+  echo "$board: expected updates to be off with MCUboot's development key" >&2
+  exit 1
+fi
 python3 "$repo/scripts/ci/size_report.py" \
   --baseline "$repo/ci/size-baseline.json" \
   --key "$tag/$board/ota" \
@@ -259,7 +284,7 @@ build_ota_image() {
     -DEXTRA_CONF_FILE="$rig/app.conf" -DEXTRA_DTC_OVERLAY_FILE="$rig/app.overlay" \
     -DEXTRA_LDFLAGS=-Wl,--no-check-sections \
     -Dmcuboot_EXTRA_CONF_FILE="$rig/mcuboot.conf" -Dmcuboot_EXTRA_DTC_OVERLAY_FILE="$rig/mcuboot.overlay" \
-    -Dmcuboot_EXTRA_LDFLAGS=-Wl,--no-check-sections "$@"
+    -Dmcuboot_EXTRA_LDFLAGS=-Wl,--no-check-sections "${key_arg[@]}" "$@"
 }
 
 # The one line on unrelated hardware families: other vendors' drivers, entropy sources and links. Only the newest Zephyr
@@ -287,7 +312,6 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
   # See firmware/tests/e2e/run_ota.py. The newest version only, because it takes several builds. It runs in both of
   # MCUboot's swap modes that need no scratch partition: swap using offset, Zephyr's default since v4.3, and swap using
   # move, the default of Zephyr v3.7 and the nRF Connect SDK, where most devices in production are.
-  imgtool="$workspace/bootloader/mcuboot/scripts/imgtool.py"
   mkdir -p "$out/ota"
   python3 "$imgtool" keygen -k "$out/ota/other-key.pem" -t ecdsa-p256
   for mode in offset move; do

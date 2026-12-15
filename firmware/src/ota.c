@@ -665,6 +665,286 @@ static void progress(void)
 }
 
 /*
+ * Writes the data of one IMG_DATA that starts where the slot's data ends, and moves the offset past it.
+ *
+ * @param data the reply's data, inside buf; the start of buf is free to stage the write.
+ * @param used gets how many bytes were written: whole write blocks, or what was left of the image, or 0 when too little
+ *        arrived to write.
+ * @return 0 to go on, 1 to stop (paused, abandoned, or an outcome in *outcome that ends this update), or a negative
+ *         tracegale_error.
+ */
+static int store_piece(const struct flash_area *slot, const struct flash_area *running, size_t start, size_t align,
+		       uint8_t *buf, const uint8_t *data, size_t n, size_t *used, uint8_t *outcome)
+{
+	/* Flash is written in whole blocks, so a short reply's odd bytes are asked for again. */
+	size_t usable = offset + n == st.total_len ? n : ROUND_DOWN(n, align);
+
+	*used = 0;
+	if (offset == 0 && usable < HEADER_SIZE) {
+		usable = 0;
+	}
+	if (usable == 0) {
+		return 0;
+	}
+	/* The data sits inside the reply. At the start of the buffer there's room to fill the last block. */
+	memmove(buf, data, usable);
+	if (offset == 0) {
+		*outcome = header_check(buf, running);
+		if (*outcome != 0) {
+			return 1;
+		}
+	}
+	size_t padded = ROUND_UP(usable, align);
+
+	memset(&buf[usable], flash_area_erased_val(slot), padded - usable);
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	if (atomic_get(&paused) != 0 || st.phase != PHASE_DOWNLOADING) {
+		/* Paused or abandoned while this piece was on its way: nothing more is written. */
+		k_mutex_unlock(&slot_lock);
+		return 1;
+	}
+	if (erase_ahead(slot, start + offset + padded) != 0) {
+		k_mutex_unlock(&slot_lock);
+		LOG_ERR("Update %u: can't erase the slot at %u", st.image_ref, erased_to);
+		*outcome = TRACEGALE_UPDATE_STORAGE;
+		return 1;
+	}
+	if (flash_area_write(slot, start + offset, buf, padded) != 0) {
+		k_mutex_unlock(&slot_lock);
+		LOG_ERR("Update %u: can't write flash at %u", st.image_ref, (unsigned int)(start + offset));
+		*outcome = TRACEGALE_UPDATE_STORAGE;
+		return 1;
+	}
+	if (offset == 0) {
+		uint8_t digest[TG_SHA256_SIZE];
+		struct tg_sha256 ctx;
+
+		tg_sha256_init(&ctx);
+		tg_sha256_update(&ctx, buf, usable);
+		tg_sha256_final(&ctx, digest);
+		head.len = usable;
+		memcpy(head.sha256, digest, sizeof(head.sha256));
+		(void)save_head();
+	}
+	offset += usable;
+	k_mutex_unlock(&slot_lock);
+	*used = usable;
+	note_stack();
+	progress();
+	return 0;
+}
+
+/* Asks for one piece: len bytes at from. @return the message's length in buf, or 0 if it doesn't fit. */
+static size_t write_get(uint8_t *buf, size_t cap, uint32_t id, uint32_t from, uint32_t len)
+{
+	struct tg_writer w;
+
+	tg_write_begin(&w, buf, cap, TG_IMG_GET, id, 3);
+	tg_write_uint(&w, 0, st.image_ref);
+	tg_write_uint(&w, 1, from);
+	tg_write_uint(&w, 2, len);
+	return w.overflow ? 0 : w.len;
+}
+
+/* Reads an IMG_DATA for the piece asked for at `at`, of up to len bytes. @return 0, or -TRACEGALE_ERR_BAD_REPLY. */
+static int read_data(const struct tg_message *reply, uint32_t at, uint32_t len, const uint8_t **data, size_t *n)
+{
+	uint32_t image_ref;
+	uint32_t got_at;
+
+	if (reply->type != TG_IMG_DATA || !tg_read_uint(reply, 0, &image_ref) || image_ref != st.image_ref ||
+	    !tg_read_uint(reply, 1, &got_at) || got_at != at || !tg_read_bytes(reply, 2, data, n) || *n > len) {
+		return -TRACEGALE_ERR_BAD_REPLY;
+	}
+	return 0;
+}
+
+static bool budget_spent(uint32_t bytes)
+{
+	return CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && bytes >= CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN;
+}
+
+/* One piece at a time: the way for a link that can only wait for each reply, such as HTTPS. */
+static int download_one_by_one(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
+			       const struct flash_area *slot, const struct flash_area *running, size_t start, size_t align,
+			       size_t want, uint8_t *outcome, int *detail)
+{
+	uint32_t stalls = 0;
+	uint32_t fetched = 0;
+
+	while (offset < st.total_len && atomic_get(&paused) == 0 && !budget_spent(fetched)) {
+		size_t len = MIN(want, st.total_len - offset);
+		struct tg_message reply;
+		uint32_t id = next_id();
+		const uint8_t *data;
+		size_t n;
+		size_t used;
+		size_t tx_len = write_get(buf, cap, id, offset, len);
+		int rc;
+
+		if (tx_len == 0) {
+			return -TRACEGALE_ERR_TOO_LARGE;
+		}
+		rc = exchange(transport, buf, cap, tx_len, id, &reply, detail);
+		if (rc == 0) {
+			rc = read_data(&reply, offset, len, &data, &n);
+		}
+		if (rc == 0) {
+			rc = store_piece(slot, running, start, align, buf, data, n, &used, outcome);
+		}
+		if (rc != 0) {
+			return rc < 0 ? rc : 0;
+		}
+		if (used == 0) {
+			if (++stalls >= MAX_STALLS) {
+				return -TRACEGALE_ERR_BAD_REPLY;
+			}
+			continue;
+		}
+		stalls = 0;
+		fetched += used;
+	}
+	return 0;
+}
+
+#define WINDOW_MAX 8
+
+/* A piece asked for and not answered yet. */
+struct in_flight {
+	uint32_t id;
+	uint32_t at;
+	uint32_t len;
+};
+
+/*
+ * Several pieces in flight at once, for a link that can send without waiting, so that a download isn't held to one round
+ * trip per piece. Replies may come in any order, as they do through an MQTT broker, but the slot is still written in order,
+ * so that a download can be continued from what's in flash: a reply that isn't for the next piece is dropped, the rest in
+ * flight are drained, and the window starts again where the slot ends. So is a short reply, which leaves a gap.
+ */
+static int download_windowed(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
+			     const struct flash_area *slot, const struct flash_area *running, size_t start, size_t align,
+			     size_t want, uint8_t *outcome, int *detail)
+{
+	struct in_flight flight[WINDOW_MAX];
+	/* How many may be in flight: the whole window, but one after a rewind, growing again with each piece that comes in
+	 * order, so a link that keeps reordering still makes progress.
+	 */
+	size_t limit = MIN(CONFIG_TRACEGALE_OTA_WINDOW, WINDOW_MAX);
+	size_t count = 0;
+	uint32_t next = offset;
+	uint32_t asked = 0;
+	uint32_t stalls = 0;
+	bool draining = false;
+	bool stop = false;
+	int failure = 0;
+	int failure_detail = 0;
+
+	for (;;) {
+		while (!draining && count < limit && next < st.total_len &&
+		       atomic_get(&paused) == 0 && !budget_spent(asked)) {
+			uint32_t len = MIN(want, st.total_len - next);
+			uint32_t id = next_id();
+			size_t tx_len = write_get(buf, cap, id, next, len);
+			int rc;
+
+			if (tx_len == 0) {
+				return -TRACEGALE_ERR_TOO_LARGE;
+			}
+			rc = transport->send(buf, tx_len, detail);
+			if (rc != 0) {
+				/* The connection is gone, with whatever was in flight. */
+				return rc;
+			}
+			flight[count++] = (struct in_flight){.id = id, .at = next, .len = len};
+			next += len;
+			asked += len;
+		}
+		if (count == 0) {
+			if (draining && failure == 0 && !stop && offset < st.total_len && atomic_get(&paused) == 0 &&
+			    !budget_spent(asked)) {
+				/* Start again where the slot ends, one piece at a time at first. */
+				draining = false;
+				next = offset;
+				limit = 1;
+				continue;
+			}
+			break;
+		}
+
+		struct tg_message reply;
+		size_t reply_len = 0;
+		size_t i;
+		int rc = transport->receive(buf, cap, &reply_len, detail);
+
+		if (rc != 0) {
+			return rc;
+		}
+		if (tg_read_message(buf, reply_len, &reply) != 0) {
+			return -TRACEGALE_ERR_BAD_REPLY;
+		}
+		for (i = 0; i < count && flight[i].id != reply.id; i++) {
+		}
+		if (i == count) {
+			return -TRACEGALE_ERR_BAD_REPLY;
+		}
+		struct in_flight piece = flight[i];
+
+		memmove(&flight[i], &flight[i + 1], (count - i - 1) * sizeof(flight[0]));
+		count--;
+		if (draining) {
+			continue;
+		}
+		if (reply.type == TG_ERROR) {
+			uint32_t code = 0;
+
+			(void)tg_read_uint(&reply, 0, &code);
+			failure = -TRACEGALE_ERR_SERVER;
+			failure_detail = code;
+			draining = true;
+			continue;
+		}
+		if (piece.at != offset) {
+			/* A later piece came first. */
+			draining = true;
+			continue;
+		}
+
+		const uint8_t *data;
+		size_t n;
+		size_t used = 0;
+
+		rc = read_data(&reply, piece.at, piece.len, &data, &n);
+		if (rc == 0) {
+			rc = store_piece(slot, running, start, align, buf, data, n, &used, outcome);
+		}
+		if (rc != 0) {
+			failure = rc < 0 ? rc : 0;
+			stop = rc > 0;
+			draining = true;
+			continue;
+		}
+		if (used == 0 && ++stalls >= MAX_STALLS) {
+			failure = -TRACEGALE_ERR_BAD_REPLY;
+			draining = true;
+			continue;
+		}
+		if (used != 0) {
+			stalls = 0;
+			limit = MIN(limit + 1, MIN(CONFIG_TRACEGALE_OTA_WINDOW, WINDOW_MAX));
+		}
+		if (used < piece.len && offset < st.total_len) {
+			/* Fewer bytes than asked for: the pieces after it would leave a gap. */
+			draining = true;
+		}
+	}
+	if (failure != 0) {
+		*detail = failure_detail;
+	}
+	return failure;
+}
+
+/*
  * Downloads from where the slot ends, until the image is complete, the application pauses updates, or something fails.
  *
  * @return 0 with *outcome 0 when it stopped or finished normally, 0 with an outcome that ends this update, or a negative
@@ -676,103 +956,21 @@ static int download(const struct tg_transport *transport, uint8_t *buf, size_t c
 {
 	size_t align = MAX(flash_area_align(slot), 1U);
 	size_t want = ROUND_DOWN(cap - DATA_OVERHEAD, align);
-	uint32_t stalls = 0;
-	uint32_t fetched = 0;
+	int rc;
 
 	if (want < HEADER_SIZE) {
 		return -TRACEGALE_ERR_TOO_LARGE;
 	}
-	while (offset < st.total_len && atomic_get(&paused) == 0) {
-		if (CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && fetched >= CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN) {
-			LOG_INF("Update %u: %u of %u bytes. The rest comes at the next check-in", st.image_ref, offset,
-				st.total_len);
-			break;
-		}
-		size_t len = MIN(want, st.total_len - offset);
-		struct tg_message reply;
-		uint32_t id = next_id();
-		uint32_t image_ref;
-		uint32_t at;
-		const uint8_t *data;
-		size_t n;
-		struct tg_writer w;
-		int rc;
-
-		tg_write_begin(&w, buf, cap, TG_IMG_GET, id, 3);
-		tg_write_uint(&w, 0, st.image_ref);
-		tg_write_uint(&w, 1, offset);
-		tg_write_uint(&w, 2, len);
-		if (w.overflow) {
-			return -TRACEGALE_ERR_TOO_LARGE;
-		}
-		rc = exchange(transport, buf, cap, w.len, id, &reply, detail);
-		if (rc != 0) {
-			return rc;
-		}
-		if (reply.type != TG_IMG_DATA || !tg_read_uint(&reply, 0, &image_ref) || image_ref != st.image_ref ||
-		    !tg_read_uint(&reply, 1, &at) || at != offset || !tg_read_bytes(&reply, 2, &data, &n) || n > len) {
-			return -TRACEGALE_ERR_BAD_REPLY;
-		}
-		/* Flash is written in whole blocks, so a short reply's odd bytes are asked for again. */
-		size_t usable = offset + n == st.total_len ? n : ROUND_DOWN(n, align);
-
-		if (offset == 0 && usable < HEADER_SIZE) {
-			usable = 0;
-		}
-		if (usable == 0) {
-			if (++stalls >= MAX_STALLS) {
-				return -TRACEGALE_ERR_BAD_REPLY;
-			}
-			continue;
-		}
-		stalls = 0;
-		/* The data sits inside the reply. At the start of the buffer there's room to fill the last block. */
-		memmove(buf, data, usable);
-		if (offset == 0) {
-			*outcome = header_check(buf, running);
-			if (*outcome != 0) {
-				return 0;
-			}
-		}
-		size_t padded = ROUND_UP(usable, align);
-
-		memset(&buf[usable], flash_area_erased_val(slot), padded - usable);
-		k_mutex_lock(&slot_lock, K_FOREVER);
-		if (atomic_get(&paused) != 0 || st.phase != PHASE_DOWNLOADING) {
-			/* Paused or abandoned while this piece was on its way: nothing more is written. */
-			k_mutex_unlock(&slot_lock);
-			break;
-		}
-		if (erase_ahead(slot, start + offset + padded) != 0) {
-			k_mutex_unlock(&slot_lock);
-			LOG_ERR("Update %u: can't erase the slot at %u", st.image_ref, erased_to);
-			*outcome = TRACEGALE_UPDATE_STORAGE;
-			return 0;
-		}
-		if (flash_area_write(slot, start + offset, buf, padded) != 0) {
-			k_mutex_unlock(&slot_lock);
-			LOG_ERR("Update %u: can't write flash at %u", st.image_ref, (unsigned int)(start + offset));
-			*outcome = TRACEGALE_UPDATE_STORAGE;
-			return 0;
-		}
-		if (offset == 0) {
-			uint8_t digest[TG_SHA256_SIZE];
-			struct tg_sha256 ctx;
-
-			tg_sha256_init(&ctx);
-			tg_sha256_update(&ctx, buf, usable);
-			tg_sha256_final(&ctx, digest);
-			head.len = usable;
-			memcpy(head.sha256, digest, sizeof(head.sha256));
-			(void)save_head();
-		}
-		offset += usable;
-		k_mutex_unlock(&slot_lock);
-		fetched += usable;
-		note_stack();
-		progress();
+	if (CONFIG_TRACEGALE_OTA_WINDOW > 1 && transport->send != NULL && transport->receive != NULL) {
+		rc = download_windowed(transport, buf, cap, next_id, slot, running, start, align, want, outcome, detail);
+	} else {
+		rc = download_one_by_one(transport, buf, cap, next_id, slot, running, start, align, want, outcome, detail);
 	}
-	return 0;
+	if (rc == 0 && offset < st.total_len && CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && atomic_get(&paused) == 0 &&
+	    *outcome == 0 && st.phase == PHASE_DOWNLOADING) {
+		LOG_INF("Update %u: %u of %u bytes. The rest comes at the next check-in", st.image_ref, offset, st.total_len);
+	}
+	return rc;
 }
 
 /* The whole image is in the slot. @return 0 if MCUboot will try it at the next restart, or the outcome that ends it. */

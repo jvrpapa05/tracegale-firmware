@@ -17,6 +17,42 @@ Then do a pristine build (`west build -p always ...`), since Kconfig defaults ch
 page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
 backup first and migrates the database by itself.
 
+## From 1.0.0-rc.3 to 1.0.0-rc.4
+
+### You may need to change
+
+- **You provision devices by hand through the shell** (the web app's **Add a device** commands). Add
+  `CONFIG_TRACEGALE_SHELL_PROVISION=y` to `prj.conf`: `tracegale server`, `cred`, `commit` and `erase` are now off by default,
+  because anyone who reaches the shell could change the device's server. Devices already in the field keep their
+  credentials; this only matters for provisioning new ones, or for erasing from the shell. Devices that enroll need nothing.
+- **Your build has MCUboot with its development key** (no `SB_CONFIG_BOOT_SIGNATURE_KEY_FILE` of your own). Tracegale's
+  updates are now off in such a build, and it warns. Set your own key in `sysbuild.conf`. A device already running firmware
+  signed with the development key can only be moved to your key by a bootloader that trusts it, which means flashing it
+  again; do that before you ship.
+
+### Behaviour that changes by itself
+
+- **Downloads over MQTT are faster:** the device keeps 4 requests in flight. The gain depends on the network stack taking in
+  several replies at once: with Zephyr's own TCP, raise its receive window (`CONFIG_NET_TCP_MAX_RECV_WINDOW_SIZE`) to about
+  4 KB if RAM allows; with a smaller one, replies wait their turn at the broker, which still works, with less gain.
+  `CONFIG_TRACEGALE_OTA_WINDOW=1` goes back to one at a time.
+- **`last message` in `tracegale status`** stays the check-in's ID when there was nothing to update.
+- **Size:** updates cost about 0.8 KB more flash; the MQTT bindings about 80 bytes more. RAM is unchanged.
+
+### Custom transports
+
+- Optional: add `send()` and `receive()` to `struct tg_transport` (see `transport.h`) to get the faster downloads. Nothing
+  breaks without them.
+
+### The server
+
+- No change needed; upgrade it with `server/upgrade.sh` as usual.
+
+### After upgrading, check
+
+- A device you provision by hand accepts `tracegale cred` (if it says "command not found", the option is missing).
+- The build prints "OTA updates are on for this build". If it says they're off because of the development key, set your key.
+
 ## From 1.0.0-rc.2 to 1.0.0-rc.3
 
 Most applications need no change. Check the points that match yours.
