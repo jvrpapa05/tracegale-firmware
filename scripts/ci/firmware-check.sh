@@ -277,7 +277,12 @@ grep -q "CONFIG_TRACEGALE_OTA_REQUIRED is set, but OTA updates are off" "$out/ot
 # Writing the log out after a fault can hang on a USB console, so the crash handler does it only on other consoles.
 west build -p always --no-sysbuild -b nrf52840dongle/nrf52840 -d "$out/usb-console" "$repo/firmware/samples/connect"
 for pair in "size/connect/on=yes" "usb-console=no"; do
-  object=$(find "$out/${pair%=*}" -path '*firmware*' -name fatal.c.obj)
+  # Zephyr has files of this name too, and the workspace's own path may hold any word.
+  object=$(find "$out/${pair%=*}/modules/tracegale" -name fatal.c.obj)
+  if [ ! -f "$object" ]; then
+    echo "${pair%=*}: expected one fatal.c.obj from Tracegale, found: ${object:-none}" >&2
+    exit 1
+  fi
   found=no
   if grep -aq log_panic "$object"; then found=yes; fi
   if [ "$found" != "${pair##*=}" ]; then
