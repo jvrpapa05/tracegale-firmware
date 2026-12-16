@@ -274,17 +274,14 @@ grep -q "CONFIG_TRACEGALE_OTA_REQUIRED is set, but OTA updates are off" "$out/ot
   cat "$out/ota-required.log" >&2
   exit 1
 }
-# Writing the log out after a fault can hang on a USB console, so it's off there and on elsewhere.
-for pair in "$board=y" "nrf52840dongle/nrf52840=n"; do
-  west build -p always --no-sysbuild --cmake-only -b "${pair%=*}" -d "$out/reboot-log" "$repo/firmware/samples/connect" \
-    >"$out/reboot-log.log" 2>&1 || {
-    cat "$out/reboot-log.log" >&2
-    exit 1
-  }
-  found=n
-  if grep -q '^CONFIG_TRACEGALE_CRASH_REBOOT_LOG=y' "$out/reboot-log/zephyr/.config"; then found=y; fi
+# Writing the log out after a fault can hang on a USB console, so the crash handler does it only on other consoles.
+west build -p always --no-sysbuild -b nrf52840dongle/nrf52840 -d "$out/usb-console" "$repo/firmware/samples/connect"
+for pair in "size/connect/on=yes" "usb-console=no"; do
+  object=$(find "$out/${pair%=*}" -path '*firmware*' -name fatal.c.obj)
+  found=no
+  if grep -aq log_panic "$object"; then found=yes; fi
   if [ "$found" != "${pair##*=}" ]; then
-    echo "${pair%=*}: expected CONFIG_TRACEGALE_CRASH_REBOOT_LOG=${pair##*=}" >&2
+    echo "${pair%=*}: expected the crash handler to write the log out: ${pair##*=}" >&2
     exit 1
   fi
 done

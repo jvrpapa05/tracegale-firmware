@@ -157,9 +157,6 @@ Tracegale's internal source. In short:
   have, often needs more. `stack_free` in `tracegale status` shows what was left at the deepest point.
 - **Messages are binary.** The link must carry every byte value. Some modems' MQTT commands accept only UTF-8 text unless told
   otherwise; the SIMCom SIM7600's `AT+CMQTTPAYLOAD`, for example, needs `AT+CMQTTCFG="checkUTF8",0,0`.
-- **Notes on the SIM7600,** from a team that uses one: `AT+CCERTDOWN` takes the credentials in DER as they are. `AT+CSSLCFG`
-  refuses a `cacert` file that doesn't exist yet, so write the file first. HTTP statuses 714 and 715 seemed to mean that no
-  connection was made, so nothing was sent.
 - **Credentials:** `open` reads the server, port and credentials with `tg_store_host()`, `tg_store_port()` and
   `tg_store_credential()`, in DER form, and writes them to the modem if it keeps its own. Give the transport an `erase`
   function to remove them from the modem too, when the device is erased. Tracegale's own credential code, the `tg_cred_*`

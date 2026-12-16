@@ -4,6 +4,14 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.8 (2026-12-16)
+
+What to do to move from rc.7: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Removed: `CONFIG_TRACEGALE_CRASH_REBOOT_LOG`,** which came in rc.7. Tracegale still doesn't wait for a USB console after a
+  crash; there's just no setting for it.
+- **Docs:** notes about one modem model left the firmware guide.
+
 ## 1.0.0-rc.7 (2026-12-16)
 
 What to do to move from rc.6: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

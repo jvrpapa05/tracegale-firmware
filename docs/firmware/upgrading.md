@@ -17,6 +17,14 @@ Then do a pristine build (`west build -p always ...`), since Kconfig defaults ch
 page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
 backup first and migrates the database by itself.
 
+## From 1.0.0-rc.7 to 1.0.0-rc.8
+
+A small release that takes back a setting. If you're on rc.6 or older, go straight to this version, and follow the section below too.
+
+- **If your `prj.conf` sets `CONFIG_TRACEGALE_CRASH_REBOOT_LOG`, remove that line,** or the build fails. Without it, a crash on a board
+  whose console is USB still restarts without waiting for the console.
+- **The server** changes only its version number.
+
 ## From 1.0.0-rc.6 to 1.0.0-rc.7
 
 Nothing has to change in your firmware's code. In this release updates work with encrypted images, and a device's watchdog can no

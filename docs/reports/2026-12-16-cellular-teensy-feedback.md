@@ -69,6 +69,10 @@ passed the checks on every supported version: Zephyr v4.5, v4.4 and v3.7, and nR
 | Smaller | Notes on the SIM7600 | In the guide, under "Your own connection" |
 | Smaller | How to upload a release to a hosted server | In the server's guide; CI has a script since rc.5 |
 
+**Changed in 1.0.0-rc.8:** two of these went further than they should have, and were taken back. Point 5's setting,
+`CONFIG_TRACEGALE_CRASH_REBOOT_LOG`, is gone: the behaviour on USB consoles stays, without a choice nobody needed. The SIM7600 notes
+left the guide, since they're about one modem, and some were guesses.
+
 ## Limits
 
 - The team's board hasn't run any of this yet. Encrypted updates were tested on an emulated Cortex-M3 with ECDSA P-256 for both
