@@ -4,6 +4,18 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.6 (2026-12-16)
+
+What to do to move from rc.5: [docs/firmware/upgrading.md](docs/firmware/upgrading.md). Nothing in firmware.
+
+- **Server:** an administrator can delete a revoked device. One that enrolled stays blocked from enrolling again unless the
+  administrator allows it. Revoked devices leave the main device list.
+- **Server:** every page of the web app updates by itself, including rollouts and their download percentages.
+- **Server:** times in the web app are in your own time zone, on a 12-hour clock. The API stays in UTC.
+- **Server:** uploading a release offers the hardware names your devices report to choose from.
+- **Server:** the form that starts a rollout begins at 100% of the matching devices, instead of 10%.
+- [The firmware guide](docs/firmware/README.md#enrollment) says what a deleted device does, and how to reuse its board.
+
 ## 1.0.0-rc.5 (2026-12-15)
 
 What to do to move from rc.4: [docs/firmware/upgrading.md](docs/firmware/upgrading.md). Nothing in firmware.

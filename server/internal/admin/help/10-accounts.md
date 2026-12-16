@@ -21,7 +21,7 @@ Each member has one role in the organization:
 |---|---|
 | Viewer | Read everything about the fleet: devices, crashes, updates, metrics and logs. Changes nothing, and can't download coredumps, which can hold secrets from a device's memory |
 | Operator | Also add and revoke devices, set cohorts, upload symbol files and releases, run rollouts, and download coredumps |
-| Administrator | Also manage the organization's members and projects and its signing keys, and read its audit log |
+| Administrator | Also manage the organization's members and projects and its signing keys, delete revoked devices, and read its audit log |
 | Server administrator | Not a role in an organization, but the install's: adds organizations, disables accounts, and can work in every project as an administrator |
 
 Give each person the least they need. Everyone manages their own password and API tokens, and an API token can do what its

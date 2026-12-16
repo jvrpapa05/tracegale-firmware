@@ -310,6 +310,10 @@ board without one, the device makes a random serial the first time, and keeps it
 key always waits for approval, whatever the key says, so holding the token isn't enough to take over a device: the web app asks
 **Approve** or **Decline the new key** on the device's page.
 
+**After it's deleted on the server,** a device is refused with `not_authorized` and doesn't enroll again by itself: it still has
+its old certificate, and its serial is blocked unless an administrator allowed it back. To reuse it, allow it on the server, then
+erase its credentials with `tracegale_provision_erase()`, `tracegale erase` or a flash erase.
+
 **What it needs:**
 
 - `CONFIG_SETTINGS` with a backend, to keep the key and certificate. Without it the build warns, and enrollment is off.

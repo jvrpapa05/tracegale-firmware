@@ -51,12 +51,14 @@ imgtool getpub -k signing-key.pem -e pem
 
 A release is one signed image, for one kind of hardware.
 
-4. Open **Updates**. Under **Upload a release**, enter the **Hardware** your devices report, an optional note, and choose the
-   signed image, `build/zephyr/zephyr.signed.bin`. With sysbuild, it's at `build/<your application>/zephyr/zephyr.signed.bin`.
+4. Open **Updates**. Under **Upload a release**, choose the **Hardware** it's for, add a note if you
+   like, and pick the signed image, `build/zephyr/zephyr.signed.bin`. With sysbuild, it's at `build/<your application>/zephyr/zephyr.signed.bin`.
 5. Choose **Upload release**. The release's page opens.
 
 ![The Updates page, with the upload form outlined.](images/updates-upload.png)
 
+- **The list has every hardware name your devices report.** For devices that haven't connected yet, choose **Another name** and
+  type it.
 - **Hardware is the name your devices report**, shown as **Hardware** on each device's page. It must match exactly. Only
   devices that report it are ever offered the image.
 - **Raise the version for every release**, in your application's `VERSION` file. Devices refuse a version older than the
@@ -81,7 +83,8 @@ A rollout offers one release to the devices you choose.
 
 7. On **Updates**, choose **Start a rollout**.
 8. Choose the release. To send it to your test devices first, enter their cohort. Leave **Cohort** empty for every device.
-9. Enter the percentage of those devices to offer it to, and choose **Start rollout**.
+9. Leave the percentage at 100 to offer it to all of those devices, or enter less to go gradually. Then choose
+   **Start rollout**.
 
 If no device has reported the release's hardware in that cohort yet, the form says so before it starts anything, and lists
 the cohorts that do have that hardware. Change the cohort, or choose **Start anyway** for devices that haven't checked in

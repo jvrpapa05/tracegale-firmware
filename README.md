@@ -14,7 +14,7 @@ server, adding Tracegale to your firmware, and every option.
 
 ## Status
 
-**Version 1.0.0-rc.5, a release candidate for 1.0.** Tested on emulators and in builds for real boards from Nordic, STMicroelectronics, NXP and
+**Version 1.0.0-rc.6, a release candidate for 1.0.** Tested on emulators and in builds for real boards from Nordic, STMicroelectronics, NXP and
 Espressif, and run on real boards by two outside teams, an nRF52840 with a cellular modem and an ESP32-S2 on Wi-Fi, including
 over-the-air updates; rc.3 and later have the fixes from their reports. Moving from an earlier version:
 [docs/firmware/upgrading.md](docs/firmware/upgrading.md). Interfaces may still change before 1.0. Built for every board Zephyr v4.5

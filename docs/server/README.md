@@ -72,7 +72,7 @@ The firmware side is in `docs/firmware/README.md`.
 | Task | How |
 |---|---|
 | Add someone | **Members**, then **Add an account**, with a role in this organization. Give them the temporary password it shows once; they choose their own when they first log in |
-| Change what someone can do | **Members**, then choose their role in this organization. Viewers read the fleet; operators also act on it; administrators also manage members, projects and signing keys and read the audit log |
+| Change what someone can do | **Members**, then choose their role in this organization. Viewers read the fleet; operators also act on it; administrators also manage members, projects and signing keys, delete revoked devices, and read the audit log |
 | Organize devices | Each project holds its own devices, crashes, symbol files, releases, rollouts, metrics and logs. An organization's administrators add projects on **Members**; server administrators add organizations on **Organizations** |
 | Choose the project in the API | Add `?project=<short name>` to every call, unless the token's account can see only one project. A call that needs a project and doesn't name one gets 400, with the account's projects listed |
 | See which firmware the fleet runs | **Overview**, under **Firmware in the fleet**, or `GET /api/v1/fleet/versions`: devices by firmware version and hardware, with how many are online |
@@ -156,11 +156,33 @@ revoked device can still connect to it, but the server answers nothing it sends 
 
 ## Revoke a device
 
-Open the device's page and choose **Revoke device**, which asks you to confirm, or use `POST /api/v1/devices/<id>/revoke`. It takes effect at the device's next message, and can't be undone in this version.
+Open the device's page and choose **Revoke device**, which asks you to confirm, or use `POST /api/v1/devices/<id>/revoke`. It takes effect at the device's next message, and can't be undone in this version. Revoked devices leave the main list, and are under **Revoked**.
 
 **If a device's key may have leaked**, for example a device was lost or opened up, revoke it, then add it again as a new
 device under **Add a device** and provision it with the new credentials. The old key is refused from the moment of the
 revocation. Replacing a device's credentials remotely, without provisioning it again, is planned for after v1.
+
+## Delete a device
+
+An administrator can delete a device once it's revoked: **Delete device** on its page, or the API:
+
+```sh
+curl --insecure -X DELETE -H "Authorization: Bearer $TOKEN" https://localhost:8444/api/v1/devices/<id>
+```
+
+- **Removed at once:** its record, crashes and update history. Issues keep their crash counts, and the audit log keeps its events.
+- **Removed later:** its logs, metrics and check-ins, when their retention period ends. Nothing shows them meanwhile.
+- **Backups** made before still hold it. Restoring one brings the device back, revoked.
+
+A device that isn't revoked gets 409.
+
+**A device that enrolled stays blocked.** Its serial can't enroll again in the project, with any key. To let it, add
+`?allow_enroll=true` when you delete it, or later choose **Allow again** on **Enrollment keys**. In the API,
+`GET /api/v1/blocked-serials` lists them and `DELETE /api/v1/blocked-serials/<id>` allows one again. The device also has to
+lose its old credentials, with a flash erase, `tracegale erase` or `tracegale_provision_erase()`, before it asks to enroll.
+
+The block goes by the serial the device reports. Someone who has taken the enrollment token from a stolen device could report
+another serial, so revoke that enrollment key too.
 
 ## Crashes
 

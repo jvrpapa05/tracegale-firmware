@@ -17,6 +17,27 @@ Then do a pristine build (`west build -p always ...`), since Kconfig defaults ch
 page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
 backup first and migrates the database by itself.
 
+## From 1.0.0-rc.5 to 1.0.0-rc.6
+
+Nothing to change in firmware. In this release every page of the web app updates by itself, and you can delete devices.
+
+### The server
+
+- Database version 14. `server/upgrade.sh` migrates it.
+- **Revoked devices leave the main device list** and its count, and the overview's. They're under **Revoked**.
+  `GET /api/v1/devices` still returns them, with `revoked_at` set.
+- **An administrator can delete a revoked device**, on its page or with `DELETE /api/v1/devices/<id>`. One that enrolled stays
+  blocked from enrolling again unless the administrator allows it. See "Delete a device" in the server's README.
+- **Times in the web app are in each person's own time zone, on a 12-hour clock,** taken from their browser. They were in UTC.
+  The API and the server's own logs stay in UTC, so scripts need no change.
+- **Every page of the web app updates by itself.** Reload the tabs you have open once after upgrading, to get the new pages.
+- **The form that starts a rollout begins at 100%** of the matching devices. It was 10%, so enter less if you go gradually.
+
+### After upgrading, check
+
+- The foot of each page names your time zone, such as `Asia/Manila (UTC+8)`.
+- The device list shows only devices in use, and **Revoked** has the rest.
+
 ## From 1.0.0-rc.4 to 1.0.0-rc.5
 
 Nothing to change in firmware. This release adds deploying from CI.

@@ -64,7 +64,7 @@ erase or a reflash. Open **Devices**, then **Waiting for approval**, and open th
 ![A device waiting for approval, with its serial number and when it asked.](images/device-waiting.png)
 
 - **Approve** it if it's yours. It gets its certificate the next time it asks, within a minute or so.
-- **Decline and revoke** a new device you don't recognise. It can't ask again.
+- **Decline and revoke** a new device you don't recognise. It can't ask again, even once it's deleted.
 - For a known device asking with a new key, **Decline the new key** keeps the key it had. Approve only if you know why it lost
   its key: whoever holds the token could ask the same.
 
@@ -100,5 +100,30 @@ erase or a reflash. Open **Devices**, then **Waiting for approval**, and open th
 Open a device to see its firmware version, hardware, build ID and the crashes it has sent.
 
 ![A device's page. The outlined details come from the device itself.](images/device-page.png)
+
+## Remove a device
+
+1. Open the device, then its **Settings** tab, and choose **Revoke device…**. The server refuses it from its next message. It
+   leaves the main list, and is then under **Revoked**.
+2. To remove it for good, an administrator opens it there and chooses **Delete device…**.
+
+![Deleting a revoked device, with the choice to let it enroll again.](images/device-delete.png)
+
+Deleting removes the device's record, crashes and update history at once. Its logs, metrics and check-ins can't be opened any
+more, and leave the server when their retention period ends. It can't be undone.
+
+**A deleted device that enrolled stays blocked.** Its serial number can't enroll again with any key, so a lost or stolen device
+can't come back as a new one. To reuse a board:
+
+- Tick **Allow this device to enroll again** when you delete it. Or later, choose **Allow again** under **Devices**,
+  **Enrollment keys**, **Blocked devices**.
+- Then clear the device's old credentials: erase its flash, or use `tracegale erase` in its shell if your build has
+  `CONFIG_TRACEGALE_SHELL_PROVISION=y`. It enrolls as a new device. Without this it keeps using its old certificate, which
+  the server refuses.
+
+> **If a stolen device has the enrollment token built in, revoke that enrollment key too.** The block goes by the serial number the
+> device reports, and someone who has the token could report another.
+
+![Blocked devices, on the Enrollment keys page.](images/enroll-blocked.png)
 
 Next: [Connect your firmware](03-firmware.md).
