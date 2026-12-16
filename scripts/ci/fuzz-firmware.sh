@@ -26,6 +26,13 @@ targets=(
   "mqtt:$repo/firmware/src/transport_mqtt.c"
   "identity:$repo/firmware/src/identity.c $repo/firmware/src/der.c"
 )
+# These files are plain C with no operating system, so that a port to another platform can use them as they are. Only Tracegale's own
+# headers are on the path, so an include of Zephyr's fails here.
+echo "== Firmware: the portable files build without Zephyr"
+for source in wire der sha256 identity; do
+  clang -std=c11 -Wall -Wextra -Werror -fsyntax-only -I"$repo/firmware/include" "$repo/firmware/src/$source.c"
+done
+
 failed=()
 for entry in "${targets[@]}"; do
   target=${entry%%:*}
