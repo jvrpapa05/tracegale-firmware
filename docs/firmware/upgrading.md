@@ -44,6 +44,13 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.9 to 1.0.0-rc.10
+
+Nothing to change or check. Firmware that uses Tracegale works exactly as before, and the server changes only its version number.
+
+**If you wrote your own device code,** look at two things: the protocol document now says to try again after `not_authorized`, waiting
+longer each time, and it has [a way to test a whole conversation](../protocol/README.md#check-your-own-device-code).
+
 ## From 1.0.0-rc.8 to 1.0.0-rc.9
 
 Nothing to change or check. The documentation is rewritten, and the server's Help with it. The firmware changes only its version

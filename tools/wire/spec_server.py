@@ -3,19 +3,33 @@
 # SPDX-License-Identifier: Apache-2.0
 """A test server following docs/protocol/README.md, for tests and measurements. It isn't the product's server.
 
-Usage: spec-server.py <http|https|mqtt> <port> <creds-dir> <state-file> [--chunk-max N]
-                      [--image FILE [--image-ref N] [--data-delay SECONDS]]
+Usage: spec_server.py <http|https|mqtt> <port> <creds-dir> <state-file> [--listen ADDRESS] [--chunk-max N]
+                      [--image FILE [--image-version V] [--image-ref N] [--data-delay SECONDS]]
+                      [--approve-after N] [--retry-after SECONDS] [--fault KIND@N ...]
+
+Credentials come from make_creds.py. The state file gets counts of what happened, as JSON.
 
 With --image, it offers that file as an update the way the product's server does: it sets the "pending" bit, answers
 IMG_CHECK with an offer, and stops offering to a device that installed the image, refused it for good, or failed it
 three times. Without it, IMG_CHECK always gets an offer of a made-up image, for measurements.
+
+Enrollment, over https or mqtt: a new serial gets its certificate at once. With --approve-after N, it first gets
+pending_approval N times. A known serial with a new key always does, at least once, as on the product's server.
+
+Faults, each once, to check that a device recovers:
+  drop@N    the connection closes, unanswered, at the Nth IMG_GET
+  damage@N  the Nth IMG_DATA has one wrong byte
+  abort@N   the rollout ends at the Nth IMG_GET, which gets unknown_image; after that nothing is offered
+  busy@N    the Nth message, of any type, gets server_busy
 """
 import argparse
 import hashlib
 import json
 import os
-import socket
+import re
+import secrets
 import ssl
+import subprocess
 import sys
 import threading
 import time
@@ -23,18 +37,38 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_creds  # noqa: E402
 import tracegale_wire as wire  # noqa: E402
 
 IMAGE = bytes(((i * 31) ^ (i >> 8)) & 0xFF for i in range(64 * 1024))
 IMAGE_REF = 3
-ERROR, ACK, STATUS, OFFER, DATA = 3, 2, 12, 21, 23
+ERROR, ACK, STATUS, OFFER, DATA, ENROLL, ENROLLED = 3, 2, 12, 21, 23, 30, 31
+NOT_AUTHORIZED, SERVER_BUSY, PENDING_APPROVAL = 11, 12, 14
+FAULTS = ("drop", "damage", "abort", "busy")
+SERIAL = re.compile(r"[!-~]{1,64}")
+
+
+def parse_fault(text):
+    kind, _, at = text.partition("@")
+    if kind not in FAULTS or not at.isdigit() or int(at) < 1:
+        raise argparse.ArgumentTypeError(f"{text!r} isn't one of {', '.join(FAULTS)}, then @ and a number from 1")
+    return kind, int(at)
 
 
 class Server:
     """All protocol behaviour. Transfers are found by device and hash, as the specification says."""
 
-    def __init__(self, state_file, chunk_max, image=None, image_ref=IMAGE_REF, data_delay=0):
+    def __init__(self, state_file, chunk_max, image=None, image_ref=IMAGE_REF, data_delay=0, *, image_version="1.3.0", creds=None,
+                 approve_after=0, retry_after=1, faults=()):
         self.state_file = state_file
+        self.image_version = image_version
+        # Enrollment: the folder with the CA, and each serial's record.
+        self.creds = creds
+        self.approve_after = approve_after
+        self.retry_after = retry_after
+        self.enrolled = {}
+        self.faults = set(faults)
+        self.aborted = False
         self.chunk_max = chunk_max
         # A rollout of one image, when a file is given.
         self.rollout = image is not None
@@ -47,7 +81,7 @@ class Server:
         self.lock = threading.Lock()
         self.stats = {"messages": 0, "malformed": 0, "repeated_chunks": 0, "resumed": 0, "transfers_verified": 0,
                       "hash_failures": 0, "completed": [], "hello_build_ids": [], "image_checks": 0, "image_gets": 0,
-                      "image_bytes": 0, "image_results": [], "sni": []}
+                      "image_bytes": 0, "image_results": [], "sni": [], "enroll_requests": 0, "enrolled": [], "faults": []}
         self.save()
 
     def save(self):
@@ -56,14 +90,22 @@ class Server:
         partial.write_text(json.dumps(self.stats))
         os.replace(partial, self.state_file)
 
-    def error(self, ident, code):
-        return wire.encode(ERROR, ident, {0: code})
+    def error(self, ident, code, retry_after=None):
+        return wire.encode(ERROR, ident, {0: code} if retry_after is None else {0: code, 1: retry_after})
+
+    def fault(self, kind, count):
+        """True if this fault was asked for at this count. The state file then says that it happened."""
+        if (kind, count) not in self.faults:
+            return False
+        self.stats["faults"].append(f"{kind}@{count}")
+        return True
 
     def status(self, ident, xfer):
         return wire.encode(STATUS, ident, {0: xfer["id"], 1: len(xfer["data"]), 2: self.chunk_max,
                                            3: xfer["complete"]})
 
     def handle(self, device, raw):
+        """The reply to a message, or None to close the connection without one."""
         try:
             _version, kind, ident, body = wire.decode(raw)
         except wire.WireError:
@@ -73,7 +115,13 @@ class Server:
             return self.error(0, 1)
         with self.lock:
             self.stats["messages"] += 1
-            reply = self.dispatch(device, kind, ident, body)
+            if self.fault("busy", self.stats["messages"]):
+                reply = self.error(ident, SERVER_BUSY, self.retry_after)
+            elif device.startswith("enroll-"):
+                # An enrollment key isn't a device: it may only ask for a device's certificate.
+                reply = self.enroll(ident, body) if kind == ENROLL else self.error(ident, NOT_AUTHORIZED)
+            else:
+                reply = self.dispatch(device, kind, ident, body)
             self.save()
             return reply
 
@@ -90,17 +138,45 @@ class Server:
             return self.xfer_chunk(device, ident, body)
         if kind == 20:
             self.stats["image_checks"] += 1
-            if self.rollout and device in self.image_done:
+            if self.aborted or (self.rollout and device in self.image_done):
                 return self.ack(device, ident)
-            return wire.encode(OFFER, ident, {0: self.image_ref, 1: len(self.image), 2: 0, 4: "1.3.0",
+            return wire.encode(OFFER, ident, {0: self.image_ref, 1: len(self.image), 2: 0, 4: self.image_version,
                                               5: hashlib.sha256(self.image).digest()})
         if kind == 22:
             return self.img_get(ident, body)
         return self.error(ident, 3)
 
+    def enroll(self, ident, body):
+        self.stats["enroll_requests"] += 1
+        if not all(k in body for k in (0, 1, 2)):
+            return self.error(ident, 4)
+        serial, hardware, public = body[0], body[1], body[2]
+        if not (isinstance(serial, str) and SERIAL.fullmatch(serial) and isinstance(hardware, str) and 0 < len(hardware) <= 64
+                and isinstance(public, bytes) and len(public) == 65 and public[0] == 4):
+            return self.error(ident, 1)
+        record = self.enrolled.setdefault(serial, {"id": f"dev-{secrets.token_hex(16)}", "public": None, "pending": None, "waits": 0,
+                                                   "cert": None})
+        if record["public"] != public:
+            if record["pending"] != public:
+                # A known device's new key waits whatever the setting, or the token alone could take over a device.
+                record["pending"] = public
+                record["waits"] = max(self.approve_after, 1) if record["public"] else self.approve_after
+            if record["waits"] > 0:
+                record["waits"] -= 1
+                return self.error(ident, PENDING_APPROVAL, self.retry_after)
+            try:
+                record["cert"] = make_creds.issue(self.creds, record["id"], public)
+            except subprocess.CalledProcessError:
+                # openssl refuses a point that isn't on the curve.
+                return self.error(ident, 1)
+            record["public"], record["pending"] = public, None
+            self.stats["enrolled"].append({"serial": serial, "hardware": hardware, "device": record["id"]})
+        # The same key again gets the same certificate, so a lost reply is harmless.
+        return wire.encode(ENROLLED, ident, {0: record["id"], 1: record["cert"]})
+
     def ack(self, device, ident):
         """Bit 0 of "pending" tells a device to ask for its update."""
-        if self.rollout and device not in self.image_done:
+        if self.rollout and not self.aborted and device not in self.image_done:
             return wire.encode(ACK, ident, {0: 1})
         return wire.encode(ACK, ident, {})
 
@@ -154,20 +230,27 @@ class Server:
         return self.status(ident, xfer)
 
     def img_get(self, ident, body):
-        if body.get(0) != self.image_ref:
+        if self.aborted or body.get(0) != self.image_ref:
             return self.error(ident, 9)
         offset, length = body.get(1, -1), body.get(2, 0)
         if not 0 <= offset < len(self.image) or length <= 0:
             return self.error(ident, 6)
         data = self.image[offset:offset + min(length, self.chunk_max)]
         self.stats["image_gets"] += 1
+        if self.fault("abort", self.stats["image_gets"]):
+            self.aborted = True
+            return self.error(ident, 9)
+        if self.fault("drop", self.stats["image_gets"]):
+            return None
+        if self.fault("damage", self.stats["image_gets"]):
+            data = data[:-1] + bytes([data[-1] ^ 0xFF])
         self.stats["image_bytes"] += len(data)
         if self.data_delay:
             time.sleep(self.data_delay)
         return wire.encode(DATA, ident, {0: self.image_ref, 1: offset, 2: data})
 
 
-def serve_http(server, port, context):
+def serve_http(server, listen, port, context):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         disable_nagle_algorithm = True
@@ -194,6 +277,9 @@ def serve_http(server, port, context):
                 self.close_connection = True
                 return
             reply = server.handle(self.device(), raw)
+            if reply is None:
+                self.close_connection = True
+                return
             # Only what HTTP requires, so the cost measured is close to a server tuned for this.
             self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/vnd.tracegale+cbor\r\nContent-Length: "
                              + str(len(reply)).encode() + b"\r\n\r\n" + reply)
@@ -207,7 +293,7 @@ def serve_http(server, port, context):
         def handle_error(self, request, client_address):
             pass
 
-    httpd = Quiet(("127.0.0.1", port), Handler)
+    httpd = Quiet((listen, port), Handler)
     if context is not None:
         httpd.socket = context.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
     httpd.serve_forever()
@@ -218,7 +304,9 @@ def serve_mqtt(server, port):
 
     def on_message(client, _userdata, msg):
         device = msg.topic.split("/")[2]
-        client.publish(f"tg/v1/{device}/down", server.handle(device, msg.payload), qos=1)
+        reply = server.handle(device, msg.payload)
+        if reply is not None:
+            client.publish(f"tg/v1/{device}/down", reply, qos=1)
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="tracegale-server")
     client.on_message = on_message
@@ -229,7 +317,7 @@ def serve_mqtt(server, port):
 
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(description="A test server for device code. See the top of this file.")
     p.add_argument("mode", choices=["http", "https", "mqtt"])
     p.add_argument("port", type=int)
     p.add_argument("creds", type=Path)
@@ -238,8 +326,14 @@ def main():
     p.add_argument("--image", type=Path)
     p.add_argument("--image-ref", type=int, default=IMAGE_REF)
     p.add_argument("--data-delay", type=float, default=0)
+    p.add_argument("--listen", default="127.0.0.1", help="the address to listen on, for a device on the network")
+    p.add_argument("--image-version", default="1.3.0")
+    p.add_argument("--approve-after", type=int, default=0, metavar="N")
+    p.add_argument("--retry-after", type=int, default=1, metavar="SECONDS")
+    p.add_argument("--fault", type=parse_fault, action="append", default=[], metavar="KIND@N")
     a = p.parse_args()
-    server = Server(a.state, a.chunk_max, a.image.read_bytes() if a.image else None, a.image_ref, a.data_delay)
+    server = Server(a.state, a.chunk_max, a.image.read_bytes() if a.image else None, a.image_ref, a.data_delay,
+                    image_version=a.image_version, creds=a.creds, approve_after=a.approve_after, retry_after=a.retry_after, faults=a.fault)
     if a.mode == "mqtt":
         serve_mqtt(server, a.port)
         return
@@ -258,7 +352,7 @@ def main():
                     server.stats["sni"].append(name)
                     server.save()
         context.sni_callback = sni
-    serve_http(server, a.port, context)
+    serve_http(server, a.listen, a.port, context)
 
 
 if __name__ == "__main__":

@@ -356,6 +356,27 @@ tracegale_enroll(token);
 
 <!-- /tabs -->
 
+<details>
+<summary>Can other tools read the build file?</summary>
+
+Yes. Its format stays the same through every 1.x version, so a build without Kconfig can read it too:
+
+- Each setting is one line, `NAME=value`. Lines that start with `#` are comments.
+- Text is in double quotes, with no quotes or backslashes inside. Numbers and `y` have no quotes.
+
+| Name | Value |
+|---|---|
+| `CONFIG_TRACEGALE_ENROLL` | `y` |
+| `CONFIG_TRACEGALE_SERVER_HOST` | The name or address to connect to, and to check the server's certificate against |
+| `CONFIG_TRACEGALE_SERVER_PORT_HTTPS` | A number |
+| `CONFIG_TRACEGALE_SERVER_PORT_MQTT` | A number |
+| `CONFIG_TRACEGALE_SERVER_CA` | The server's CA certificate: DER, in base64 |
+| `CONFIG_TRACEGALE_ENROLL_CERT` | The key's claim certificate: DER, in base64 |
+
+Skip names you don't know, because a later version may add some.
+
+</details>
+
 ### What happens on first boot
 
 ```mermaid

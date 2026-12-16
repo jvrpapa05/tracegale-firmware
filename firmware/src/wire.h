@@ -44,6 +44,20 @@ enum tg_wire_error {
 	TG_WIRE_ERR_NOT_AUTHORIZED = 11,
 	TG_WIRE_ERR_SERVER_BUSY = 12,
 	TG_WIRE_ERR_UNSUPPORTED_KIND = 13,
+	TG_WIRE_ERR_PENDING_APPROVAL = 14,
+};
+
+/* IMG_RESULT's outcomes. enum tracegale_update_result has the same values for applications, and ota.c checks that they agree. */
+enum tg_wire_outcome {
+	TG_WIRE_OUTCOME_INSTALLED = 1,
+	TG_WIRE_OUTCOME_NOT_STARTED = 2,
+	TG_WIRE_OUTCOME_REVERTED = 3,
+	TG_WIRE_OUTCOME_DAMAGED = 4,
+	TG_WIRE_OUTCOME_TOO_LARGE = 5,
+	TG_WIRE_OUTCOME_NOT_AN_IMAGE = 6,
+	TG_WIRE_OUTCOME_DOWNGRADE = 7,
+	TG_WIRE_OUTCOME_STORAGE = 8,
+	TG_WIRE_OUTCOME_UNSUPPORTED_KIND = 9,
 };
 
 /* XFER_START kinds. */

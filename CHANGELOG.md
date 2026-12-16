@@ -4,6 +4,22 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.10 (2026-12-16)
+
+What to do to move from rc.9: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+For people who write their own device code, after [a team's port to Arduino](docs/reports/2026-12-16-arduino-port-feedback.md):
+
+- **A test server for whole conversations.** `tools/wire/spec_server.py` now handles enrollment, with or without approval, and can drop
+  the connection, damage a piece, end a rollout or say it's busy. `tools/wire/make_creds.py` makes its credentials.
+  [How to use them](docs/protocol/README.md#check-your-own-device-code).
+- **Four files build without Zephyr:** `wire.c`, `der.c`, `sha256.c` and `identity.c`. `tg_identity_from_cert()` has a header of its
+  own, `tracegale/identity.h`, and `wire.h` has every error and update outcome.
+- **The protocol document** gives the largest image piece, 4,096 bytes, and has test vectors for enrollment.
+- **Corrected:** it said not to retry after `not_authorized` until the next boot. Tracegale's firmware has always tried again, waiting
+  up to an hour, and that's what it says now.
+- **The build file's format is stable** through 1.x, so other tools can read `tracegale.conf`.
+
 ## 1.0.0-rc.9 (2026-12-16)
 
 What to do to move from rc.8: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

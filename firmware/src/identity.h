@@ -7,6 +7,6 @@
 #define TG_IDENTITY_H_
 
 /* The declarations are public, for custom transports. */
-#include <tracegale/transport.h>
+#include <tracegale/identity.h>
 
 #endif /* TG_IDENTITY_H_ */

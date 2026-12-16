@@ -49,7 +49,6 @@ BUILD_ASSERT(CONFIG_TRACEGALE_MAX_MESSAGE >= CONFIG_TRACEGALE_CRED_MAX_SIZE + 64
 #define POINT_LEN  65
 #define PKCS8_LEN  138
 /* The server's error code for a device that waits for approval. */
-#define ERR_PENDING_APPROVAL 14
 
 #define TOKEN_PREFIX "tge_"
 /* "tge_" and 32 bytes in unpadded base64url. */
@@ -424,7 +423,7 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 		*server_error = code;
 		*retry_s = retry;
 		*detail = (int)code;
-		rc = code == ERR_PENDING_APPROVAL ? -TRACEGALE_ERR_WAITING_FOR_APPROVAL : -TRACEGALE_ERR_SERVER;
+		rc = code == TG_WIRE_ERR_PENDING_APPROVAL ? -TRACEGALE_ERR_WAITING_FOR_APPROVAL : -TRACEGALE_ERR_SERVER;
 	} else if (rc == 0 && reply.type != TG_ENROLLED) {
 		rc = -TRACEGALE_ERR_BAD_REPLY;
 	}

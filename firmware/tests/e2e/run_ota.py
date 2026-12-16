@@ -16,6 +16,7 @@ What it proves:
 3. After an update that failed or was refused, the device waits before it takes another.
 4. An image that can't reach the server is rolled back, and the old image reports it.
 5. An image signed with another key never runs.
+6. A download whose connection drops continues, and one with a damaged piece is reported and never installed.
 
 With encrypted images (--next, --bad and --wrong-key), all of it holds although MCUboot decrypts what was downloaded: the
 device still knows which image it runs. The first image isn't encrypted, as one programmed at the factory isn't.
@@ -39,7 +40,7 @@ SLOT0 = 0x20000
 # The address of the emulator's host, as the device sees it.
 HOST = "10.0.2.2"
 
-INSTALLED, NOT_STARTED, REVERTED, DOWNGRADE = 1, 2, 3, 7
+INSTALLED, NOT_STARTED, REVERTED, DAMAGED, DOWNGRADE = 1, 2, 3, 4, 7
 
 
 class Rig(e.Device):
@@ -144,10 +145,12 @@ def run(args):
         port = e.free_port()
         ref = 10
 
-        def serve(image=None, delay=0):
+        def serve(image=None, delay=0, faults=()):
             nonlocal ref
             ref += 1
             extra = ["--image", str(image), "--image-ref", str(ref), "--data-delay", str(delay)] if image else []
+            for fault in faults:
+                extra += ["--fault", fault]
             return e.Server(folder, port, "good", extra)
 
         server = serve()
@@ -228,6 +231,16 @@ def run(args):
             status = wait_device(device, lambda s: s["update"].startswith("none"), 30)
             assert status["firmware"] == "1.3.0", status
             print("ok: an image signed with another key was downloaded, and MCUboot refused to run it")
+
+            # 6. A bad link and a damaged piece. The image is one that the device would take.
+            server.stop()
+            server = serve(args.bad, faults=("drop@3", "damage@5"))
+            stats = kick_until_result(server, device, 180)
+            assert stats["faults"] == ["drop@3", "damage@5"] and outcomes(stats) == [DAMAGED], stats
+            assert size <= stats["image_bytes"] <= size + 8192, (stats["image_bytes"], size)
+            status = wait_device(device, lambda s: s["update"].startswith("none"), 30)
+            assert status["firmware"] == "1.3.0" and status["last update result"] == str(DAMAGED), status
+            print("ok: a download continued after its connection dropped, and one with a damaged piece was reported and not installed")
             print(f"Tracegale's thread: {status.get('stack free', 'unknown')} bytes of stack free")
         finally:
             device.stop()

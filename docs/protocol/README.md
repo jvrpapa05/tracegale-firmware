@@ -279,9 +279,10 @@ the correct `next_offset`, and the device continues from there. A lost reply the
 **Resuming:** the device finds its position from what it has written to flash, and asks from there. The server keeps no
 state for each download, which matters at 100,000 devices.
 
-A server may return fewer bytes than `len`. Over TCP, larger chunks use much less data and time, at a cost in RAM. A device
-sets its own limit with `max_chunk`, and uses the smaller of that and the server's `chunk_max`. 1,024 bytes was
-measured to suit a device with 64 KB of RAM.
+**The size of a piece:** the device chooses, with `len`. Tracegale's server sends at most 4,096 bytes of an image in one `IMG_DATA`,
+so asking for more doesn't help. A server may always send fewer bytes than `len`, so a device goes by what arrived. Larger pieces
+use much less data and time over TCP, at a cost in RAM: 1,024 bytes was measured to suit a device with 64 KB of RAM. The
+`chunk_max` in `XFER_STATUS` is only for what a device uploads.
 
 **Trust:** `sha256` only detects a damaged or wrong download. Only MCUboot's signature check, on the device, decides
 whether an image runs, so a breached server can't get its own image booted (threat T1).
@@ -416,7 +417,7 @@ Rules:
 | 8 | `unknown_transfer` | No such `xfer_id` for this device | Send `XFER_START` again |
 | 9 | `unknown_image` | No such `image_ref`, for example after a rollout was aborted | Send `IMG_CHECK` again |
 | 10 | `rate_limited` | Over a limit (threat T11) | Wait `retry_after_s` |
-| 11 | `not_authorized` | This device may not do this | Don't retry until the next boot |
+| 11 | `not_authorized` | This device may not do this, for example because it was revoked | Keep your credentials, and try again as after any failure, waiting longer each time. Tracegale's firmware waits up to an hour |
 | 12 | `server_busy` | Temporary overload | Wait `retry_after_s`, or back off with jitter |
 | 13 | `unsupported_kind` | Unknown `kind` | Ignore that offer or transfer |
 | 14 | `pending_approval` | An enrolling device, or its new key, waits for a person to approve it | Send `ENROLL` again after `retry_after_s`, with the same key |
@@ -464,6 +465,50 @@ What the server decides:
 
 A device's private key never leaves it, and `ENROLLED` holds only a certificate, which is public. That matters over MQTT, where
 every device enrolling with one key shares the key's identity and topics.
+
+## Check your own device code
+<!-- icon: lucide/flask-conical -->
+<!-- summary: Test vectors, and a server to hold a whole conversation with, faults included. -->
+
+For anyone who writes the device side without Tracegale's firmware. You need Python 3 and the `openssl` command.
+
+**One message at a time:** check your encoder and decoder against `vectors.json`, and read any message with
+`tools/wire/tracegale_wire.py <hex>`.
+
+**A whole conversation:** `tools/wire/spec_server.py` plays the server, from enrollment to a finished update.
+
+1. Make test credentials, for the address your device connects to:
+
+```sh
+python3 tools/wire/make_creds.py creds --host 192.168.1.10
+```
+
+2. Start the server, with an image to offer:
+
+```sh
+python3 tools/wire/spec_server.py https 8443 creds state.json --listen 0.0.0.0 --image zephyr.signed.bin --image-version 1.1.0
+```
+
+3. Give your device what's in `creds/tracegale.conf`, and the token in `creds/token.txt`.
+4. Read `state.json` for what happened: who enrolled, the pieces sent, and each `IMG_RESULT`.
+
+**Then make it misbehave.** Each fault happens once, and several can be given:
+
+| Option | What happens | What your device should do |
+|---|---|---|
+| `--approve-after 3` | Enrollment waits for approval, three times | Ask again after `retry_after_s`, with the same key |
+| `--fault drop@5` | The connection closes at the 5th `IMG_GET` | Connect again, and continue where it stopped |
+| `--fault damage@5` | The 5th piece has a wrong byte | Notice the wrong `sha256`, and send `IMG_RESULT` with `damaged` |
+| `--fault abort@5` | The rollout ends at the 5th `IMG_GET` | Send `IMG_CHECK` again, and stop when nothing is offered |
+| `--fault busy@1` | The first message gets `server_busy` | Wait `retry_after_s`, then try again |
+
+> [!WARNING]
+> **For tests only.** Every private key is in the `creds` folder, and anyone who reaches the port can talk to it.
+
+With `mqtt` in place of `https`, it joins a broker on the same machine, which you set up, and needs `paho-mqtt`.
+
+**C code to reuse:** in `firmware/src`, the files `wire.c`, `der.c`, `sha256.c` and `identity.c` build without Zephyr, and the checks
+keep it so.
 
 ## Bindings
 <!-- icon: lucide/cable -->
