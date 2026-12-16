@@ -55,6 +55,9 @@ A release is one signed image, for one kind of hardware.
    like, and pick the signed image, `build/zephyr/zephyr.signed.bin`. With sysbuild, it's at `build/<your application>/zephyr/zephyr.signed.bin`.
 5. Choose **Upload release**. The release's page opens.
 
+If your build encrypts its images, pick `zephyr.signed.encrypted.bin`. The `zephyr.signed.bin` beside it isn't encrypted. The
+release's page says **Encrypted** for the right one.
+
 ![The Updates page, with the upload form outlined.](images/updates-upload.png)
 
 - **The list has every hardware name your devices report.** For devices that haven't connected yet, choose **Another name** and
@@ -124,7 +127,7 @@ Below, each device has its own row, with the result it last reported.
 | Started, then went back to the old firmware | The new firmware started, but didn't reach the server in its trial time, or it restarted | Test the new firmware on a device on your bench. A crash it sent is under **Issues** |
 | The download was damaged | The image in the device's flash didn't match | Nothing. It's downloaded again |
 | Too large for the device | The image doesn't fit the device's second slot | Make the image smaller, or check the hardware name |
-| Not an MCUboot image | The image doesn't start as one should | Upload `zephyr.signed.bin` |
+| Not an MCUboot image | The image doesn't start as one should | Upload `zephyr.signed.bin`. If it's encrypted, the firmware needs `CONFIG_TRACEGALE_OTA_ENCRYPTED=y`, from 1.0.0-rc.7 |
 | Refused as older than what it runs | The device runs a newer version | Raise the version and upload again |
 | The device's storage failed | Writing flash or settings failed | Check the device's flash |
 

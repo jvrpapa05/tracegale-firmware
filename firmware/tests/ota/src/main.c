@@ -11,6 +11,7 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/ztest.h>
 
 #include <tracegale/tracegale.h>
@@ -519,7 +520,7 @@ ZTEST(ota, test_the_running_image_is_not_downloaded)
 	zassert_true(in_slot(SLOT1, 0, garbage, sizeof(garbage)));
 }
 
-ZTEST(ota, test_every_page_is_erased_before_the_install)
+ZTEST(ota, test_what_is_erased_for_an_install)
 {
 	static const uint8_t blank[16] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 					  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
@@ -529,6 +530,8 @@ ZTEST(ota, test_every_page_is_erased_before_the_install)
 	scribble(SLOT1, 0, garbage, sizeof(garbage));
 	scribble(SLOT1, image_start() + ROUND_UP(sizeof(next), PAGE), garbage, sizeof(garbage));
 	scribble(SLOT1, far, garbage, sizeof(garbage));
+	/* And where MCUboot's request goes: writing it over this would fail, as on real flash. */
+	scribble(SLOT1, image_start() + slot_room() - sizeof(garbage), garbage, sizeof(garbage));
 	offer(next, sizeof(next), 5);
 	srv.drop_get_at = 2;
 	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
@@ -547,7 +550,10 @@ ZTEST(ota, test_every_page_is_erased_before_the_install)
 	zassert_ok(checkin());
 	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
 	zassert_true(in_slot(SLOT1, image_start(), next, sizeof(next)));
-	zassert_true(in_slot(SLOT1, far, blank, sizeof(blank)), "every page is erased before MCUboot is asked");
+	if (CONFIG_TRACEGALE_OTA_ERASE_STEP > 0) {
+		zassert_true(in_slot(SLOT1, far, garbage, sizeof(garbage)),
+			     "what nothing reads isn't erased, since hundreds of pages in a row hold up the application");
+	}
 	device_restart();
 	expect_installed(next, sizeof(next), 5);
 }
@@ -1109,5 +1115,132 @@ ZTEST(ota, test_offline_during_trial_then_online)
 	k_sleep(K_SECONDS(TRIAL + 1));
 	zassert_equal(restarts.revert, 0);
 }
+
+ZTEST(ota, test_stored_values_are_not_called_unknown)
+{
+	static const char *const names[] = {"tracegale/ota", "tracegale/ota_wait", "tracegale/ota_erased", "tracegale/ota_head",
+					    "tracegale/ota_known0"};
+
+	/* Zephyr logs an error, and Tracegale uploads it, for each stored value its owner refuses when all are loaded. */
+	for (size_t i = 0; i < ARRAY_SIZE(names); i++) {
+		zassert_ok(settings_runtime_set(names[i], garbage, sizeof(garbage)), "%s", names[i]);
+	}
+	zassert_equal(settings_runtime_set("tracegale/nothing", garbage, sizeof(garbage)), -ENOENT);
+}
+
+#if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
+
+static uint8_t secret[LEN_NEXT];
+static uint8_t secret_plain[LEN_NEXT];
+static uint8_t secret2[LEN_OTHER];
+
+/* Installs an encrypted image on a device that runs one that isn't. */
+static void install_secret(void)
+{
+	make_encrypted(secret, sizeof(secret), 3, 6);
+	make_encrypted(secret2, sizeof(secret2), 4, 7);
+	memcpy(secret_plain, secret, sizeof(secret));
+	decrypt(secret_plain);
+	zassert_true(memcmp(secret_plain, secret, sizeof(secret)) != 0);
+	offer(secret, sizeof(secret), 5);
+	zassert_ok(checkin());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(secret_plain, sizeof(secret_plain), 5);
+}
+
+ZTEST(ota, test_encrypted_image)
+{
+	int gets;
+
+	install_secret();
+	/* It runs already, though its bytes in the first slot aren't the ones offered. */
+	gets = srv.gets;
+	zassert_ok(checkin());
+	zassert_equal(srv.gets, gets, "the running image isn't downloaded again");
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_INSTALLED);
+	device_restart();
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+
+	/* Then another encrypted one, and back to one that isn't. */
+	offer(secret2, sizeof(secret2), 6);
+	zassert_ok(checkin());
+	device_restart();
+	zassert_equal(update_state(), TRACEGALE_UPDATE_TESTING);
+	zassert_ok(checkin());
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_INSTALLED);
+	make_image(other, sizeof(other), 4, 3);
+	offer(other, sizeof(other), 7);
+	zassert_ok(checkin());
+	device_restart();
+	expect_installed(other, sizeof(other), 7);
+}
+
+ZTEST(ota, test_encrypted_image_that_fails)
+{
+	int gets;
+
+	install_secret();
+	/* Twice, so that a note about each failed image has been made over the other's, never over the running one's. */
+	for (int i = 0; i < 2; i++) {
+		offer(secret2, sizeof(secret2), 6 + i);
+		zassert_ok(checkin());
+		zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+		bootloader_refuses = true;
+		device_restart();
+		zassert_true(in_slot(SLOT0, 0, secret_plain, sizeof(secret_plain)));
+		zassert_ok(checkin());
+		zassert_equal(last_outcome(), TRACEGALE_UPDATE_NOT_STARTED);
+		k_sleep(K_SECONDS(2 * HOLD + 1));
+	}
+	gets = srv.gets;
+	offer(secret, sizeof(secret), 8);
+	zassert_ok(checkin());
+	zassert_equal(srv.gets, gets, "the image that kept running is still recognised");
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_INSTALLED);
+}
+
+ZTEST(ota, test_encrypted_image_reverted)
+{
+	if (!swaps()) {
+		ztest_test_skip();
+	}
+	install_secret();
+	offer(secret2, sizeof(secret2), 6);
+	zassert_ok(checkin());
+	device_restart();
+	zassert_equal(update_state(), TRACEGALE_UPDATE_TESTING);
+	device_restart();
+	zassert_true(in_slot(SLOT0, 0, secret_plain, sizeof(secret_plain)));
+	zassert_ok(checkin());
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_REVERTED);
+}
+
+ZTEST(ota, test_encrypted_image_with_a_damaged_header)
+{
+	/* Lengths that don't fit the file end the update. They must not be followed out of the slot. */
+	install_secret();
+	sys_put_le32(0xfffffff0U, &secret2[12]);
+	offer(secret2, sizeof(secret2), 6);
+	zassert_ok(checkin());
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_STORAGE);
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+}
+
+#else
+
+ZTEST(ota, test_encrypted_image_without_the_option)
+{
+	static uint8_t secret[LEN_NEXT];
+
+	make_encrypted(secret, sizeof(secret), 3, 6);
+	offer(secret, sizeof(secret), 5);
+	zassert_ok(checkin());
+	zassert_equal(srv.gets, 1, "its first piece says it's encrypted");
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_NOT_AN_IMAGE);
+	zassert_true(blank_from(SLOT1, 0));
+}
+
+#endif
 
 ZTEST_SUITE(ota, NULL, setup, before, NULL, NULL);

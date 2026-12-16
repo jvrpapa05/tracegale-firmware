@@ -47,6 +47,12 @@ TLS defaults you can override, and starts itself. Without networking, the build 
 For over-the-air updates, also run `west config build.sysbuild true` once per workspace, and give the application settings
 storage. See [Over-the-air updates](#over-the-air-updates).
 
+**If your application uses Zephyr's logging, read its log lines before you turn this on.** Tracegale sends records at info level
+and above to the server, where everyone with an account can read them. Firmware written before that was so often logs private
+data at info level, such as message texts, phone numbers, or a URL with an access token in it. Remove those lines, leave their
+modules out with `CONFIG_TRACEGALE_LOGS_EXCLUDE`, or send only warnings and errors with `CONFIG_TRACEGALE_LOGS_LEVEL=2`. See
+[Logs](#logs).
+
 ### What the one line changes in your build
 
 Every one of these is a default, which a line in your `prj.conf` overrides:
@@ -143,12 +149,17 @@ Tracegale's internal source. In short:
 - **Lifecycle:** `open`, then `exchange` for each message, then `close`. `close` follows every `open` that worked, and is never
   called after one that failed, so a failing `open` cleans up after itself. All calls come from one thread at a time.
 - **Faster updates:** optional `send` and `receive` functions let a download keep several requests in flight, which on a
-  modem link makes it several times faster. See `transport.h`.
+  modem link makes it several times faster. See `transport.h`. Not over a UART without flow control, where replies that
+  arrive during a flash erase lose bytes: there, use larger pieces instead. See
+  [How long an update takes](#how-long-an-update-takes).
 - **Thread and stack:** with `CONFIG_TRACEGALE_AUTOSTART`, the calls come from Tracegale's own thread, whose stack is
   `CONFIG_TRACEGALE_STACK_SIZE`, 2048 bytes by default with a custom transport. A driver with line buffers, as AT commands
   have, often needs more. `stack_free` in `tracegale status` shows what was left at the deepest point.
 - **Messages are binary.** The link must carry every byte value. Some modems' MQTT commands accept only UTF-8 text unless told
   otherwise; the SIMCom SIM7600's `AT+CMQTTPAYLOAD`, for example, needs `AT+CMQTTCFG="checkUTF8",0,0`.
+- **Notes on the SIM7600,** from a team that uses one: `AT+CCERTDOWN` takes the credentials in DER as they are. `AT+CSSLCFG`
+  refuses a `cacert` file that doesn't exist yet, so write the file first. HTTP statuses 714 and 715 seemed to mean that no
+  connection was made, so nothing was sent.
 - **Credentials:** `open` reads the server, port and credentials with `tg_store_host()`, `tg_store_port()` and
   `tg_store_credential()`, in DER form, and writes them to the modem if it keeps its own. Give the transport an `erase`
   function to remove them from the modem too, when the device is erased. Tracegale's own credential code, the `tg_cred_*`
@@ -159,6 +170,15 @@ Tracegale's internal source. In short:
   say which step failed: it's often the only clue in a device's log.
 - **Verify the server** against the provisioned CA: its chain, signature and host name. Expiry needs the time, which a device
   without a clock doesn't have; see the header.
+- **A modem that can't check the host name,** as some can't: checking the chain alone isn't enough by itself, because the CA
+  that signs the server's certificate also signs every device's. Someone who takes one device's key could then pose as the
+  server. The two kinds of certificate differ in their extended key usage, so it's enough if the modem refuses a server whose
+  certificate is for client authentication only. Test that: run a TLS server with a spare device's certificate and key, and check
+  that the modem won't connect. If it connects, use the modem as a plain TCP link and let Tracegale do TLS on the device. Even an
+  impostor can't make a device run its firmware, since MCUboot checks the signature, but it would receive logs and crashes.
+- **Trying again inside `exchange`:** allowed when the connection failed before the message was sent. Once any of it may have
+  reached the server, return the error instead, and Tracegale sends it again at its next attempt. Repeating it yourself can
+  count the same metrics, or the same failed update, twice.
 
 **A link that's usually off,** such as a modem the application powers for a moment, needs no schedule of its own:
 
@@ -197,6 +217,10 @@ default of 4096 bytes on Arm and 6144 elsewhere, plus what the calling code itse
 there's no retry, backoff or schedule, so call it again when the application next wants to report. A crash, metrics and
 logs wait until then.
 
+- **Enrolling returns 0 too.** On a device that still has to enroll, the first call that works only gets its certificate, and
+  the next one checks in. `checkins_answered` in `tracegale_get_status()` counts the check-ins the server has answered since
+  boot, so an application that confirms a new image itself waits for that to leave 0. It also counts a check-in whose later
+  messages failed, which on a poor link can be most of them.
 - **Stored state is loaded before `main()`** (`CONFIG_TRACEGALE_LOAD_AT_BOOT`, on with updates), so a new image's trial
   starts at boot, not at the first call. On a boot with an update in progress, that hashes the running image once.
 - **An update runs inside the call.** A call that finds an update erases part of the slot and downloads the image before it
@@ -477,6 +501,9 @@ MCUboot on for every board that has a `boot_partition`. The build warns when upd
 image signed with it, and the server refuses such images anyway. The build still succeeds, so the samples build out of the
 box, and it warns. Set your own key (see [Before you ship](#before-you-ship)) and updates turn on.
 
+**In a product, set `CONFIG_TRACEGALE_OTA_REQUIRED=y`.** Then a build whose updates are off for any reason fails, instead of
+printing a warning that's easy to miss among hundreds of lines. A device shipped without updates can never be given them.
+
 Tracegale only moves bytes. **MCUboot alone decides whether an image runs**, by checking its signature with a key the
 server never has. A breached server can therefore offer a device a wrong image, but can't make it run one (threat T1).
 
@@ -499,12 +526,72 @@ server never has. A breached server can therefore offer a device a wrong image, 
   which is what a device compares. A device refuses only an older version: an image of the same version with other
   contents, such as a CI build of a version a board runs a local build of, is offered and taken.
 - **Upload `build/<application>/zephyr/zephyr.signed.bin`** to the server as the release. That's the image exactly as it's
-  written to the second slot.
+  written to the second slot. With [encrypted images](#encrypted-images), it's `zephyr.signed.encrypted.bin`.
 - **Check the hardware name.** A device reports `CONFIG_TRACEGALE_HARDWARE`, which is the build's board target unless you
   set it, and the server offers it only releases uploaded for exactly that name. Set your own name when two products with
   different firmware share a board target, so that neither is ever offered the other's image. That includes hardware
   revisions built for one board target that differ by a snippet, an overlay or a signing key: give each revision's build its
   own name, for example `CONFIG_TRACEGALE_HARDWARE="sensor-hub/rev-b"` in that revision's snippet.
+
+### Encrypted images
+
+With an encrypted image, nobody who gets the file can read the firmware in it: not from the server, a backup or a build
+machine. MCUboot decrypts it as it installs it, with a private key that's built into the bootloader. Turn it on in
+`sysbuild.conf`, with a key of your own:
+
+```
+SB_CONFIG_BOOT_ENCRYPTION=y
+SB_CONFIG_BOOT_ENCRYPTION_KEY_FILE="/path/outside/the/repository/encryption-key.pem"
+```
+
+Then upload `zephyr.signed.encrypted.bin`. The build also makes `zephyr.signed.bin`, which is **not** encrypted: never upload
+that one. The release's page on the server says **Encrypted** for the right one.
+
+- **What the server checks** is the version, that it's signed, and that the signature was made by your registered key over the
+  hash inside. It can't check that the encrypted contents match that hash, since it never has the decryption key. MCUboot checks
+  it on the device, and refuses the image if they don't.
+- **On the device,** `CONFIG_TRACEGALE_OTA_ENCRYPTED` is on by default when the build encrypts. Tracegale needs no key. It notes
+  a hash of the image's header and signature, which MCUboot copies unchanged, and recognises the running image by it.
+- **An image programmed over a cable isn't known to Tracegale.** If a rollout then offers that same image, the device downloads
+  and installs it once more, and knows it from then on.
+- **Every device with the same bootloader holds the same decryption key,** in its flash. Turn on your chip's readout protection,
+  or anyone with a device can read the key and the firmware.
+- The bootloader needs more flash for it, and MCUboot must be built with it from the start: it can't be updated over the air.
+
+### Moving from another updater
+
+Tracegale puts an image on trial only if it installed that image itself. The first image with Tracegale in it arrives some
+other way, so nothing would bring the old firmware back if that image can't reach the server. If your old updater asked
+MCUboot for a test rather than a permanent install, give that first image a trial of your own:
+
+```c
+#include <zephyr/dfu/mcuboot.h>
+#include <zephyr/sys/reboot.h>
+
+/* After the first check-in, or after 15 minutes, whichever comes first. Needs CONFIG_TRACEGALE_OTA=y. */
+static void first_image_trial(struct k_work *work)
+{
+	struct tracegale_status status;
+
+	tracegale_get_status(&status);
+	if (mcuboot_swap_type() != BOOT_SWAP_TYPE_REVERT || status.update_state != TRACEGALE_UPDATE_NONE) {
+		return; /* Not on trial, or Tracegale is looking after it. */
+	}
+	if (status.checkins_answered > 0) {
+		(void)boot_write_img_confirmed();
+	} else if (k_uptime_get() > 15 * 60 * MSEC_PER_SEC) {
+		sys_reboot(SYS_REBOOT_WARM); /* MCUboot brings the old image back. */
+	} else {
+		(void)k_work_reschedule(k_work_delayable_from_work(work), K_SECONDS(10));
+	}
+}
+
+K_WORK_DELAYABLE_DEFINE(first_image_work, first_image_trial);
+/* In main(): k_work_schedule(&first_image_work, K_SECONDS(10)); */
+```
+
+Keep `CONFIG_TRACEGALE_HARDWARE` and the signing key the same as the devices' bootloaders expect, and stop the old updater
+from writing the second slot, or share it as under [Updates and your application](#updates-and-your-application).
 
 ### What happens
 
@@ -516,8 +603,8 @@ server never has. A breached server can therefore offer a device a wrong image, 
    `CONFIG_TRACEGALE_MAX_MESSAGE` less 25 bytes, erasing the slot just ahead of the download, 32 KB at a time
    (`CONFIG_TRACEGALE_OTA_ERASE_STEP`). The first piece must be the start of an MCUboot image, and not older than the
    running one, or nothing is written. The log says how far it has got at each tenth of the image.
-4. When the last piece is in flash, the device checks the SHA-256 of what's in the slot, erases the rest of the slot, asks
-   MCUboot to try the image, and restarts.
+4. When the last piece is in flash, the device checks the SHA-256 of what's in the slot, erases the end of the slot,
+   where MCUboot's request goes, asks MCUboot to try the image, and restarts.
 5. MCUboot checks the signature and swaps the images. The new image runs **on trial**.
 6. After the new image's first check-in that works, Tracegale confirms it, and it stays. That check-in shows the image can
    start, join the network and reach the server, so it can be replaced again if it turns out bad in another way.
@@ -562,6 +649,8 @@ is breached or has a bug:
 | Option | Default | What it does |
 |---|---|---|
 | `CONFIG_TRACEGALE_OTA` | `y` with MCUboot and settings storage | Over-the-air updates |
+| `CONFIG_TRACEGALE_OTA_REQUIRED` | `n` | Fail the build if updates are off. Turn it on for products |
+| `CONFIG_TRACEGALE_OTA_ENCRYPTED` | `y` when the build encrypts its image | Install encrypted images |
 | `CONFIG_TRACEGALE_OTA_CONFIRM` | `y` | Confirm a new image after its first check-in that works. Turn it off to confirm in your own code with `boot_write_img_confirmed()`, after your own checks |
 | `CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S` | 900 | How long a new image has to be confirmed before the device restarts into the previous one. Allow for your slowest link. 0 never restarts |
 | `CONFIG_TRACEGALE_OTA_DOWNGRADE` | `n` | Accept an image older than the running one |
@@ -585,7 +674,9 @@ is breached or has a bug:
   download, or takes back MCUboot's request to install a downloaded image, and returns when no write of Tracegale's is in
   progress. Without it, a download that finds the slot rewritten starts over, but an image waiting to be installed that
   another upload overwrote is reported as `not_started`.
-- **Choose when to restart** by providing `tracegale_update_restart()`. Tracegale's own version restarts at once. Yours can
+- **Choose when to restart** by providing `tracegale_update_restart()`. Tracegale's own version gives the log up to half a
+  second to be written, then restarts. Don't call `LOG_PANIC()` in yours if the console is USB: it waits for the hardware, and
+  with no terminal open that may never end. Yours can
   finish what the device is doing, and restart later with `sys_reboot()`. For an install, it's called again after every
   check-in; for a revert at the end of a trial, every minute. The new image is installed, or the previous one comes back, at
   the next restart, whatever causes it, even if the rollout was stopped in the meantime. An application that can only
@@ -630,8 +721,22 @@ Measured by two teams on their own hardware, with 1.0.0-rc.2, which asked for on
 | ESP32-S2, Wi-Fi, MQTT | 852,119 bytes | 9 min 10 s, about 0.6 s a piece | 1.6 KB/s |
 | nRF52840, SIM7600 LTE modem doing TLS and MQTT, a custom transport | 243,390 bytes | 126 s, about 0.5 s a piece | 1.9 KB/s |
 
-- **A larger `CONFIG_TRACEGALE_MAX_MESSAGE`** means fewer round trips, at the cost of a buffer that size in RAM, which is
-  1,024 bytes with updates. Each reply, with the HTTP or MQTT headers around it, must also fit the TLS records the device
+And by a third team with 1.0.0-rc.5, downloading the first 120 KB of an image again and again on a Teensy 4.1 with a SIM7600 LTE
+modem, over a 115,200 baud UART without flow control:
+
+| `CONFIG_TRACEGALE_MAX_MESSAGE` | Requests at once | Time | Bytes lost on the UART |
+|---|---|---|---|
+| 1024 | 1 | 87 to 95 s | None |
+| 1024 | 4 | 60 to 72 s | 12 times, in 5 of 6 runs |
+| **4096** | **1** | **31 to 34 s** | **None** |
+
+- **If the device has RAM to spare, set `CONFIG_TRACEGALE_MAX_MESSAGE=4096`.** It helped that device more than several requests at
+  once, and works on every link. The server sends at most 4,096 bytes of an image in one reply, so nothing above 4121 (that and
+  the 25 bytes around it) makes a download faster.
+- **Over a UART without flow control, ask for one piece at a time:** leave `send` and `receive` out of the transport, or set
+  `CONFIG_TRACEGALE_OTA_WINDOW=1`. With several in flight, replies arrive while a flash erase has interrupts off, and the UART
+  loses bytes. The download survives it, but slower.
+- **A larger `CONFIG_TRACEGALE_MAX_MESSAGE`** costs a buffer that size in RAM, which is 1,024 bytes with updates. Each reply, with the HTTP or MQTT headers around it, must also fit the TLS records the device
   accepts, `CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN`; the ESP32-S2 above ran the default 1,024 with that set to 4,096. A custom
   transport's own buffers must hold `MAX_MESSAGE` too.
 - **Wi-Fi power saving** on Espressif chips delays incoming packets until the next beacon, which can add most of a round
@@ -645,8 +750,6 @@ Measured by two teams on their own hardware, with 1.0.0-rc.2, which asked for on
 
 ### Limits
 
-- **Encrypted images** (`SB_CONFIG_BOOT_ENCRYPTION`) aren't supported, and turn updates off. Tracegale tells what's running
-  by comparing the first slot with the image it downloaded, and an encrypted image isn't the same bytes in the two slots.
 - **MCUboot modes:** the swap modes and overwrite-only work. Direct-XIP, RAM-load, single-application and firmware-updater
   modes turn updates off. Overwrite-only keeps no previous image, so there a bad image can't be reverted.
 - **One image.** Only the application's image is updated: not MCUboot, and not a second image such as a network core's.
@@ -655,13 +758,18 @@ Measured by two teams on their own hardware, with 1.0.0-rc.2, which asked for on
   the CPU waits, so characters arriving on a UART in that time can be lost. Tracegale erases 32 KB at a time, just ahead of
   the download, and lets other threads run between pages, but each page still stops the CPU. On Nordic's chips,
   `CONFIG_SOC_FLASH_NRF_PARTIAL_ERASE` splits each erase into shorter steps.
+- **The kernel's time can fall behind during erases.** Where the flash driver keeps interrupts off for a whole page, as on NXP's
+  i.MX RT chips that run from the flash they erase, ticks in that time aren't counted, so a `k_timer` that feeds a watchdog
+  comes late. Feed the watchdog from a hardware timer, or give it a timeout well above one erase step: 8 pages of 4 KB by
+  default. `CONFIG_TRACEGALE_OTA_ERASE_STEP=0` erases hundreds of pages in a row, so don't use it on such a chip.
 - **Hashing at boot.** On a start with an update in progress, Tracegale hashes the running image once, to see what MCUboot
   did: a few hundred milliseconds for a few hundred kilobytes, at Tracegale's thread priority, pausing for a tick every
   4 KB so lower-priority threads get to run.
 - **Flash wear:** one erase of the second slot for each attempt, and MCUboot's swap for each install. The wait after a
   failure bounds the attempts.
 - **Settings storage** must take four more small values: `tracegale/ota` (48 bytes), `tracegale/ota_erased`,
-  `tracegale/ota_head` and `tracegale/ota_wait`. `tracegale erase` doesn't remove them, since they describe the flash and
+  `tracegale/ota_head` and `tracegale/ota_wait`, and with encrypted images two of 68 bytes, `tracegale/ota_known0` and
+  `tracegale/ota_known1`. `tracegale erase` doesn't remove them, since they describe the flash and
   not the server. A download writes `tracegale/ota_erased` once for each erase step, and a wait after a failure writes
   `tracegale/ota_wait` every twelfth of the wait.
 - **A device that never reaches the server after an update** goes back to the previous image only if the trial's time is
@@ -888,9 +996,9 @@ the update code, Zephyr's flash stream and image manager, and the larger message
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5.0 | 9,768 bytes | 758 bytes |
-| v4.4.2 | 9,884 bytes | 758 bytes |
-| v3.7.2 | 9,056 bytes | 750 bytes |
+| v4.5.0 | 9,936 bytes | 758 bytes |
+| v4.4.2 | 10,044 bytes | 758 bytes |
+| v3.7.2 | 9,168 bytes | 750 bytes |
 
 About 2 KB of flash and 117 bytes of RAM of that came in 1.0.0-rc.3 with erasing as the download goes, the wait counted
 across restarts, sharing the slot with another updater, and progress; about 0.8 KB more in rc.4 with several requests in

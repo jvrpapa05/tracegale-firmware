@@ -5,8 +5,8 @@ Tracegale's server runs on one Linux machine with Docker. It takes about ten min
 ## What you need
 
 - A Linux machine, or a virtual machine, with [Docker and Docker Compose](https://docs.docker.com/engine/install/).
-  2 CPU cores, 2 GB of memory and 20 GB of disk leave plenty of room: in testing, the whole server used about 450 MB of
-  memory and two-thirds of one CPU thread for a million devices checking in hourly.
+- **Recommended: 2 CPU cores, 2 GB of memory and a 20 GB SSD**, on x86-64, for up to a few thousand devices. That's an estimate
+  from measurements on larger machines. [Sizes for other fleets, and why](../reference/server/what-machine-it-needs.md).
 - A name or IP address that your devices can reach the machine at, such as `fleet.example.com` or `192.168.1.20`.
 
 ## Start it

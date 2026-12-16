@@ -9,6 +9,8 @@ target_include_directories(app PRIVATE ${ZEPHYR_TRACEGALE_MODULE_DIR}/firmware/s
 target_sources(app PRIVATE src/fake.c)
 if(CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN GREATER 0)
   target_sources(app PRIVATE src/budget.c)
+elseif(CONFIG_TRACEGALE_METRICS)
+  target_sources(app PRIVATE src/reports.c)
 elseif(CONFIG_TRACEGALE_OTA_CONFIRM)
   target_sources(app PRIVATE src/main.c)
 else()

@@ -79,6 +79,14 @@ static int fake_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t c
 
 	zassert_ok(tg_read_message(tx, tx_len, &m), "the device sent a message that breaks the specification");
 	switch (m.type) {
+	case TG_METRICS:
+	case TG_LOGS:
+		srv.reports++;
+		if (srv.drop_reports) {
+			return dropped(detail);
+		}
+		reply_ack(rx, cap, rx_len, m.id, false);
+		return 0;
 	case TG_HELLO:
 		srv.hellos++;
 		reply_ack(rx, cap, rx_len, m.id, srv.pending);
@@ -334,6 +342,26 @@ void make_image(uint8_t *out, size_t len, uint8_t minor, uint32_t seed)
 	out[21] = minor;
 }
 
+void make_encrypted(uint8_t *out, size_t len, uint8_t minor, uint32_t seed)
+{
+	make_image(out, len, minor, seed);
+	sys_put_le16(32, &out[8]);
+	sys_put_le32(len - 32 - RECORDS, &out[12]);
+	sys_put_le32(0x04, &out[16]);
+}
+
+void decrypt(uint8_t *image)
+{
+	uint32_t len = sys_get_le32(&image[12]);
+
+	if ((sys_get_le32(&image[16]) & 0x0c) == 0) {
+		return;
+	}
+	for (uint32_t i = 0; i < len; i++) {
+		image[32 + i] ^= 0x5a;
+	}
+}
+
 static const struct flash_area *open_area(uint8_t area)
 {
 	const struct flash_area *fa;
@@ -451,6 +479,7 @@ static void bootloader(void)
 			return;
 		}
 		read_image(SLOT1, image_start(), moving);
+		decrypt(moving);
 		read_image(SLOT0, 0, previous);
 		erase_slot(SLOT0);
 		erase_slot(SLOT1);
@@ -496,6 +525,8 @@ void device_reset(const uint8_t *running, size_t len)
 	(void)settings_delete("tracegale/ota_wait");
 	(void)settings_delete("tracegale/ota_erased");
 	(void)settings_delete("tracegale/ota_head");
+	(void)settings_delete("tracegale/ota_known0");
+	(void)settings_delete("tracegale/ota_known1");
 	tracegale_link_set(true);
 	bootloader_refuses = false;
 	device_restart();

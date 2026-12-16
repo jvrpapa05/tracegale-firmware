@@ -118,9 +118,11 @@ static int on_setting(const char *key, size_t len, settings_read_cb read_cb, voi
 	void *target = NULL;
 	size_t cap = 0;
 
-	if (settings_name_steq(key, "crash", &next) || settings_name_steq(key, "ota", &next) ||
+	if (settings_name_steq(key, "crash", &next) || strncmp(key, "ota", 3) == 0 ||
 	    settings_name_steq(key, "modem", &next) || settings_name_steq(key, "enroll", &next)) {
-		/* A kept crash, an update's state, and what a modem holds, which their own code reads by itself. */
+		/* A kept crash, an update's state (ota, ota_wait and the others beside it), and what a modem holds, which their
+		 * own code reads by itself.
+		 */
 		return 0;
 	}
 	if (settings_name_steq(key, "host", &next) && next == NULL) {

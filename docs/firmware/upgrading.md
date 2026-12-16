@@ -17,6 +17,39 @@ Then do a pristine build (`west build -p always ...`), since Kconfig defaults ch
 page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
 backup first and migrates the database by itself.
 
+## From 1.0.0-rc.6 to 1.0.0-rc.7
+
+Nothing has to change in your firmware's code. In this release updates work with encrypted images, and a device's watchdog can no
+longer run out at the end of a download.
+
+### Your firmware
+
+- **In a product, add `CONFIG_TRACEGALE_OTA_REQUIRED=y`.** A build whose updates are off then fails instead of warning.
+- **If you send encrypted images,** upgrade the server first, then send your devices one more image that isn't encrypted, built
+  with this version. Older firmware refuses an encrypted one. Devices need a bootloader that already has your decryption key. See
+  [Encrypted images](README.md#encrypted-images).
+- **If your build sets `SB_CONFIG_BOOT_ENCRYPTION` already,** updates were off in it, and are now on. Set
+  `CONFIG_TRACEGALE_OTA=n` if something else updates the device.
+- **If you feed a watchdog between erases in a workaround of your own,** you may be able to drop it: at most 8 pages of 4 KB are
+  now erased in a row by default, as during the download.
+- **If you corrected the reset cause on an NXP chip** with `tracegale_set_reset_cause()`, you can remove that.
+- **If your application replaced `tracegale_update_restart()` only to avoid `LOG_PANIC()`,** you can remove that too.
+- **With a custom transport,** `exchange()` can now be called once more after it failed while sending metrics or logs, to ask for an
+  update. Connect again if your link makes a connection for each message. If it has one for the whole attempt, return an error
+  at once.
+- **Over a modem,** look at `CONFIG_TRACEGALE_MAX_MESSAGE` and `CONFIG_TRACEGALE_OTA_WINDOW` in
+  [How long an update takes](README.md#how-long-an-update-takes): one team's downloads became three times faster.
+
+### The server
+
+- The database doesn't change. `server/upgrade.sh` still takes its backup first.
+- **A crash from calling a null pointer becomes a new issue,** titled "a null pointer called from" its caller, even if the same
+  crash had an issue before.
+
+### After upgrading, check
+
+- The log has no `set-value failure` lines for `tracegale/ota_erased` or `tracegale/ota_head` at start.
+
 ## From 1.0.0-rc.5 to 1.0.0-rc.6
 
 Nothing to change in firmware. In this release every page of the web app updates by itself, and you can delete devices.

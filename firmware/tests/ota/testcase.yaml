@@ -46,3 +46,21 @@ tests:
     extra_configs:
       - CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN=2000
       - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
+  # Images that MCUboot decrypts as it installs them, so that what runs isn't what was downloaded. Every other test runs too.
+  tracegale.ota.encrypted:
+    extra_configs:
+      - CONFIG_TRACEGALE_OTA_ENCRYPTED=y
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
+      - CONFIG_TRACEGALE_OTA_HOLD_S=100
+  tracegale.ota.encrypted.overwrite:
+    extra_configs:
+      - CONFIG_TRACEGALE_OTA_ENCRYPTED=y
+      - CONFIG_MCUBOOT_BOOTLOADER_MODE_OVERWRITE_ONLY=y
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
+      - CONFIG_TRACEGALE_OTA_HOLD_S=100
+  # With reports of metrics and logs before the update, on a link that loses them.
+  tracegale.ota.reports:
+    extra_configs:
+      - CONFIG_TRACEGALE_METRICS=y
+      - CONFIG_TRACEGALE_LOGS=y
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60

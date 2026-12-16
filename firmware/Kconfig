@@ -525,6 +525,20 @@ config TRACEGALE_CRASH_REBOOT
 	  k_sys_fatal_error_handler(), so turn it off if your application has its own, and restart from there. It's off by
 	  itself with the nRF Connect SDK's CONFIG_RESET_ON_FATAL_ERROR, whose handler restarts as well.
 
+# Named here because a macro's arguments can't hold a comma.
+TRACEGALE_DT_CONSOLE := zephyr,console
+TRACEGALE_DT_CDC_ACM := zephyr,cdc-acm-uart
+
+config TRACEGALE_CRASH_REBOOT_LOG
+	bool "Write waiting log lines to the console before that restart"
+	default n if $(dt_chosen_has_compat,$(TRACEGALE_DT_CONSOLE),$(TRACEGALE_DT_CDC_ACM))
+	default y
+	depends on TRACEGALE_CRASH_REBOOT
+	help
+	  Helps while developing: the console shows the fault. The crash report doesn't need it. Writing after a fault waits for
+	  the hardware, and on a USB console that nobody has open, that wait may never end, so it's off when the console is
+	  Zephyr's USB serial port. Turn it off for any log backend that can block.
+
 endif # TRACEGALE_CRASH
 
 # Only when the build has MCUboot in a mode that keeps a second slot, which sysbuild sets up. See firmware/sysbuild.
@@ -537,8 +551,6 @@ config TRACEGALE_OTA
 	depends on !MCUBOOT_BOOTLOADER_MODE_DIRECT_XIP && !MCUBOOT_BOOTLOADER_MODE_DIRECT_XIP_WITH_REVERT
 	depends on !MCUBOOT_BOOTLOADER_MODE_RAM_LOAD && !MCUBOOT_BOOTLOADER_MODE_RAM_LOAD_WITH_REVERT
 	depends on !MCUBOOT_BOOTLOADER_MODE_SINGLE_APP_RAM_LOAD
-	# An encrypted image isn't the same bytes in the two slots, which is how Tracegale tells what's running.
-	depends on MCUBOOT_ENCRYPTION_KEY_FILE = ""
 	select FLASH_PAGE_LAYOUT
 	select STREAM_FLASH
 	select IMG_MANAGER
@@ -550,7 +562,21 @@ config TRACEGALE_OTA
 
 	  MCUboot alone decides whether an image runs, by checking its signature. The server never has the signing key.
 
+config TRACEGALE_OTA_REQUIRED
+	bool "Fail the build if over-the-air updates are off"
+	help
+	  Several settings turn updates off with only a warning, such as a missing settings backend or MCUboot's development key.
+	  A device shipped that way can never be updated. Turn this on in a product's configuration, and such a build stops.
+
 if TRACEGALE_OTA
+
+config TRACEGALE_OTA_ENCRYPTED
+	bool "Encrypted images"
+	default y if MCUBOOT_ENCRYPTION_KEY_FILE != ""
+	help
+	  Installs images encrypted for this device's MCUboot, which decrypts them. On by default when the build encrypts its
+	  image, as with sysbuild's SB_CONFIG_BOOT_ENCRYPTION. Tracegale needs no key for it: it notes how to recognise the
+	  image once it's decrypted, in two values of 68 bytes in settings storage. Images that aren't encrypted still install.
 
 config TRACEGALE_OTA_CONFIRM
 	bool "Keep a new image once it has reached the server"
@@ -603,10 +629,11 @@ config TRACEGALE_OTA_ERASE_STEP
 	int "Bytes of the second slot erased at a time, ahead of the download"
 	default 32768
 	help
-	  The slot is erased in steps just ahead of the download, and the rest of it before MCUboot is asked to try the
-	  image, rather than all of it before the first byte. On chips whose CPU stops while a page erases, such as the
+	  The slot is erased in steps just ahead of the download, and its end, where MCUboot's request goes, before the
+	  restart, rather than all of it before the first byte. On chips whose CPU stops while a page erases, such as the
 	  nRF52 series, that avoids seconds in which the application can't run. Each step stores its end in settings
-	  storage. 0 erases the whole slot first.
+	  storage. 0 erases the whole slot first: not for
+	  a chip whose interrupts are off while a page erases, where a watchdog can run out.
 
 config TRACEGALE_OTA_WINDOW
 	int "Pieces of an image asked for before the first reply"

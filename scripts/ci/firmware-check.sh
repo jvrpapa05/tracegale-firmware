@@ -264,6 +264,30 @@ if grep -q '^CONFIG_TRACEGALE_OTA=y' "$out/ota-dev-key/connect/zephyr/.config"; 
   echo "$board: expected updates to be off with MCUboot's development key" >&2
   exit 1
 fi
+# A product's build must stop, not only warn, when its updates turn out to be off.
+if west build -p always --no-sysbuild --cmake-only -b "$board" -d "$out/ota-required" "$repo/firmware/samples/connect" -- \
+  -DCONFIG_TRACEGALE_OTA_REQUIRED=y >"$out/ota-required.log" 2>&1; then
+  echo "$board: expected CONFIG_TRACEGALE_OTA_REQUIRED to stop a build without updates" >&2
+  exit 1
+fi
+grep -q "CONFIG_TRACEGALE_OTA_REQUIRED is set, but OTA updates are off" "$out/ota-required.log" || {
+  cat "$out/ota-required.log" >&2
+  exit 1
+}
+# Writing the log out after a fault can hang on a USB console, so it's off there and on elsewhere.
+for pair in "$board=y" "nrf52840dongle/nrf52840=n"; do
+  west build -p always --no-sysbuild --cmake-only -b "${pair%=*}" -d "$out/reboot-log" "$repo/firmware/samples/connect" \
+    >"$out/reboot-log.log" 2>&1 || {
+    cat "$out/reboot-log.log" >&2
+    exit 1
+  }
+  found=n
+  if grep -q '^CONFIG_TRACEGALE_CRASH_REBOOT_LOG=y' "$out/reboot-log/zephyr/.config"; then found=y; fi
+  if [ "$found" != "${pair##*=}" ]; then
+    echo "${pair%=*}: expected CONFIG_TRACEGALE_CRASH_REBOOT_LOG=${pair##*=}" >&2
+    exit 1
+  fi
+done
 python3 "$repo/scripts/ci/size_report.py" \
   --baseline "$repo/ci/size-baseline.json" \
   --key "$tag/$board/ota" \
@@ -314,11 +338,23 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
   # move, the default of Zephyr v3.7 and the nRF Connect SDK, where most devices in production are.
   mkdir -p "$out/ota"
   python3 "$imgtool" keygen -k "$out/ota/other-key.pem" -t ecdsa-p256
-  for mode in offset move; do
-    mode_args=("-DSB_CONFIG_MCUBOOT_MODE_SWAP_USING_${mode^^}=y")
+  python3 "$imgtool" keygen -k "$out/ota/encryption-key.pem" -t ecdsa-p256
+  # The last run encrypts its updates, and MCUboot decrypts them: what runs then isn't the bytes that were downloaded.
+  for mode in offset move encrypted; do
+    swap=$mode
+    signed=zephyr.signed.bin
+    encrypt=()
+    mode_args=()
+    if [ "$mode" = encrypted ]; then
+      swap=offset
+      signed=zephyr.signed.encrypted.bin
+      encrypt=(--encrypt "$out/ota/encryption-key.pem")
+      mode_args=(-DSB_CONFIG_BOOT_ENCRYPTION=y "-DSB_CONFIG_BOOT_ENCRYPTION_KEY_FILE=\"$out/ota/encryption-key.pem\"")
+    fi
+    mode_args+=("-DSB_CONFIG_MCUBOOT_MODE_SWAP_USING_${swap^^}=y")
     build_ota_image "base-$mode" 2 "${mode_args[@]}"
-    grep -q "^SB_CONFIG_MCUBOOT_MODE_SWAP_USING_${mode^^}=y" "$out/ota/base-$mode/zephyr/.config" || {
-      echo "expected MCUboot's swap using $mode in the update test" >&2
+    grep -q "^SB_CONFIG_MCUBOOT_MODE_SWAP_USING_${swap^^}=y" "$out/ota/base-$mode/zephyr/.config" || {
+      echo "expected MCUboot's swap using $swap in the update test" >&2
       exit 1
     }
     build_ota_image "next-$mode" 3 "${mode_args[@]}"
@@ -327,13 +363,13 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
       '-DCONFIG_NET_CONFIG_MY_IPV4_GW="192.0.2.1"' -DCONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=30 "${mode_args[@]}"
     # The same firmware as "next", signed with a key made here, which the device's MCUboot has never seen.
     python3 "$imgtool" sign --version 1.5.0+0 --header-size 0x200 --slot-size 1048576 --align 4 \
-      --key "$out/ota/other-key.pem" "$out/ota/next-$mode/src-next-$mode/zephyr/zephyr.bin" "$out/ota/wrong-key-$mode.bin"
-    echo "== The update test, MCUboot's swap using $mode"
+      --key "$out/ota/other-key.pem" "${encrypt[@]}" "$out/ota/next-$mode/src-next-$mode/zephyr/zephyr.bin" "$out/ota/wrong-key-$mode.bin"
+    echo "== The update test: $mode, with MCUboot's swap using $swap"
     python3 "$repo/firmware/tests/e2e/run_ota.py" \
       --mcuboot "$out/ota/base-$mode/mcuboot/zephyr/zephyr.bin" \
       --base "$out/ota/base-$mode/src-base-$mode/zephyr/zephyr.signed.bin" \
-      --next "$out/ota/next-$mode/src-next-$mode/zephyr/zephyr.signed.bin" \
-      --bad "$out/ota/bad-$mode/src-bad-$mode/zephyr/zephyr.signed.bin" \
+      --next "$out/ota/next-$mode/src-next-$mode/zephyr/$signed" \
+      --bad "$out/ota/bad-$mode/src-bad-$mode/zephyr/$signed" \
       --wrong-key "$out/ota/wrong-key-$mode.bin"
   done
 fi

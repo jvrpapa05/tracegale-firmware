@@ -18,6 +18,13 @@ if(SB_CONFIG_TRACEGALE_APP_ENABLED)
     # Read by the hook below, which sysbuild calls from another scope.
     set_property(GLOBAL PROPERTY TRACEGALE_DEV_KEY TRUE)
   endif()
+  if(SB_CONFIG_BOOT_ENCRYPTION AND SB_CONFIG_BOOT_ENCRYPTION_KEY_FILE MATCHES "^${ZEPHYR_MCUBOOT_MODULE_DIR}/")
+    message(WARNING
+      "Tracegale: this build encrypts its images with MCUboot's public development key: "
+      "${SB_CONFIG_BOOT_ENCRYPTION_KEY_FILE}\n"
+      "Anyone can decrypt them, so the firmware isn't secret. Create a key of your own, keep it outside the repository, and set "
+      "SB_CONFIG_BOOT_ENCRYPTION_KEY_FILE in sysbuild.conf.")
+  endif()
 endif()
 
 # A device whose MCUboot holds the public development key runs any image signed with it, so it has no protection from a

@@ -43,9 +43,16 @@
  * - Errors that matter to the core: TRACEGALE_ERR_TIMEOUT and TRACEGALE_ERR_CONNECT, TRACEGALE_ERR_DNS, TRACEGALE_ERR_TLS
  *   and TRACEGALE_ERR_REFUSED all just fail the attempt, and the core backs off. TRACEGALE_ERR_TOO_LARGE means the reply
  *   didn't fit rx_cap. None of them are retried within the attempt.
+ * - exchange() may try again by itself when the connection failed before any of the message was sent. Once some of it may have
+ *   reached the server, return the error, and the core sends what wasn't acknowledged at its next attempt. The server recognises
+ *   a repeated message of almost every type, but a METRICS message whose reply was lost has its counters counted twice, and an
+ *   IMG_RESULT that reports a failure counts as two failures, of which three end the update for that device.
+ * - After a report of metrics or logs is lost, the core still asks for an update in the same attempt, so exchange() can be called
+ *   again after it returned an error. On a link with one connection for the whole attempt, fail that call at once.
  *
  * The server must always be verified: its certificate chain and signature, against the CA from tg_store_credential(), and
- * the host name. Checking expiry needs the time, which a device without a clock doesn't have before it connects. Tracegale's
+ * the host name. A modem that can't check the name must at least refuse a certificate that isn't for server authentication,
+ * since the same CA signs the devices' certificates: see "Your own connection" in docs/firmware/README.md. Checking expiry needs the time, which a device without a clock doesn't have before it connects. Tracegale's
  * own TLS on Zephyr checks expiry only if the application turns on CONFIG_MBEDTLS_HAVE_TIME_DATE and keeps the clock set.
  * The server's CA is private to one server, so an expired certificate isn't one a stranger could have obtained. A modem that
  * refuses to connect without a clock can be told the time, or have its expiry check turned off; the chain, signature and

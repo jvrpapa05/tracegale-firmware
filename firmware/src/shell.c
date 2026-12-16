@@ -346,11 +346,16 @@ static int cmd_check_in(const struct shell *sh, size_t argc, char **argv)
 #endif
 
 #if defined(CONFIG_TRACEGALE_SHELL_TEST)
+static void (*volatile test_null)(void);
+
 /* Kept out of line, so that a backtrace shows these frames. */
 static __noinline void test_crash_deepest(int how)
 {
 	if (how == 0) {
 		k_oops();
+	}
+	if (how == 2) {
+		test_null();
 	}
 	/* An undefined instruction: a real CPU fault, rather than the kernel's own oops. */
 	__builtin_trap();
@@ -381,9 +386,19 @@ static int cmd_test_fault(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+static int cmd_test_null(const struct shell *sh, size_t argc, char **argv)
+{
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+	shell_print(sh, "crashing with a call through a null pointer");
+	test_crash_middle(2);
+	return 0;
+}
+
 SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_test_cmds,
 	SHELL_CMD_ARG(crash, NULL, "Crash with k_oops(), to test crash reports", cmd_test_crash, 1, 0),
 	SHELL_CMD_ARG(fault, NULL, "Crash with a CPU fault, to test crash reports", cmd_test_fault, 1, 0),
+	SHELL_CMD_ARG(null, NULL, "Crash by calling a null pointer, to test crash reports", cmd_test_null, 1, 0),
 	SHELL_SUBCMD_SET_END);
 #define TEST_CMDS (&tracegale_test_cmds)
 #else

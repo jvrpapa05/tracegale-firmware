@@ -77,7 +77,7 @@ jobs:
 
       - name: Deploy to the test bench
         id: deploy
-        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.6   # CHANGE: the Tracegale version you build with
+        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.7   # CHANGE: the Tracegale version you build with
         with:
           server: ${{ vars.TRACEGALE_SERVER }}
           server-ca: ${{ vars.TRACEGALE_SERVER_CA }}
@@ -105,7 +105,7 @@ jobs:
   #     - run: ./run-bench-tests.sh   # yours: wait for the devices as your tests need, then test them
   #     - id: status
   #       if: always()
-  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.6
+  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.7
   #       with:
   #         server: ${{ vars.TRACEGALE_SERVER }}
   #         server-ca: ${{ vars.TRACEGALE_SERVER_CA }}

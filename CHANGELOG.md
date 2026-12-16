@@ -4,6 +4,28 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.7 (2026-12-16)
+
+What to do to move from rc.6: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Encrypted images.** Updates work with images encrypted for MCUboot (`SB_CONFIG_BOOT_ENCRYPTION`), which used to turn them off.
+  Upload `zephyr.signed.encrypted.bin`. The server checks the version and the signature, and says **Encrypted** on the release's
+  page, since only the device can check the contents. [How to set it up](docs/firmware/README.md#encrypted-images).
+- **A watchdog could reset the device at the end of a download,** on chips whose interrupts are off while flash erases, such as
+  NXP's i.MX RT, because the whole rest of the slot was erased in one go. Now only its end is, where MCUboot's request goes.
+- **`CONFIG_TRACEGALE_OTA_REQUIRED=y`** fails a build whose updates are off for any reason. Turn it on for products.
+- **A lost connection while sending metrics or logs no longer stops the update check.**
+- **`checkins_answered`** in `tracegale_get_status()` counts the check-ins the server answered, which tells one from an enrollment.
+- **A planned restart no longer waits for a USB console** that nobody has open, and a crash doesn't either:
+  `CONFIG_TRACEGALE_CRASH_REBOOT_LOG`, off on USB consoles.
+- **Fixed:** a planned restart showed as "CPU lockup" on NXP chips that have one flag for both.
+- **Fixed:** two `set-value failure` errors in the log at every start, for `tracegale/ota_erased` and `tracegale/ota_head`.
+- **Docs:** moving from another updater, with a trial for the first image; settings that made downloads over a modem three times
+  faster; modems that can't check a server's host name; what `exchange()` may send twice; and, in the setup steps, to check what
+  your firmware logs before turning Tracegale on.
+- **Server:** a crash from calling a null pointer says so, and names the caller, instead of an unrelated function at address 0.
+- **Server:** a 32-bit register with its top bit set no longer shows extra digits.
+
 ## 1.0.0-rc.6 (2026-12-16)
 
 What to do to move from rc.5: [docs/firmware/upgrading.md](docs/firmware/upgrading.md). Nothing in firmware.

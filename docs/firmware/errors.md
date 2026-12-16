@@ -91,7 +91,7 @@ These numbers are the `IMG_RESULT` outcomes in `docs/protocol/README.md`, and th
 | 3 | `REVERTED` | The image started but wasn't confirmed, so MCUboot brought the previous one back | Whether the new image can reach the server within `CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S`, and whether it crashed |
 | 4 | `DAMAGED` | What was downloaded doesn't have the SHA-256 that was offered | The device's flash, if it repeats. It's downloaded again |
 | 5 | `TOO_LARGE` | The image doesn't fit the second slot | The image's size against `slot1_partition`, and the hardware name of the release |
-| 6 | `NOT_AN_IMAGE` | It doesn't start with an MCUboot header | That `zephyr.signed.bin` was uploaded |
+| 6 | `NOT_AN_IMAGE` | It doesn't start with an MCUboot header | That `zephyr.signed.bin` was uploaded. For an encrypted image, that the running firmware has `CONFIG_TRACEGALE_OTA_ENCRYPTED=y` |
 | 7 | `DOWNGRADE` | It's older than the running image | The application's `VERSION` file, or `CONFIG_TRACEGALE_OTA_DOWNGRADE` |
 | 8 | `STORAGE` | Flash or settings storage failed | The flash driver, and that settings storage has room |
 | 9 | `UNSUPPORTED_KIND` | The offer wasn't for a full image | The server. This firmware installs full images only |

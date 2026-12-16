@@ -52,12 +52,24 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 #define WAIT_NAME "tracegale/ota_wait"
 #define ERASED_NAME "tracegale/ota_erased"
 #define HEAD_NAME "tracegale/ota_head"
+/* How to recognise an encrypted image once MCUboot has decrypted it: the running one, and the one being installed. */
+#define KNOWN_NAME_0 "tracegale/ota_known0"
+#define KNOWN_NAME_1 "tracegale/ota_known1"
 /* The most an IMG_DATA adds around its data, from "Cost per message" in docs/protocol/README.md. */
 #define DATA_OVERHEAD 25
 /* MCUboot's image header: a magic number first, and the version at byte 20. */
 #define HEADER_SIZE 32
 #define HEADER_MAGIC 0x96f3b83dU
 #define HEADER_VERSION 20
+/* In the header: its own length, the firmware's length, and flags that say the firmware is encrypted, with AES-128 or 256. */
+#define HEADER_LEN 8
+#define HEADER_IMAGE_LEN 12
+#define HEADER_FLAGS 16
+#define HEADER_ENCRYPTED 0x0cU
+/* Erased at the end of the slot before MCUboot is asked to try an image: where its request is written. The rest of what it
+ * keeps there, MCUboot erases itself before it swaps.
+ */
+#define TRAILER_SIZE 4096
 /* Give up on a server that keeps sending no usable bytes. */
 #define MAX_STALLS 3
 /* The longest wait after failed updates, however many there were. */
@@ -137,10 +149,25 @@ static uint32_t tenth_logged;
 /* Least free stack seen on the thread that ran the download, or UINT32_MAX. */
 static uint32_t stack_least = UINT32_MAX;
 
+/*
+ * Gives the log's thread a moment to write what's waiting, before a restart. Not LOG_PANIC(), which has backends write at
+ * once and wait for the hardware: on a USB console that nobody has open, that wait may never end.
+ */
+static void flush_logs(void)
+{
+#if defined(CONFIG_LOG_MODE_DEFERRED) && defined(CONFIG_LOG_PROCESS_THREAD)
+	for (int i = 0; i < 50 && log_buffered_cnt() > 0; i++) {
+		k_sleep(K_MSEC(10));
+	}
+	/* The last line may still be on its way out. */
+	k_sleep(K_MSEC(20));
+#endif
+}
+
 __weak void tracegale_update_restart(enum tracegale_restart_reason reason)
 {
 	ARG_UNUSED(reason);
-	LOG_PANIC();
+	flush_logs();
 	sys_reboot(SYS_REBOOT_WARM);
 }
 
@@ -325,6 +352,131 @@ static int hash_area(const struct flash_area *fa, size_t start, size_t len, uint
 	return 0;
 }
 
+static bool header_encrypted(const uint8_t *header)
+{
+	return sys_get_le32(header) == HEADER_MAGIC && (sys_get_le32(&header[HEADER_FLAGS]) & HEADER_ENCRYPTED) != 0U;
+}
+
+struct value {
+	void *out;
+	size_t len;
+	bool found;
+};
+
+static int value_read(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg, void *param)
+{
+	struct value *v = param;
+
+	if (key == NULL && len == v->len && read_cb(cb_arg, v->out, v->len) == (ssize_t)v->len) {
+		v->found = true;
+	}
+	return 0;
+}
+
+/* Reads one value of this size. @return true if it was there. */
+static bool value_load(const char *name, void *out, size_t len)
+{
+	struct value v = {.out = out, .len = len};
+
+	(void)settings_load_subtree_direct(name, value_read, &v);
+	return v.found;
+}
+
+#if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
+/*
+ * MCUboot decrypts an image as it copies it to the first slot, so what runs isn't the bytes that were downloaded. It
+ * copies the header and the records after the firmware unchanged, though, and those hold the SHA-256 of the decrypted
+ * image and its signature. A hash of the two is noted when an image is about to be installed, beside the SHA-256 of the
+ * file it came from, which is what the server offers.
+ */
+struct ota_known {
+	uint32_t total_len;
+	uint8_t sha256[TG_SHA256_SIZE];
+	uint8_t marks[TG_SHA256_SIZE];
+};
+
+static const char *const known_names[] = {KNOWN_NAME_0, KNOWN_NAME_1};
+
+/* Hashes what MCUboot copies unchanged of an encrypted image of this size. @return 0, or a negative tracegale_error. */
+static int hash_marks(const struct flash_area *fa, size_t start, size_t total_len, uint8_t digest[TG_SHA256_SIZE])
+{
+	uint8_t chunk[HEADER_SIZE];
+	struct tg_sha256 ctx;
+	uint32_t header_len;
+	uint32_t image_len;
+
+	if (total_len < HEADER_SIZE || total_len > fa->fa_size - start ||
+	    flash_area_read(fa, start, chunk, sizeof(chunk)) != 0) {
+		return -TRACEGALE_ERR_STORAGE;
+	}
+	header_len = sys_get_le16(&chunk[HEADER_LEN]);
+	image_len = sys_get_le32(&chunk[HEADER_IMAGE_LEN]);
+	if (!header_encrypted(chunk) || header_len < HEADER_SIZE || header_len >= total_len ||
+	    image_len >= total_len - header_len) {
+		return -TRACEGALE_ERR_STORAGE;
+	}
+	tg_sha256_init(&ctx);
+	tg_sha256_update(&ctx, chunk, sizeof(chunk));
+	for (size_t at = header_len + image_len; at < total_len;) {
+		size_t n = MIN(sizeof(chunk), total_len - at);
+
+		if (flash_area_read(fa, start + at, chunk, n) != 0) {
+			return -TRACEGALE_ERR_STORAGE;
+		}
+		tg_sha256_update(&ctx, chunk, n);
+		at += n;
+	}
+	tg_sha256_final(&ctx, digest);
+	return 0;
+}
+
+/* @return true if this note is about the image that's running. */
+static bool known_runs(const struct flash_area *running, const struct ota_known *known)
+{
+	uint8_t marks[TG_SHA256_SIZE];
+
+	return hash_marks(running, 0, known->total_len, marks) == 0 && memcmp(marks, known->marks, sizeof(marks)) == 0;
+}
+
+/* Notes how to recognise the image in the second slot once it runs. The note about the running image stays, so that it's
+ * still recognised if the new one fails.
+ */
+static int known_save(const struct flash_area *slot, size_t start)
+{
+	const struct flash_area *running;
+	struct ota_known known;
+	size_t at = 0;
+
+	if (flash_area_open(SLOT_RUNNING, &running) != 0) {
+		return -TRACEGALE_ERR_STORAGE;
+	}
+	if (value_load(known_names[0], &known, sizeof(known)) && known_runs(running, &known)) {
+		at = 1;
+	}
+	flash_area_close(running);
+	known.total_len = st.total_len;
+	memcpy(known.sha256, st.sha256, sizeof(known.sha256));
+	if (hash_marks(slot, start, st.total_len, known.marks) != 0) {
+		return -TRACEGALE_ERR_STORAGE;
+	}
+	return settings_save_one(known_names[at], &known, sizeof(known)) == 0 ? 0 : -TRACEGALE_ERR_STORAGE;
+}
+
+/* @return true if the running image came from the encrypted file with this size and SHA-256. */
+static bool running_is_known(const struct flash_area *running, const uint8_t sha256[TG_SHA256_SIZE], size_t len)
+{
+	for (size_t i = 0; i < ARRAY_SIZE(known_names); i++) {
+		struct ota_known known;
+
+		if (value_load(known_names[i], &known, sizeof(known)) && known.total_len == len &&
+		    memcmp(known.sha256, sha256, sizeof(known.sha256)) == 0) {
+			return known_runs(running, &known);
+		}
+	}
+	return false;
+}
+#endif /* CONFIG_TRACEGALE_OTA_ENCRYPTED */
+
 /* @return true if the running image is the one with this size and SHA-256. */
 static bool running_is(const uint8_t sha256[TG_SHA256_SIZE], size_t len, uint8_t *scratch, size_t cap)
 {
@@ -335,6 +487,15 @@ static bool running_is(const uint8_t sha256[TG_SHA256_SIZE], size_t len, uint8_t
 	if (flash_area_open(SLOT_RUNNING, &fa) != 0) {
 		return false;
 	}
+#if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
+	uint8_t header[HEADER_SIZE];
+
+	if (flash_area_read(fa, 0, header, sizeof(header)) == 0 && header_encrypted(header)) {
+		same = running_is_known(fa, sha256, len);
+		flash_area_close(fa);
+		return same;
+	}
+#endif
 	if (len >= HEADER_SIZE && len <= fa->fa_size && hash_area(fa, 0, len, scratch, cap, digest) == 0) {
 		same = memcmp(digest, sha256, sizeof(digest)) == 0;
 	}
@@ -411,6 +572,19 @@ static int erase_ahead(const struct flash_area *fa, size_t to)
 	 */
 	erased_to = end;
 	return save_erased() == 0 ? 0 : -TRACEGALE_ERR_STORAGE;
+}
+
+/*
+ * Erases the end of the slot, where MCUboot's request goes. Not what lies between the image and there: nothing reads it, and
+ * on a chip whose CPU stops during an erase, hundreds of pages in a row hold up the application, and the kernel's time with
+ * it, for long enough to miss a watchdog (found on an i.MX RT1062, 2026-12-16). Caller holds slot_lock.
+ */
+static int erase_trailer(const struct flash_area *fa)
+{
+	size_t from = fa->fa_size > TRAILER_SIZE ? fa->fa_size - TRAILER_SIZE : 0;
+
+	/* Up to erased_to it's erased already, and may hold the image's end. */
+	return erase_pages(fa, MAX(from, (size_t)erased_to), fa->fa_size);
 }
 
 static int is_blank(const struct flash_area *fa, size_t from, size_t to, uint8_t *scratch, size_t cap, bool *blank)
@@ -621,6 +795,10 @@ static int version_compare(const uint8_t *a, const uint8_t *b)
 static uint8_t header_check(const uint8_t *header, const struct flash_area *running)
 {
 	if (sys_get_le32(header) != HEADER_MAGIC) {
+		return TRACEGALE_UPDATE_NOT_AN_IMAGE;
+	}
+	if (!IS_ENABLED(CONFIG_TRACEGALE_OTA_ENCRYPTED) && header_encrypted(header)) {
+		LOG_ERR("Encrypted image: needs CONFIG_TRACEGALE_OTA_ENCRYPTED");
 		return TRACEGALE_UPDATE_NOT_AN_IMAGE;
 	}
 #if !defined(CONFIG_TRACEGALE_OTA_DOWNGRADE)
@@ -991,11 +1169,19 @@ static uint8_t install(const struct flash_area *slot, size_t start, uint8_t *scr
 		k_mutex_unlock(&slot_lock);
 		return 0;
 	}
-	/* MCUboot's trailer at the end of the slot must be erased before MCUboot is asked, as all of it is. */
-	if (erase_ahead(slot, slot->fa_size) != 0) {
+	if (erase_trailer(slot) != 0) {
 		k_mutex_unlock(&slot_lock);
 		return TRACEGALE_UPDATE_STORAGE;
 	}
+#if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
+	uint8_t header[HEADER_SIZE];
+
+	if (flash_area_read(slot, start, header, sizeof(header)) != 0 ||
+	    (header_encrypted(header) && known_save(slot, start) != 0)) {
+		k_mutex_unlock(&slot_lock);
+		return TRACEGALE_UPDATE_STORAGE;
+	}
+#endif
 	/* Asked for before it's recorded. If power is lost between the two, tg_ota_boot() still finds the new image
 	 * running. The other order would report a failure for an image that was never tried.
 	 */
@@ -1237,31 +1423,6 @@ static void revert(struct k_work *work)
 
 static K_WORK_DELAYABLE_DEFINE(revert_work, revert);
 #endif
-
-struct value {
-	void *out;
-	size_t len;
-	bool found;
-};
-
-static int value_read(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg, void *param)
-{
-	struct value *v = param;
-
-	if (key == NULL && len == v->len && read_cb(cb_arg, v->out, v->len) == (ssize_t)v->len) {
-		v->found = true;
-	}
-	return 0;
-}
-
-/* Reads one value of this size. @return true if it was there. */
-static bool value_load(const char *name, void *out, size_t len)
-{
-	struct value v = {.out = out, .len = len};
-
-	(void)settings_load_subtree_direct(name, value_read, &v);
-	return v.found;
-}
 
 static int state_read(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg, void *param)
 {

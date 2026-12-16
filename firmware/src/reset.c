@@ -12,7 +12,7 @@
 #include "reset.h"
 
 /* The most specific cause comes first, because hardware can set several bits at once. */
-uint32_t tg_reset_reason_from_cause(uint32_t cause)
+uint32_t tg_reset_reason_from_cause(uint32_t cause, bool shared_flag)
 {
 	static const struct {
 		uint32_t bit;
@@ -22,6 +22,12 @@ uint32_t tg_reset_reason_from_cause(uint32_t cause)
 		{RESET_PIN, 2},      {RESET_POR, 1},        {RESET_LOW_POWER_WAKE, 8},
 	};
 
+	/* With one flag for both, a planned restart can't be told from a lockup. Nearly all are planned, and a fault that led to
+	 * a lockup usually leaves a crash report of its own.
+	 */
+	if (shared_flag && (cause & RESET_SOFTWARE) != 0U) {
+		cause &= ~RESET_CPU_LOCKUP;
+	}
 	for (size_t i = 0; i < ARRAY_SIZE(table); i++) {
 		if (cause & table[i].bit) {
 			return table[i].reason;
@@ -62,7 +68,10 @@ SYS_INIT(read_at_boot, POST_KERNEL, 0);
 
 uint32_t tg_reset_reason(void)
 {
-	return known ? tg_reset_reason_from_cause(cause) : 0;
+	/* NXP's i.MX RT chips with the older reset controller have one flag for a lockup and a software reset, and Zephyr's
+	 * driver sets both bits for it.
+	 */
+	return known ? tg_reset_reason_from_cause(cause, IS_ENABLED(CONFIG_HAS_MCUX_SRC)) : 0;
 }
 
 int tracegale_reset_cause(uint32_t *bits)

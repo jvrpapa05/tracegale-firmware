@@ -16,7 +16,9 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf)
 {
 	ARG_UNUSED(esf);
-	LOG_PANIC();
+	if (IS_ENABLED(CONFIG_TRACEGALE_CRASH_REBOOT_LOG)) {
+		LOG_PANIC();
+	}
 	LOG_ERR("Fatal error %u: restarting, and the crash will be sent to the server", reason);
 	sys_reboot(SYS_REBOOT_WARM);
 	CODE_UNREACHABLE;

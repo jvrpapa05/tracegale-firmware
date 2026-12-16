@@ -52,6 +52,8 @@ struct fake_server {
 	int corrupt_at;
 	bool wrong_ref;
 	bool wrong_offset;
+	/* The connection drops at every report of metrics or logs. */
+	bool drop_reports;
 	/* Called at each IMG_GET, before it's answered. */
 	void (*on_get)(void);
 	/* The link can send without waiting, as MQTT can, so a download keeps several requests in flight. */
@@ -66,6 +68,7 @@ struct fake_server {
 	int checks;
 	int gets;
 	int results;
+	int reports;
 	uint32_t bytes_sent;
 	/* The offset of the first IMG_GET after the last IMG_CHECK. */
 	uint32_t first_offset;
@@ -115,6 +118,17 @@ void device_reset(const uint8_t *running, size_t len);
 
 /* Fills an image: MCUboot's header with version 1.<minor>.0, then bytes that depend on the seed. */
 void make_image(uint8_t *out, size_t len, uint8_t minor, uint32_t seed);
+
+/* The size of the records after an encrypted image's firmware. */
+#define RECORDS 150
+
+/* Fills an image whose header says it's encrypted. The stand-in for MCUboot decrypts it as it installs it, leaving the header
+ * and the records at the end as they are.
+ */
+void make_encrypted(uint8_t *out, size_t len, uint8_t minor, uint32_t seed);
+
+/* What an encrypted image is in the first slot. An image that isn't encrypted stays as it is. */
+void decrypt(uint8_t *image);
 
 /* One whole check-in, as Tracegale's thread makes it. @return 0, or a negative tracegale_error. */
 int checkin(void);

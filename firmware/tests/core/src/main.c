@@ -178,17 +178,22 @@ ZTEST(core, test_backoff_grows_stops_and_has_jitter)
 
 ZTEST(core, test_reset_reasons_map_to_the_specification)
 {
-	zassert_equal(tg_reset_reason_from_cause(0), 0);
-	zassert_equal(tg_reset_reason_from_cause(RESET_POR), 1);
-	zassert_equal(tg_reset_reason_from_cause(RESET_PIN), 2);
-	zassert_equal(tg_reset_reason_from_cause(RESET_SOFTWARE), 3);
-	zassert_equal(tg_reset_reason_from_cause(RESET_WATCHDOG), 4);
-	zassert_equal(tg_reset_reason_from_cause(RESET_BROWNOUT), 5);
-	zassert_equal(tg_reset_reason_from_cause(RESET_DEBUG), 6);
-	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP), 7);
-	zassert_equal(tg_reset_reason_from_cause(RESET_LOW_POWER_WAKE), 8);
+	zassert_equal(tg_reset_reason_from_cause(0, false), 0);
+	zassert_equal(tg_reset_reason_from_cause(RESET_POR, false), 1);
+	zassert_equal(tg_reset_reason_from_cause(RESET_PIN, false), 2);
+	zassert_equal(tg_reset_reason_from_cause(RESET_SOFTWARE, false), 3);
+	zassert_equal(tg_reset_reason_from_cause(RESET_WATCHDOG, false), 4);
+	zassert_equal(tg_reset_reason_from_cause(RESET_BROWNOUT, false), 5);
+	zassert_equal(tg_reset_reason_from_cause(RESET_DEBUG, false), 6);
+	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP, false), 7);
+	zassert_equal(tg_reset_reason_from_cause(RESET_LOW_POWER_WAKE, false), 8);
 	/* The most specific cause wins when hardware sets several. */
-	zassert_equal(tg_reset_reason_from_cause(RESET_POR | RESET_WATCHDOG), 4);
+	zassert_equal(tg_reset_reason_from_cause(RESET_POR | RESET_WATCHDOG, false), 4);
+	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP | RESET_SOFTWARE, false), 7);
+	/* On a chip with one flag for both, both bits are what every planned restart looks like. */
+	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP | RESET_SOFTWARE, true), 3);
+	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP | RESET_SOFTWARE | RESET_WATCHDOG, true), 4);
+	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP, true), 7);
 }
 
 ZTEST(core, test_provisioning_needs_everything)

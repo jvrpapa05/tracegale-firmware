@@ -5,6 +5,27 @@ step by step, see Install the server on the docs site.
 
 You need Docker with Compose, and nothing else: setup creates its own certificates and secrets.
 
+## What machine it needs
+
+| Fleet | CPU | Memory | Disk |
+|---|---|---|---|
+| A trial, with a few devices | 1 core | 1 GB, plus 2 GB of swap | 10 GB |
+| **Up to a few thousand devices: recommended** | **2 cores** | **2 GB** | **20 GB SSD** |
+| About 100,000 devices | 8 cores | 8 GB | 100 GB SSD or more |
+
+**These are estimates, not tested minimums.** They come from measurements on larger machines; the stack hasn't been run on
+machines this small yet. Use an x86-64 machine: Arm servers, such as a Raspberry Pi, are untested.
+
+- **At rest it's small.** A server with 2 devices used about 171 MB of memory for the whole stack, and about 3% of one CPU
+  core (2026-12-16).
+- **The spare memory is for peaks.** Decoding a crash may use up to 768 MB, and installing or upgrading builds the server's
+  images on the machine itself.
+- **CPU matters when a whole fleet reconnects at once.** 100,000 devices back within 30 seconds used about 6 CPU threads and
+  480 MB of memory, in [the load test](../reports/2026-11-15-load-100k.md). With fewer cores they take longer: the server asks
+  some to try again 30 seconds later.
+- **Disk grows with the fleet and with how long data is kept.** Metrics from 100,000 devices checking in hourly take about 55 GB
+  for 30 days; see "Storage" under Metrics. Logs, firmware images, symbol files and backups add to that.
+
 ## Start
 
 ```sh
@@ -255,7 +276,13 @@ curl --cacert server-ca.pem -H "Authorization: Bearer $TOKEN" \
 
 The hardware name must be exactly what the devices report, which each device's page shows as **Hardware**. The server reads
 the version from the image, checks its hash and signature, and refuses a file that isn't a signed MCUboot image, or is
-encrypted, padded or already confirmed. Uploading the same image for the same hardware again changes nothing.
+padded or already confirmed. An encrypted image, `zephyr.signed.encrypted.bin`, is taken: the server checks the signature over
+the hash inside, and its page says **Encrypted**, since only the device can check the contents against that hash. Uploading the same image for the same hardware again changes nothing.
+
+`localhost:8444` is for a command on the server itself. From another computer, use the address you open the web app at, with its
+port. `server-ca.pem` is the server's own certificate authority, which administrators download from the web app; leave
+`--cacert` out if a proxy in front gives the server a public certificate. If that proxy asks people to log in first, it has to
+let `/api/` through. From CI, use a deploy token and the ready-made script: [Deploying from CI](../firmware/ci.md).
 
 **A rollout** offers one release to the devices that report its hardware: all of them or one cohort, and a percentage of
 those. A cohort is a name you give devices on their pages, such as `beta`. Which devices fall within a percentage is fixed

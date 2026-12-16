@@ -17,6 +17,9 @@ What it proves:
 4. An image that can't reach the server is rolled back, and the old image reports it.
 5. An image signed with another key never runs.
 
+With encrypted images (--next, --bad and --wrong-key), all of it holds although MCUboot decrypts what was downloaded: the
+device still knows which image it runs. The first image isn't encrypted, as one programmed at the factory isn't.
+
 Usage: run_ota.py --mcuboot BIN --base BIN --next BIN --bad BIN --wrong-key BIN
 """
 

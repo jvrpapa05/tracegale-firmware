@@ -142,9 +142,12 @@ static int attempt(void)
 	size_t reply_len = 0;
 	uint32_t pending = 0;
 	uint32_t started = k_uptime_get_32();
+	/* A report that was lost with its connection: the check-in fails for it, but the update is asked for first. */
+	int report_rc = 0;
 	int detail = 0;
 	int rc;
 
+	ARG_UNUSED(report_rc);
 	status.attempts++;
 	status.last_message_id = id;
 	rc = transport->open(&detail);
@@ -172,6 +175,9 @@ static int attempt(void)
 	} else {
 		note_error(rc, detail);
 		LOG_WRN("Message %u failed: error %d, detail %d", id, -rc, detail);
+	}
+	if (rc == 0) {
+		status.checkins_answered++;
 	}
 #if defined(CONFIG_TRACEGALE_METRICS)
 	if (rc == 0) {
@@ -216,6 +222,8 @@ static int attempt(void)
 				 */
 				status.last_server_error = detail;
 				rc = 0;
+			} else {
+				report_rc = rc;
 			}
 		}
 		/* last_message_id stays the check-in's, which the server's registry shows for the device. */
@@ -231,13 +239,18 @@ static int attempt(void)
 				/* As for metrics: logs never hold back an update. */
 				status.last_server_error = detail;
 				rc = 0;
+			} else {
+				report_rc = rc;
 			}
 		}
 	}
 #endif
 #if defined(CONFIG_TRACEGALE_OTA)
-	/* After the crashes, which matter more and are much smaller. */
-	if (rc == 0) {
+	/* After the crashes, which matter more and are much smaller. A report of metrics or logs lost with its connection doesn't
+	 * hold it back either: on a link that connects for each message, the next one may well get through. An update stored in
+	 * this check-in is still worth a restart then.
+	 */
+	if (rc == 0 || report_rc != 0) {
 		uint32_t before = next_id;
 
 		rc = tg_ota_run(transport, buffer, sizeof(buffer), new_id, pending, &detail);
@@ -251,6 +264,9 @@ static int attempt(void)
 		/* Only an update message changes it, so with nothing to update it stays the check-in's. */
 		if (next_id != before) {
 			status.last_message_id = next_id;
+		}
+		if (rc == 0) {
+			rc = report_rc;
 		}
 	}
 #endif

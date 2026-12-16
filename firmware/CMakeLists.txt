@@ -119,6 +119,14 @@ if(CONFIG_TRACEGALE)
       "Give the application TCP networking (CONFIG_NETWORKING and CONFIG_NET_TCP), or provide your own connection.")
   endif()
 
+  if(CONFIG_TRACEGALE_OTA_REQUIRED AND NOT CONFIG_TRACEGALE_OTA)
+    message(FATAL_ERROR
+      "Tracegale: CONFIG_TRACEGALE_OTA_REQUIRED is set, but OTA updates are off, so a device with this firmware could never "
+      "be updated. Updates need a build with sysbuild and MCUboot in a mode with two slots, your own signing key, and "
+      "CONFIG_SETTINGS with a backend, CONFIG_FLASH and CONFIG_FLASH_MAP. See \"Over-the-air updates\" in "
+      "docs/firmware/README.md.")
+  endif()
+
   if(NOT SYSBUILD)
     message(WARNING
       "Tracegale: OTA updates are off, because this build doesn't use sysbuild, so it has no bootloader.\n"
@@ -130,9 +138,6 @@ if(CONFIG_TRACEGALE)
       "Tracegale: OTA updates are off, although this build has MCUboot.\n"
       "An update's progress is kept in the application's settings storage, so that it survives a power loss. "
       "Give the application CONFIG_SETTINGS with a backend, CONFIG_FLASH and CONFIG_FLASH_MAP.")
-  elseif(CONFIG_BOOTLOADER_MCUBOOT AND NOT CONFIG_TRACEGALE_OTA AND CONFIG_MCUBOOT_ENCRYPTION_KEY_FILE)
-    message(WARNING
-      "Tracegale: OTA updates are off, because this build encrypts its images, which Tracegale can't install yet.")
   elseif(CONFIG_TRACEGALE_OTA)
     message(NOTICE
       "Tracegale: OTA updates are on for this build. CONFIG_TRACEGALE_OTA=n turns them off, if the application updates "

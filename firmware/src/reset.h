@@ -6,10 +6,13 @@
 #ifndef TG_RESET_H_
 #define TG_RESET_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
-/** Maps Zephyr's reset cause bits to the values in docs/protocol/README.md. */
-uint32_t tg_reset_reason_from_cause(uint32_t cause);
+/** Maps Zephyr's reset cause bits to the values in docs/protocol/README.md. With shared_flag, the chip can't tell a CPU lockup
+ * from a software reset, so both bits together mean a software reset.
+ */
+uint32_t tg_reset_reason_from_cause(uint32_t cause, bool shared_flag);
 
 /** Returns why the device last reset, which is read once per boot. */
 uint32_t tg_reset_reason(void);

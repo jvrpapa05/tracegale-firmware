@@ -22,6 +22,10 @@ the options.
 > Logs travel over the same encrypted connection as everything else, but anyone with an account can read them. Don't log
 > passwords, keys or personal data.
 
+**Read your firmware's existing log lines before you turn this on.** Firmware that only ever logged to a cable often logs private
+data at info level, such as message texts or a URL with an access token. Remove those lines, leave their modules out with
+`CONFIG_TRACEGALE_LOGS_EXCLUDE`, or send only warnings and errors with `CONFIG_TRACEGALE_LOGS_LEVEL=2`.
+
 ## Search
 
 **Logs** in the sidebar shows the newest records first, under a chart of them by level over the period. Search for any part of a message, choose a level and a device, and

@@ -154,6 +154,11 @@ struct tracegale_status {
 	uint32_t logs_waiting;
 	/** Log records lost because the buffer was full, and not yet reported to the server. */
 	uint32_t logs_dropped;
+	/** Check-ins the server has answered since boot. Enrolling doesn't count, though tracegale_check_in() returns 0 for it
+	 *  too. It also counts a check-in whose later messages failed. So an application that confirms a new image itself, once
+	 *  the server is reached, waits for this to leave 0.
+	 */
+	uint32_t checkins_answered;
 };
 
 /**
