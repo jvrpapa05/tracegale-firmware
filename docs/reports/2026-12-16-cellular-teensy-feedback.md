@@ -89,7 +89,7 @@ The team's report is the source of the figures above marked as theirs. The unit 
 
 ## How to repeat
 
-```
+```text
 scripts/ci/setup-zephyr.sh v4.5.0
 scripts/ci/firmware-check.sh v4.5.0
 scripts/ci/server-check.sh

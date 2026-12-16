@@ -1,21 +1,53 @@
 # Upgrading Tracegale
+<!-- icon: lucide/circle-arrow-up -->
+<!-- summary: What to change and check when you move from one version to the next. -->
 
-What to do to move from one version to the next. Each section starts from the version before it. To skip versions, read
-every section on the way, oldest first. [CHANGELOG.md](../../CHANGELOG.md) lists everything that changed; this page is only
-what you need to do or check.
+Find the version you're on, and read upwards from there: every section, oldest first. [CHANGELOG.md](../../CHANGELOG.md) lists everything
+that changed; this page has only what you need to do or check.
 
-**How to move to a version:** point your workspace at its tag, then fetch and rebuild.
+## How to move to a version
 
-- With west: set `revision: v1.0.0-rc.3` (for example) on Tracegale's project in `west.yml`, then `west update`.
-- As a git submodule: `git -C modules/tracegale fetch --tags && git -C modules/tracegale checkout v1.0.0-rc.3`, then
-  commit the submodule.
+1. Point your workspace at its tag:
 
-Then do a pristine build (`west build -p always ...`), since Kconfig defaults change between versions.
+<!-- tabs -->
 
-**Firmware and server go together, in either order.** A device and a server of different versions work together within
-1.x: the messages between them only gain fields. A feature that needs both, such as a download's progress on the rollout's
-page, appears once both are upgraded. Upgrade a server with `server/upgrade.sh <version> <backup folder>`, which takes a
-backup first and migrates the database by itself.
+#### West
+
+Set `revision` to the tag on Tracegale's project in `west.yml`, then:
+
+```sh
+west update
+```
+
+#### Git submodule
+
+Then commit the submodule.
+
+```sh
+git -C modules/tracegale fetch --tags
+git -C modules/tracegale checkout <tag>
+```
+
+<!-- /tabs -->
+
+2. Build from scratch, since defaults change between versions:
+
+```sh
+west build -p always -b <board> <app>
+```
+
+3. Upgrade the server, before or after the devices. It takes a backup first, and migrates the database by itself:
+
+```sh
+server/upgrade.sh <version> <backup folder>
+```
+
+> Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
+
+## From 1.0.0-rc.8 to 1.0.0-rc.9
+
+Nothing to change or check. The documentation is rewritten, and the server's Help with it. The firmware changes only its version
+number.
 
 ## From 1.0.0-rc.7 to 1.0.0-rc.8
 
@@ -56,7 +88,7 @@ longer run out at the end of a download.
 
 ### After upgrading, check
 
-- The log has no `set-value failure` lines for `tracegale/ota_erased` or `tracegale/ota_head` at start.
+- [ ] The log has no `set-value failure` lines for `tracegale/ota_erased` or `tracegale/ota_head` at start.
 
 ## From 1.0.0-rc.5 to 1.0.0-rc.6
 
@@ -76,8 +108,8 @@ Nothing to change in firmware. In this release every page of the web app updates
 
 ### After upgrading, check
 
-- The foot of each page names your time zone, such as `Asia/Manila (UTC+8)`.
-- The device list shows only devices in use, and **Revoked** has the rest.
+- [ ] The foot of each page names your time zone, such as `Asia/Manila (UTC+8)`.
+- [ ] The device list shows only devices in use, and **Revoked** has the rest.
 
 ## From 1.0.0-rc.4 to 1.0.0-rc.5
 
@@ -98,7 +130,7 @@ Nothing to change in firmware. This release adds deploying from CI.
 
 ### After upgrading, check
 
-- **Updates** links to **Deploy tokens**, and an administrator can make one.
+- [ ] **Updates** links to **Deploy tokens**, and an administrator can make one.
 
 ## From 1.0.0-rc.3 to 1.0.0-rc.4
 
@@ -133,8 +165,8 @@ Nothing to change in firmware. This release adds deploying from CI.
 
 ### After upgrading, check
 
-- A device you provision by hand accepts `tracegale cred` (if it says "command not found", the option is missing).
-- The build prints "OTA updates are on for this build". If it says they're off because of the development key, set your key.
+- [ ] A device you provision by hand accepts `tracegale cred` (if it says "command not found", the option is missing).
+- [ ] The build prints "OTA updates are on for this build". If it says they're off because of the development key, set your key.
 
 ## From 1.0.0-rc.2 to 1.0.0-rc.3
 
@@ -203,6 +235,6 @@ Nothing to do, unless you relied on the old behaviour.
 
 ### After upgrading, check
 
-- `tracegale status` on one device: it checks in, and names its last error and reset reason.
-- On a device with updates: roll a new version out to it, and watch the progress lines at each tenth of the image and the
+- [ ] `tracegale status` on one device: it checks in, and names its last error and reset reason.
+- [ ] On a device with updates: roll a new version out to it, and watch the progress lines at each tenth of the image and the
   percentage on the rollout's page.

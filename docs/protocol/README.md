@@ -1,15 +1,17 @@
 # Tracegale device protocol
 
-How a device and the server talk, message by message: for anyone writing their own device code or checking what goes over
-the wire. You don't need it to use Tracegale.
+How a device and the server talk, message by message. It's for anyone who writes their own device code, or checks what goes over the
+wire. You don't need it to use Tracegale.
 
-This is version 1. New fields and message types can be added as "Versions and new features" describes; any other change
-would make a version 2.
-
-Decode any message offline with `tools/wire/tracegale_wire.py <hex>`. Shared test vectors are in `vectors.json`. Every
-implementation must accept the valid ones and reject the invalid ones.
+| | |
+|---|---|
+| **Version** | 1. New fields and message types can be added; any other change would make a version 2 |
+| **Decode a message** | `tools/wire/tracegale_wire.py <hex>`, offline |
+| **Test vectors** | `vectors.json`. Every implementation must accept the valid ones and reject the invalid ones |
 
 ## Layers
+<!-- icon: lucide/layers -->
+<!-- summary: Messages, bindings and links, and which part does what. -->
 
 | Layer | Job |
 |---|---|
@@ -20,6 +22,8 @@ implementation must accept the valid ones and reject the invalid ones.
 Crash, OTA, metric and log code uses only the message layer.
 
 ## Identity
+<!-- icon: lucide/fingerprint -->
+<!-- summary: How the server knows which device is talking. -->
 
 A device is identified only by the credentials that secured its connection. No message carries a device identity that
 the server trusts, so a compromised device can't claim to be another one (threats T4 and T8).
@@ -29,8 +33,10 @@ built into firmware, lets a device without credentials of its own connect, and s
 [Enrollment](#enrollment).
 
 ## How it fits together
+<!-- icon: lucide/network -->
+<!-- summary: Diagrams of the parts, a check-in, a crash upload and an update. -->
 
-These diagrams show what happens; the sections below define each message exactly.
+The parts, and what they say to each other.
 
 ### The parts
 
@@ -150,6 +156,8 @@ sequenceDiagram
 ```
 
 ## Message format
+<!-- icon: lucide/binary -->
+<!-- summary: One CBOR array, its strict encoding, and how versions work. -->
 
 A message is one CBOR array of four items (RFC 8949): `[version, type, id, body]`.
 
@@ -185,6 +193,8 @@ what a message means:
 - **New message types:** a server can use one only with a device that has shown it supports it through `HELLO`.
 
 ## Message types
+<!-- icon: lucide/list -->
+<!-- summary: Every message, its fields and its reply. -->
 
 D is device and S is server.
 
@@ -235,6 +245,8 @@ reserved and must be 0.
 | 8 | Wake from low power |
 
 ## Moving large data
+<!-- icon: lucide/move -->
+<!-- summary: Crash dumps and firmware images, in pieces that resume. -->
 
 One scheme works on every link, because the sender needs nothing from the link except delivery of whole messages. HTTP
 ranges aren't used for this, which keeps OTA and crash code independent of the link.
@@ -248,8 +260,10 @@ ranges aren't used for this, which keeps OTA and crash code independent of the l
 
 **Resuming:** the server finds a transfer by the device and its `sha256`, so sending `XFER_START` again after a dropped
 connection or a reboot returns the existing `xfer_id` and progress. The device keeps no transfer state of its own.
-Because of this, **each upload's data must differ**: identical data is taken as the same upload, already complete, so a
-second crash identical to the first would never be counted. Tracegale's firmware adds a crash counter to every coredump.
+
+> [!IMPORTANT]
+> **Each upload's data must differ.** Identical data is taken as the same upload, already complete, so a second crash identical to
+> the first would never be counted. Tracegale's firmware adds a crash counter to every coredump.
 
 **Repeats and gaps:** a chunk the server already has, or one beyond `next_offset`, changes nothing. The reply still gives
 the correct `next_offset`, and the device continues from there. A lost reply therefore costs one repeated chunk.
@@ -309,6 +323,8 @@ to. v1 devices never send anything saying they can use deltas, so a v1 server on
 a kind it doesn't know sends `IMG_RESULT` with outcome `unsupported_kind`. `IMG_GET` and `IMG_DATA` work unchanged for a delta.
 
 ## Metrics
+<!-- icon: lucide/chart-line -->
+<!-- summary: What a report of metrics holds. -->
 
 A `METRICS` message is one report: what a device measured over the `period_s` seconds that end when it's sent. The server
 records when a report arrived, so a device needs no clock.
@@ -351,6 +367,8 @@ items in an array makes that 128 metrics in each.
   rule above, or an odd number of items, is `malformed`.
 
 ## Logs
+<!-- icon: lucide/scroll-text -->
+<!-- summary: What a message of log records holds. -->
 
 A `LOGS` message carries records that a device logged, in the order it logged them. A device has no clock, so it gives
 times as its uptime, and the server places each record in time by its own clock.
@@ -383,6 +401,8 @@ Rules:
 - **Limits:** a server may limit how many records it keeps for each device, and drops the rest without an error.
 
 ## Error codes
+<!-- icon: lucide/circle-alert -->
+<!-- summary: What each error means, and what a device does about it. -->
 
 | Code | Name | Meaning | What the sender should do |
 |---|---|---|---|
@@ -402,6 +422,8 @@ Rules:
 | 14 | `pending_approval` | An enrolling device, or its new key, waits for a person to approve it | Send `ENROLL` again after `retry_after_s`, with the same key |
 
 ## Cost per message
+<!-- icon: lucide/ruler -->
+<!-- summary: The bytes around the data. -->
 
 Measured with the decoder's encoder:
 
@@ -417,6 +439,8 @@ Measured with the decoder's encoder:
 That's about 3% on a 512-byte chunk.
 
 ## Enrollment
+<!-- icon: lucide/key-round -->
+<!-- summary: How a device gets its first certificate. -->
 
 A device with no credentials of its own gets them from an enrollment key:
 
@@ -442,6 +466,8 @@ A device's private key never leaves it, and `ENROLLED` holds only a certificate,
 every device enrolling with one key shares the key's identity and topics.
 
 ## Bindings
+<!-- icon: lucide/cable -->
+<!-- summary: How messages travel over HTTPS and MQTT. -->
 
 There are two bindings, HTTPS and MQTT, carrying the same messages. A device uses one of them, chosen in Kconfig, with
 the same credentials either way.

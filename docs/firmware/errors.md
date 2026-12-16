@@ -1,4 +1,6 @@
 # Firmware error codes
+<!-- icon: lucide/circle-alert -->
+<!-- summary: What each number in tracegale status means, and what to check. -->
 
 `tracegale status` and `tracegale_get_status()` show the last failure, and it stays set after a later success, for debugging. These
 numbers are stable. `detail` adds the system's error number, an HTTP status or the server's error code, as shown.

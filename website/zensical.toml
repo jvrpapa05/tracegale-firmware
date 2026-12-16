@@ -11,6 +11,8 @@ site_url = "https://jvrpapa05.github.io/tracegale-firmware/"
 copyright = "Copyright 2026 PHITES Embedded Research and Development on Engineering"
 docs_dir = "docs"
 site_dir = "site"
+repo_url = "https://github.com/jvrpapa05/tracegale-firmware"
+repo_name = "tracegale-firmware"
 extra_css = ["stylesheets/extra.css"]
 #@NAV@
 
@@ -19,12 +21,17 @@ language = "en"
 logo = "assets/logo.svg"
 favicon = "assets/logo.svg"
 features = [
+  "content.code.annotate",
   "content.code.copy",
+  "content.code.select",
+  "content.footnote.tooltips",
   "content.tabs.link",
   "content.tooltips",
   "navigation.footer",
   "navigation.indexes",
   "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.instant.progress",
   "navigation.path",
   "navigation.sections",
   "navigation.tabs",
@@ -33,6 +40,9 @@ features = [
   "search.highlight",
   "toc.follow",
 ]
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
@@ -55,15 +65,37 @@ abbr = {}
 admonition = {}
 attr_list = {}
 def_list = {}
+footnotes = {}
 md_in_html = {}
+sane_lists = {}
 tables = {}
 toc.permalink = true
 pymdownx.details = {}
 pymdownx.highlight.anchor_linenums = true
 pymdownx.inlinehilite = {}
 pymdownx.keys = {}
-pymdownx.snippets = {}
+pymdownx.mark = {}
 pymdownx.tabbed.alternate_style = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tasklist.clickable_checkbox = true
+
+[project.markdown_extensions."pymdownx.emoji"]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+
+# The glossary's words show their meaning when pointed at, on every page.
+[project.markdown_extensions."pymdownx.snippets"]
+base_path = ["."]
+auto_append = ["includes/glossary.md"]
+check_paths = true
+
+# A screenshot opens full size.
+[project.markdown_extensions."zensical.extensions.glightbox"]
 
 [project.markdown_extensions."pymdownx.superfences"]
 custom_fences = [{ name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" }]
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/jvrpapa05/tracegale-firmware"
+name = "Tracegale's firmware on GitHub"

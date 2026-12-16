@@ -1,28 +1,27 @@
 # Add Tracegale to your firmware
-
 <!-- order: 3 -->
+<!-- icon: lucide/cpu -->
 <!-- summary: Add the module to a Zephyr application, build it, give the device its credentials, and check it connects. -->
 
-Tracegale's firmware is a Zephyr module. Your application needs no Tracegale code: one line in `prj.conf` turns it on. It uses the
-network connection your application already has, and never turns networking on by itself.
+One line in `prj.conf` turns Tracegale on. Your application needs no Tracegale code, and keeps its own network connection.
 
 ## What you need
 
-| Need | Why |
+| Need | Details |
 |---|---|
-| Zephyr v4.5, v4.4 or v3.7 (LTS), or the nRF Connect SDK v3.4, v3.3 or v2.9 | The versions Tracegale is tested on |
-| TCP networking: Ethernet, Wi-Fi or cellular | Tracegale reaches the server over HTTPS or MQTT, through your application's connection |
-| A flash partition for settings | To keep the device's credentials across restarts. Without one, provide them from code at each boot |
-| A hardware random number generator | TLS needs it |
-| About 47 KB of RAM and 118 KB of flash, on top of your networking | Measured on nRF52840. Most of it is TLS. If your application already uses TLS, it's about 12 KB of RAM and 32 KB of flash. See step 4 of [Port to a new board](04-port-to-a-board.md) for where it goes and how to make it smaller |
+| **Zephyr** v4.5, v4.4 or v3.7 LTS | Or the nRF Connect SDK v3.4, v3.3 or v2.9 |
+| **A network** with TCP | Ethernet, Wi-Fi or cellular, already working in your application |
+| **Settings storage** | A flash partition, to keep the credentials across restarts |
+| **Random numbers** | A hardware generator, which TLS needs |
+| **Memory** | About 122 KB of flash and 32 KB of RAM, plus 12 to 16 KB of heap while connected. Far less if your application already uses TLS |
 
-If your board isn't one you've used with Zephyr's networking before, read [Port to a new board](04-port-to-a-board.md) first.
+New to networking on this board? Start with [Port to a new board](04-port-to-a-board.md).
 
-## 1. Add the module to your workspace
+## 1. Add the module
 
-In your workspace's `west.yml`, add Tracegale's repository to `projects`:
+In your workspace's `west.yml`:
 
-```
+```yaml
 manifest:
   remotes:
     - name: tracegale
@@ -36,24 +35,27 @@ manifest:
 
 Then fetch it:
 
-```
+```sh
 west update
 ```
 
-Zephyr finds the module by itself, through its `zephyr/module.yml`. Pin `revision` to a release tag or commit for your products.
+> [!TIP]
+> For a product, set `revision` to a release tag in place of `main`.
 
 ## 2. Turn it on
 
-Add one line to your application's `prj.conf`:
+In your application's `prj.conf`:
 
-```
+```ini
 CONFIG_TRACEGALE=y
 ```
 
-Your application keeps its own networking and settings. A typical application that connects over Ethernet and keeps settings in
-flash already has lines like these:
+<details>
+<summary>What should the rest of prj.conf have?</summary>
 
-```
+Your application's own networking and settings. One that uses Ethernet and keeps settings in flash has lines like these:
+
+```ini
 CONFIG_NETWORKING=y
 CONFIG_NET_IPV4=y
 CONFIG_NET_TCP=y
@@ -67,39 +69,41 @@ CONFIG_SETTINGS_NVS=y
 CONFIG_SHELL=y
 ```
 
-The shell is optional. It's the easiest way to give a device its credentials, and to check on it.
+The shell is optional, but it's the easiest way to check on a device. For cellular, the `connect` sample's `overlay-cellular.conf` shows the lines to add.
 
-### Over MQTT instead of HTTPS
+</details>
 
-Devices reach the server over HTTPS unless you choose MQTT, with one more line:
+<details>
+<summary>How do I use MQTT instead of HTTPS?</summary>
 
-```
+Add one more line. Every feature stays the same.
+
+```ini
 CONFIG_TRACEGALE_TRANSPORT_MQTT=y
 ```
 
-Everything else stays the same: the credentials, and every feature. The device uses the server's MQTT port, **8883**, in place of
-8443: choose **MQTT** when you add it in step 5, and the commands give the right port. MQTT costs about 9 KB less flash, but port
-8883 is blocked on some networks where HTTPS passes.
+The device then uses port **8883** in place of 8443. MQTT takes about 9 KB less flash, but some networks block its port.
 
-A cellular link works through Zephyr's own modem driver. The `connect` sample's `overlay-cellular.conf` shows the lines an
-application needs, none of them Tracegale's.
+</details>
 
-### In the nRF Connect SDK
+<details>
+<summary>What's different in the nRF Connect SDK?</summary>
 
-Tracegale works in Nordic's nRF Connect SDK with the same one line, including updates through the SDK's MCUboot. On the nRF91
-series, the modem does TLS itself and keeps the credentials, so:
+Nothing on most chips: the same line works, updates included. On the **nRF91 series**, the modem keeps the credentials and refuses new ones while it's connected. With the SDK's AT shell:
 
-- Provision with the modem's link off: it refuses new credentials while connected, and `tracegale commit` fails with error 11.
-  With the SDK's AT shell, run `at AT+CFUN=4` first, and `at AT+CFUN=1` after `tracegale commit`.
-- `tracegale erase` also needs the link off, to delete the credentials from the modem.
+1. Run `at AT+CFUN=4`.
+2. Give the device its credentials, ending with `tracegale commit`.
+3. Run `at AT+CFUN=1`.
 
-The `connect` sample's `overlay-nrf-modem.conf` shows the lines such an application needs, none of them Tracegale's.
+`tracegale erase` needs the link off too. The `connect` sample's `overlay-nrf-modem.conf` shows the lines an application needs.
 
-## 3. Give your firmware a version
+</details>
 
-Add a `VERSION` file next to your application's `CMakeLists.txt`, so each device reports which firmware it runs:
+## 3. Set a version
 
-```
+Put a file named `VERSION` next to your `CMakeLists.txt`. Without it, devices show their firmware as **unknown**.
+
+```ini
 VERSION_MAJOR = 1
 VERSION_MINOR = 2
 PATCHLEVEL = 0
@@ -107,27 +111,32 @@ VERSION_TWEAK = 0
 EXTRAVERSION =
 ```
 
-Without it, devices show their firmware as **unknown**.
-
 ## 4. Build and flash
 
-```
-west build -b <your board> path/to/your/app
+```sh
+west config build.sysbuild true
+west build -b <board> <app>
 west flash
 ```
 
-For firmware updates later, build with MCUboot: run `west config build.sysbuild true` once in your workspace. Tracegale sets
-MCUboot up with ECDSA signatures.
+The first line, needed once in a workspace, adds MCUboot, so that you can update devices over the air later.
 
-After every build you ship, upload `build/zephyr/zephyr.elf` to the server, so its crashes can be decoded. See
-[Upload symbol files](05-symbol-files.md).
+> [!IMPORTANT]
+> **Upload the ELF file of every build you ship.** Without it, the server can't decode that build's crashes. See [Upload symbol files](05-symbol-files.md).
 
 ## 5. Give the device its credentials
 
-Add the device on the server first, as in [Add a device](02-add-device.md). That gives you the commands to paste into the device's
-shell. Each piece reports the total so far:
+<!-- tabs -->
 
-```
+#### Enrollment key
+
+The device gets its own certificate on first boot. Build with the key's file and token, as [Add devices](02-add-device.md) shows.
+
+#### Shell
+
+For one device. The server's **Add a device** page gives you the commands. The build needs `CONFIG_TRACEGALE_SHELL_PROVISION=y`.
+
+```console
 uart:~$ tracegale server tracegale.example.com 8443
 uart:~$ tracegale cred cert MIIBkzCCATmgAwIBAgIQabCQpNh2QGhxx2d2f7PL5TAKBggqhkjO...
 cert: 120 bytes
@@ -135,72 +144,75 @@ uart:~$ tracegale commit
 provisioned
 ```
 
-Or provide them from your own code, for example from a factory programming step:
+#### Your own code
 
-```
+For example, in a factory programming step. Port 0 means the usual port for HTTPS or MQTT, whichever the firmware uses.
+
+```c
 #include <tracegale/tracegale.h>
 
-tracegale_provision_server("tracegale.example.com", 0); /* 0: the port for this firmware's binding */
+tracegale_provision_server("tracegale.example.com", 0);
 tracegale_provision_credential(TRACEGALE_CREDENTIAL_CA, ca_der, ca_len);
 tracegale_provision_credential(TRACEGALE_CREDENTIAL_DEVICE_CERT, cert_der, cert_len);
 tracegale_provision_credential(TRACEGALE_CREDENTIAL_DEVICE_KEY, key_der, key_len);
 tracegale_provision_commit();
 ```
 
-Credentials are never compiled into the firmware, so one image serves every device.
+<!-- /tabs -->
 
 ## 6. Check it works
 
-`tracegale status` shows the device's state. This is a real device, our sample on an emulator, after it connected:
-
-```
+```console
 uart:~$ tracegale status
 firmware: 1.2.0
-tracegale: 0.0.0
 state: idle
 server: 10.0.2.2:48359
 attempts: 1
 successes: 1
 last error: 0, detail 0
-last server error: 0
-last message: 15354
 next attempt: 3600 s
-stack free: 1728
-reset reason: 0
 crash waiting: 0 bytes
-crashes sent: 0
 build id: 370d2c970cfe021fd7aab77ffcf07727f40d45e6
 ```
 
-- **state** is `idle` between check-ins, which happen hourly. `tracegale connect` checks in now.
-- **last error** explains a failure. See [When something goes wrong](12-troubleshooting.md).
-- **last message** is also in the server's log, so you can find this check-in there.
-- **build id** must match a symbol file on the server for crashes to be decoded.
+> [!TIP]
+> **It worked if:** `successes` is 1 or more, and the device is **Online** on the server.
+
+| Line | What it tells you |
+|---|---|
+| `state` | `idle` between check-ins, which are hourly. `tracegale connect` checks in now |
+| `last error` | Why the last attempt failed. See [When something goes wrong](12-troubleshooting.md) |
+| `build id` | The server needs a symbol file with this ID to decode crashes |
+
+The real output has a few more lines than this.
 
 ## 7. Crash reports
 
-Crash reports are on by default on Arm Cortex-M and RISC-V. When the device crashes, it keeps the crash in RAM, restarts, and sends
-it at its next check-in. If that check-in fails, the crash is also saved in your application's settings storage, so it isn't lost
-if the power goes off while the device waits for the network.
+They're on by default on Arm Cortex-M and RISC-V. After a crash, the device restarts and sends the report at its next check-in.
 
-| Option | Default | When to change it |
+> [!WARNING]
+> **Turn on `CONFIG_SETTINGS`.** Without it, a crash is lost if the power goes off before it's sent.
+
+<details>
+<summary>Which options can I change?</summary>
+
+| Option | Default | Change it when |
 |---|---|---|
-| `CONFIG_TRACEGALE_CRASH` | `y` | Turn it off if you don't want crash reports |
-| `CONFIG_TRACEGALE_CRASH_RAM_SIZE` | `2048` | Raise it if crashes arrive marked "cut to fit". It's RAM used all the time |
-| `CONFIG_TRACEGALE_CRASH_KEEP` | `y` with `CONFIG_SETTINGS` | Turn it off if a crash, which holds memory, must never be written to flash |
-| `CONFIG_TRACEGALE_CRASH_REBOOT` | `y` | Turn it off if your application has its own `k_sys_fatal_error_handler()`, and restart from there |
-| `CONFIG_TRACEGALE_SHELL_TEST` | `n` | Turn it on to try the whole path with `tracegale test crash` |
+| `CONFIG_TRACEGALE_CRASH` | `y` | You don't want crash reports |
+| `CONFIG_TRACEGALE_CRASH_RAM_SIZE` | `2048` | Crashes arrive marked "cut to fit": raise it. This RAM is used all the time |
+| `CONFIG_TRACEGALE_CRASH_KEEP` | `y` with `CONFIG_SETTINGS` | A crash, which holds memory, must never be written to flash |
+| `CONFIG_TRACEGALE_CRASH_REBOOT` | `y` | Your application has its own `k_sys_fatal_error_handler()`. Restart from there |
+| `CONFIG_TRACEGALE_SHELL_TEST` | `n` | You want to try it all with `tracegale test crash` |
 
-> Without `CONFIG_SETTINGS`, a crash is kept only in RAM, and is lost if the power goes off before it's sent. The settings
-> storage needs room for one value of `CONFIG_TRACEGALE_CRASH_RAM_SIZE` + 48 bytes.
+Settings storage needs room for one value of `CONFIG_TRACEGALE_CRASH_RAM_SIZE` + 48 bytes.
+
+</details>
 
 ## Before you ship
 
-- Turn off `CONFIG_TRACEGALE_SHELL_TEST` and `CONFIG_TRACEGALE_SHELL_PROVISION` if anyone untrusted can reach the shell,
-  because with them the shell can restart the device or replace its credentials. Both are off unless you turned them on.
-- Sign with a key of your own. With MCUboot's public development key, Tracegale leaves updates off.
-- Upload the release build's ELF file, and keep a copy.
+- [ ] `CONFIG_TRACEGALE_SHELL_TEST` and `CONFIG_TRACEGALE_SHELL_PROVISION` are off, if anyone untrusted can reach the shell
+- [ ] The image is signed with your own key. With MCUboot's public development key, updates stay off
+- [ ] The release build's ELF file is uploaded, and you keep a copy
+- [ ] Your existing log lines hold no private data, since logs are sent to the server
 
-All the options, and what each costs, are in `docs/firmware/README.md` in the repository.
-
-Next: [Port to a new board](04-port-to-a-board.md).
+Next: [Upload symbol files](05-symbol-files.md).

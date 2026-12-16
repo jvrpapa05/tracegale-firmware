@@ -16,10 +16,36 @@
   --md-typeset-a-color: #6cc2e0;
   --md-default-bg-color: #0e161b;
 }
-/* The home page's cards. */
-.md-typeset .grid.cards > ul > li { border-radius: 8px; }
-.md-typeset .hero-lead { font-size: 1.1rem; max-width: 46rem; }
-/* Four cards read best two by two on a wide screen; the theme stacks them on a narrow one. */
+/* Cards. The theme stacks them on a narrow screen; on a wide one they read best two by two, and the figures in a row. */
+.md-typeset .grid.cards > ul > li { border-radius: 8px; transition: border-color .15s, box-shadow .15s; }
+.md-typeset .grid.cards > ul > li:hover { border-color: var(--md-typeset-a-color); }
+.md-typeset .grid.cards .twemoji { color: var(--md-typeset-a-color); }
 @media screen and (min-width: 60em) {
   .md-typeset .grid.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .md-typeset .grid.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.md-typeset .stat { display: block; font-size: 1.5rem; line-height: 1.2; color: var(--md-typeset-a-color); }
+
+/* The home page: what it is, beside a picture of it. */
+.md-typeset .hero-lead { font-size: 1.1rem; line-height: 1.5; }
+.md-typeset .hero { display: grid; gap: 1.6rem; align-items: center; margin-bottom: 1.6rem; }
+.md-typeset .hero > * { min-width: 0; }
+@media screen and (min-width: 60em) { .md-typeset .hero { grid-template-columns: 5fr 6fr; } }
+
+/* Screenshots stand out from the page, in both colour schemes. */
+.md-typeset figure { width: 100%; margin: 1.2em 0; }
+.md-typeset figure img, .md-typeset .hero-shot {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(20, 34, 42, .12);
+}
+.md-typeset figcaption { max-width: none; margin: .6em 0 0; font-size: .7rem; font-style: normal; color: var(--md-default-fg-color--light); }
+
+/* A table with nothing in its heading row has no heading row. */
+.md-typeset table:not([class]) thead:not(:has(th:not(:empty))) { display: none; }
+
+/* Option names in a table break between words only, where there's room for that. */
+@media screen and (min-width: 60em) {
+  .md-typeset table:not([class]) td code { word-break: keep-all; overflow-wrap: normal; }
+}
+.md-typeset dt { font-weight: 700; }

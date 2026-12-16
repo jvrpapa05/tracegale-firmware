@@ -95,14 +95,14 @@ a download spread over check-ins.
 
 ## How to repeat
 
-```
+```text
 scripts/ci/setup-zephyr.sh v4.5.0
 scripts/ci/firmware-check.sh v4.5.0
 ```
 
 Or only the update tests, in that workspace:
 
-```
+```sh
 west twister -T tracegale/firmware/tests/ota -p native_sim
 ```
 

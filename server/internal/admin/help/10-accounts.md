@@ -1,93 +1,84 @@
 # Manage members and projects
-
 <!-- order: 10 -->
-<!-- summary: Add the people who can log in, choose what each can do in each organization, organize devices into projects, and see who did what. -->
+<!-- icon: lucide/users -->
+<!-- summary: Add people, choose what each can do, organize devices into projects, and see who did what. -->
 
-Everyone who uses Tracegale should have their own account, so nobody shares a password, and the audit log shows who did what.
+Give everyone their own account, so that nobody shares a password, and the audit log shows who did what.
 
-## Organizations and projects
+| | What it holds |
+|---|---|
+| **Organization** | Members, each with a role, and projects |
+| **Project** | Devices, and everything about them. Nothing in one can be seen from another. Use one for each product |
 
-- A **project** holds devices and everything about them: crashes and issues, symbol files, releases and rollouts, metrics and
-  logs. Use one for each product, or each team's fleet. What's in one project can't be seen from another.
-- An **organization** holds projects, and its **members** have a role in it, over all its projects.
-- One account can be a member of several organizations. The name of the current organization and project is at the top of
-  every page; with more than one, choose another there and **Switch**.
+The top of each page names the organization and project you're in. With more than one, choose another and **Switch**.
 
 ## Roles
 
-Each member has one role in the organization:
-
 | Role | Can |
 |---|---|
-| Viewer | Read everything about the fleet: devices, crashes, updates, metrics and logs. Changes nothing, and can't download coredumps, which can hold secrets from a device's memory |
-| Operator | Also add and revoke devices, set cohorts, upload symbol files and releases, run rollouts, and download coredumps |
-| Administrator | Also manage the organization's members and projects and its signing keys, delete revoked devices, and read its audit log |
-| Server administrator | Not a role in an organization, but the install's: adds organizations, disables accounts, and can work in every project as an administrator |
+| **Viewer** | Read everything about the fleet, but not download coredumps |
+| **Operator** | Also add and revoke devices, set cohorts, upload symbol files and releases, run rollouts, and download coredumps |
+| **Administrator** | Also manage members, projects and signing keys, delete revoked devices, and read the audit log |
+| **Server administrator** | Work in every project, add organizations, and disable accounts. It's for the whole install, not one organization |
 
-Give each person the least they need. Everyone manages their own password and API tokens, and an API token can do what its
-account's role allows, so a build machine's token belongs to an operator's account.
+> [!TIP]
+> Give each person the least they need. An API token can do what its account can, so a build machine's token belongs to an operator.
 
 ## Add someone
 
-1. Open **Members**, then choose **Add an account**. The account becomes a member of the current organization.
+1. Open **Members**, then **Add an account**.
 
 ![Members. Add an account is at the top right.](images/users-add.png)
 
-2. Enter their username, choose their role, and choose **Create account**. Tracegale makes a temporary password.
-3. Give them the temporary password, in person or through a password manager. It's shown only this once.
+2. Enter a username, choose a role, and choose **Create account**.
+3. Give them the temporary password in person or through a password manager. It's shown only this once.
 
 ![A new account and its temporary password.](images/user-created.png)
 
-4. When they first log in, they choose their own password before they can do anything else.
+They choose their own password when they first log in.
 
 ![The first login with a temporary password.](images/first-login.png)
 
-## Single sign-on
+<details>
+<summary>What about single sign-on?</summary>
 
-If your administrator has set up single sign-on, the login page has a **Log in with** button. The first time you use it,
-Tracegale makes your account, and your groups at your organisation's sign-on service decide your role, each time you sign
-in. Your password is managed there, not here.
+If it's set up, the login page has a **Log in with** button. Your account is made the first time you use it. Your groups at the sign-on service decide your role each time, and your password is managed there.
 
-## Change someone's role
+</details>
 
-On **Members**, choose the new role next to their name, and **Change**. It applies from their next page or API call. You
-can't change your own role. **Remove** takes someone out of this organization only.
+## Change or remove someone
 
-## Add a project
-
-On **Members**, under **Projects**, give the project a name and a short name, such as `pumps`, which scripts use to name it
-and which never changes. Then switch to it in the project card at the top of the sidebar, and add its devices from **Devices**.
-
-A server administrator adds organizations from **Organizations**, each with its first project.
-
-## See who did what
-
-**Audit log**, in the sidebar under **Members**, lists every change anyone made, newest first: logins, failed logins, accounts and
-roles, devices, symbol files, coredump downloads, signing keys, releases and rollouts. Each has the account, the time, what it
-was done to, and the address it came from. Filter by account or action. Events are kept for 400 days.
-
-![The audit log.](images/audit.png)
-
-## Remove someone
-
-Choose **Disable** next to their account, and confirm. They're logged out everywhere, and their API tokens stop working. Their
-history stays.
+| To | Do this |
+|---|---|
+| Change a role | On **Members**, choose the new role, then **Change**. You can't change your own |
+| Take someone out of this organization | On **Members**, choose **Remove** |
+| Stop an account everywhere | A server administrator chooses **Disable**. They're logged out, their API tokens stop, and their history stays |
 
 ![Disabling an account asks you to confirm first.](images/user-disable.png)
 
-## Forgotten passwords
+## Add a project
 
-Another administrator can disable the account and add it again. Or, on the server:
+1. On **Members**, under **Projects**, enter a name and a short name, such as `pumps`. Scripts use the short name, and it never changes.
+2. Switch to it at the top of the sidebar, and add its devices.
 
-```
+Server administrators add organizations under **Organizations**.
+
+## See who did what
+
+**Audit log** lists every change, newest first, with the account, the time and the address it came from. Events are kept for 400 days.
+
+![The audit log.](images/audit.png)
+
+## Passwords
+
+| To | Do this |
+|---|---|
+| Change yours | Choose your name at the top right, **Your account**, **Change password**. Your other browsers are logged out |
+| Stop someone who used your account | Change your password, then choose **Log out everywhere else** |
+| Replace a forgotten one | On the server, run the command below. It gives a new temporary password |
+
+```sh
 docker compose exec server /tracegale reset-password <username>
 ```
-
-That gives the account a new temporary password and logs it out everywhere.
-
-## Your own password
-
-Choose your name at the top right, then **Your account**, then **Change password**. Your other browsers are logged out. If you suspect someone else
-used your account, choose **Log out everywhere else** too.
 
 Next: [Reach Tracegale from outside](11-remote-access.md).

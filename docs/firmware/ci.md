@@ -1,7 +1,19 @@
 # Deploying from CI
+<!-- icon: lucide/git-branch -->
+<!-- summary: Let CI upload each build and roll it out to your test devices. -->
 
-Your CI can upload each firmware build to Tracegale and roll it out to a set of test devices, such as a hardware-in-the-loop
-bench, with nothing copied by hand. Tracegale ships two GitHub Actions for it, and a workflow to start from:
+Your CI can upload each build to Tracegale and roll it out to test devices, such as a hardware-in-the-loop bench, with nothing copied
+by hand.
+
+```mermaid
+flowchart LR
+    P[Push to main] --> B["CI builds, and signs<br/>with the bench key"]
+    B --> D["actions/deploy"]
+    D --> S[Tracegale server]
+    S --> V["Test devices<br/>download and install"]
+    V -- results --> S
+    T["Your bench tests"] --> A["actions/status"] --> S
+```
 
 | | What it does |
 |---|---|
@@ -9,57 +21,37 @@ bench, with nothing copied by hand. Tracegale ships two GitHub Actions for it, a
 | [`actions/status`](../../actions/status/action.yml) | Reports what each device in a rollout did: installed, still downloading, or failed and why. |
 | [`actions/examples/tracegale-deploy.yml`](../../actions/examples/tracegale-deploy.yml) | A workflow that builds, signs and deploys on every push to `main`. Copy it into your firmware's repository. |
 
-Both actions run [`actions/tracegale_deploy.py`](../../actions/tracegale_deploy.py), which needs only Python 3.8, so any
-other CI can run it the same way.
+Both run [`actions/tracegale_deploy.py`](../../actions/tracegale_deploy.py), which needs only Python 3.8, so any other CI can run it too.
 
-**Neither action waits for the devices.** A rollout runs for as long as the devices take to check in and download, and
-whether an outcome is a pass is for your tests to decide: a test of a bad image passes when the device refuses it. The status
-action reports without judging, and its outputs and JSON file are there for your tests to check.
-
-## How it fits together
-
-```
- push to main
-     |
-     v
- CI: build, sign with the test key  ──>  actions/deploy  ──>  Tracegale server  ──>  devices in the cohort "test-bench"
-                                                                    ^                 check in, download, install
- your bench tests, when they're ready  ──>  actions/status  ────────┘
-```
-
-A **deploy token** lets the CI do this and nothing else:
-
-- It uploads releases, only of images signed with a key registered on the server, and deletes old ones it uploaded itself.
-- It starts, pauses, resumes and ends rollouts, only to the cohorts it names. It can't reach every device.
-- It reads releases and rollouts, with each device's outcome.
-- It can't read devices, crashes or logs, register keys, or make other tokens.
-- It belongs to the project rather than to a person, always expires, and is in the audit log under its own name.
-
-An administrator makes one on the server, under **Updates**, **Deploy tokens**.
+> [!IMPORTANT]
+> **Neither action waits for the devices.** Your own tests decide what a pass is: a test of a bad image passes when the device refuses
+> it. The status action only reports.
 
 ## Keys: one for the bench, one for your products
 
-CI has to sign each build, so its signing key sits in the CI's secrets. Keep that key away from your products:
+CI signs each build, so its key sits in the CI's secrets. Keep that key away from your products:
 
-- **The bench key.** Build the test devices' bootloader with a key of their own, and give CI its private half. Register its
-  public half on the server under **Signing keys**.
-- **The product key.** Keep it offline, as [Before you ship](README.md#before-you-ship) says. Sign product releases with it
-  yourself, or in a CI job that runs only after a person approves it, such as a GitHub environment with required reviewers.
+| | Bench key | Product key |
+|---|---|---|
+| **Where it's kept** | The CI's secrets | Offline, as [Before you ship](README.md#before-you-ship) says |
+| **What trusts it** | The test devices' bootloader | Your products' bootloader |
+| **Who signs** | CI, for every push | You, or a CI job that a person approves |
 
-Then a build that leaks out of CI, or a token used for the wrong cohort, can't run on a product: its bootloader refuses
-any image the product key didn't sign. A deploy token's cohorts are a second guard, not the only one.
-
-The server takes images signed with any key registered in the project, so registering the bench key doesn't let anyone
-sign products with it. Each device checks the signature against the key in its own bootloader, as always.
+A build that leaks from CI then can't run on a product, whose bootloader refuses it. Registering the bench key on the server changes
+nothing about that.
 
 ## Setting it up
 
 On the server, once:
 
 1. **Put the test devices in a cohort**, such as `test-bench`, on each device's page under **Settings**.
-2. **Register the bench key's public half** under **Updates**, **Signing keys**. Get it with
-   `imgtool getpub -k bench-signing-key.pem -e pem`.
-3. **Make a deploy token** under **Updates**, **Deploy tokens**, for the cohort `test-bench`. Copy the token: it's shown once.
+2. **Register the bench key's public half** under **Updates**, **Signing keys**:
+
+```sh
+imgtool getpub -k bench-signing-key.pem -e pem
+```
+
+3. **Make a deploy token** for that cohort, as an administrator, under **Updates**, **Deploy tokens**. It's shown once.
 
 In your firmware's repository on GitHub, under **Settings**, **Secrets and variables**, **Actions**:
 
@@ -70,32 +62,34 @@ In your firmware's repository on GitHub, under **Settings**, **Secrets and varia
 | `TRACEGALE_SERVER` | Variable | The address CI reaches the server's admin side at, such as `https://fleet.example.com:8444` |
 | `TRACEGALE_SERVER_CA` | Variable | Only if that address uses the server's own certificate: the contents of `server-ca.pem`, which the web app offers under **Updates**, **From a build machine**. It isn't secret |
 
-Then add the workflow, as the next section says.
-
-**Can CI reach the server?** GitHub's own runners are on the internet, so the server's admin side must be reachable from
-there, such as through a reverse proxy with a public certificate. If it isn't, run the job on a
-[self-hosted runner](https://docs.github.com/en/actions/hosting-your-own-runners) inside your network, which is usual for a
-hardware-in-the-loop bench anyway.
+> [!WARNING]
+> **Can CI reach the server?** GitHub's own runners come from the internet, so the admin side must be reachable from there, such as through
+> a reverse proxy. If it isn't, use a [self-hosted runner](https://docs.github.com/en/actions/hosting-your-own-runners) inside your
+> network.
 
 ## The workflow
 
-[`actions/examples/tracegale-deploy.yml`](../../actions/examples/tracegale-deploy.yml), step by step:
+Copy [`actions/examples/tracegale-deploy.yml`](../../actions/examples/tracegale-deploy.yml) into `.github/workflows/`, and change each
+line marked `CHANGE`.
+
+<details>
+<summary>What does each step do?</summary>
 
 1. **Check out** the repository into `firmware/`.
-2. **Set up the workspace** with `zephyrproject-rtos/action-zephyr-setup`, which reads your `west.yml`, fetches the modules,
-   Tracegale among them, and installs the Zephyr SDK.
+2. **Set up the workspace** with `zephyrproject-rtos/action-zephyr-setup`, which reads your `west.yml` and installs the Zephyr SDK.
 3. **Write the signing key** from its secret to a file only the job can read.
-4. **Build** with sysbuild and that key: `-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=...`. The step then checks that
-   `CONFIG_TRACEGALE_OTA=y`, since Tracegale turns updates off in a build that uses MCUboot's development key.
+4. **Build** with sysbuild and that key, then check that `CONFIG_TRACEGALE_OTA=y`, since updates are off with MCUboot's development key.
 5. **Remove the key**, whatever happened before.
-6. **Deploy** with `actions/deploy`: the image is `build/<app>/zephyr/zephyr.signed.bin`.
+6. **Deploy** `build/<app>/zephyr/zephyr.signed.bin` with `actions/deploy`.
 7. **Keep the build** as an artifact: the signed image, and the ELF for decoding crashes.
 
 A commented-out job at the end shows where your bench tests go, with `actions/status` after them.
 
+</details>
+
 ### `actions/deploy`
 
-| Input | | |
+| Input | Needed | Meaning |
 |---|---|---|
 | `server` | Required | The admin address, such as `https://fleet.example.com:8444` |
 | `token` | Required | The deploy token, from a secret |
@@ -112,21 +106,21 @@ Outputs: `release-id`, `version`, `rollout-id` and `rollout-url`.
 
 ### `actions/status`
 
-| Input | | |
+| Input | Needed | Meaning |
 |---|---|---|
 | `server`, `token`, `server-ca` | | As for `deploy`. An account's API token works too |
 | `rollout-id` | Required | From `deploy`'s `rollout-id` |
 | `json` | | A file for the whole answer, with every device: `tracegale-rollout.json` by default |
 
-Outputs: `state` (running, paused or ended), and the counts `installed`, `offered` (still downloading or about to), `failed`
-and `reached`. Each device in the JSON file has its `state`, `downloaded` bytes, `size`, `failures` and `last_outcome_name`,
-the reason a try failed, as in [Errors](errors.md).
+Outputs: `state` (running, paused or ended), and the counts `installed`, `offered` (still downloading or about to), `failed` and
+`reached`. In the JSON file, each device has its `state`, `downloaded` bytes, `size`, `failures` and `last_outcome_name`, the reason a
+try failed, as in [Errors](errors.md).
 
 ### Without GitHub Actions
 
-Any CI runs the script the same way. The token comes from the environment, never the command line:
+Any CI can run the script. The token comes from the environment, never the command line:
 
-```
+```sh
 export TRACEGALE_DEPLOY_TOKEN=...        # from your CI's secret store
 export TRACEGALE_SERVER_CA="$(cat server-ca.pem)"   # only for the server's own certificate
 python3 actions/tracegale_deploy.py --server https://fleet.example.com:8444 deploy \
@@ -136,26 +130,31 @@ python3 actions/tracegale_deploy.py --server https://fleet.example.com:8444 stat
 
 It prints what it did, and exits with 1 and the server's reason when something is refused.
 
+## What a deploy token can do
+
+| It can | It can't |
+|---|---|
+| Upload images signed with a registered key, and delete old ones it uploaded | Register keys |
+| Start, pause, resume and end rollouts to the cohorts it names | Reach any other device |
+| Read releases and rollouts, with each device's outcome | Read devices, crashes or logs |
+| | Make other tokens |
+
+It belongs to the project rather than a person, always expires, and is in the audit log under its own name.
+
 ## What to know
 
-- **Running a job again** changes nothing: the same image is the same release, and a running rollout of it to the cohort is
-  left as it is.
-- **Versions.** A device refuses an image older than the one it runs, and takes one of the same version with other contents.
-  So CI builds of the same `VERSION` reach the bench one after another. Don't let CI's builds have a higher version than your
-  next product release, or the bench refuses that release later.
-- **A device takes the newest rollout that reaches it.** With `replace`, the older ones also end, so the rollout list stays
-  short.
-- **Two builds at once:** the example's `concurrency` setting cancels the older one. Otherwise the last rollout to start
-  wins.
-- **The token expires**, after 30 to 365 days as chosen. The step then fails with "revoked or expired"; make a new token and
-  replace the secret. The list of deploy tokens shows how long each has left.
-- **If the token leaks,** revoke it under **Deploy tokens**. It stops at once. The rollouts it started keep running until you
-  end them.
+| If | Then |
+|---|---|
+| **A job runs again** | Nothing changes: the same image is the same release, and its rollout is left as it is |
+| **CI builds share a `VERSION`** | They still reach the bench, one after another. Don't let CI's version pass your next product release, or the bench refuses that release |
+| **Two builds run at once** | The example's `concurrency` setting cancels the older. Otherwise the last rollout to start wins |
+| **The token expires** | The step fails with "revoked or expired". Make a new one and replace the secret. The list of tokens shows how long each has left |
+| **The token leaks** | Revoke it under **Deploy tokens**, which stops it at once. End the rollouts it started yourself |
 
 ## Porting the workflow to your firmware
 
-For a person, or an AI agent asked to "add Tracegale deploys to our CI". Do each step, in order, and don't guess a value
-that the repository can tell you.
+For a person, or an AI agent asked to "add Tracegale deploys to our CI". Do each step, in order, and don't guess a value that the
+repository can tell you.
 
 1. **Find how the firmware builds today.** Read `.github/workflows/`, `west.yml`, and any build scripts. Note the board
    target, the application's folder, whether the build uses sysbuild, and what sets up the toolchain. If a workflow already

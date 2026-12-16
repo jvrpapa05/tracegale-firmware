@@ -1,57 +1,63 @@
 ---
+icon: lucide/house
+description: Crash reports, updates, metrics and logs for Zephyr devices, on your own server.
 hide:
   - navigation
   - toc
 ---
 
-# Tracegale
+# Know what your devices are doing in the field { .hero-title }
 
-<p class="hero-lead">Know what your Zephyr devices are doing in the field. Tracegale collects crash reports, metrics and logs
-from your devices, turns each crash into a backtrace, and updates their firmware safely, on a server you run yourself.</p>
+<div class="hero" markdown>
+<div markdown>
 
-Turn it on in your firmware with one line:
+<p class="hero-lead">Crash reports, firmware updates, metrics and logs for your Zephyr devices, on a server you run yourself.</p>
 
-```
+One line in your firmware turns it on:
+
+``` ini title="prj.conf"
 CONFIG_TRACEGALE=y
 ```
 
-[Get started](get-started/install.md){ .md-button .md-button--primary } [How it works](concepts/how-it-works.md){ .md-button }
+[Get started](get-started/index.md){ .md-button .md-button--primary } [How it works](concepts/how-it-works.md){ .md-button }
+
+</div>
+
+![Tracegale's Overview: devices online, crashes, and charts by day.](assets/help/overview.png){ .hero-shot }
+
+</div>
 
 <div class="grid cards" markdown>
 
--   **Crash reports**
+-   :lucide-bug:{ .lg .middle } **See why it crashed**
 
     ---
 
-    A device that crashes sends its stack and registers after it restarts. Tracegale decodes them into functions, files
-    and lines, and groups crashes with the same cause into issues.
+    Every crash becomes a backtrace with your functions, files and lines. Crashes with the same cause become one issue.
 
     [Read crashes and issues](get-started/crashes.md)
 
--   **Over-the-air updates**
+-   :lucide-refresh-cw:{ .lg .middle } **Update without fear**
 
     ---
 
-    Send signed firmware a few devices at a time, through MCUboot. A bad image rolls itself back, and you can pause a
-    rollout at any moment.
+    Send signed firmware to a few devices first. A bad image goes back by itself.
 
     [Update your devices](guides/updates.md)
 
--   **Metrics and logs**
+-   :lucide-chart-line:{ .lg .middle } **Watch the whole fleet**
 
     ---
 
-    Memory, CPU, network use and your own values, for one device or the whole fleet, and the logs your devices wrote,
-    searchable, even those from while they were offline.
+    Memory, CPU, network and your own values, and logs you can search, even from while a device was offline.
 
     [Watch your fleet's metrics](guides/metrics.md)
 
--   **Your own server**
+-   :lucide-server:{ .lg .middle } **Keep it yours**
 
     ---
 
-    One Docker Compose stack on your own machine. Each device has its own certificate, signing keys never touch the
-    server, and backups are encrypted.
+    One Docker Compose stack on your own machine. Your signing keys never touch it.
 
     [Install the server](get-started/install.md)
 
@@ -59,15 +65,29 @@ CONFIG_TRACEGALE=y
 
 ## Built for real fleets
 
-| | |
+<div class="grid cards stats" markdown>
+
+-   **1,000,000**{ .stat }
+
+    devices on one desktop-class machine, checking in every hour. [Report](reports/2026-11-15-load-1m.md)
+
+-   **1,642 of 1,662**{ .stat }
+
+    board configurations in Zephyr v4.5 build with the one line. [Boards](boards.md)
+
+-   **600 million**{ .stat }
+
+    hostile inputs, and no crash. [Report](reports/2026-11-15-fuzzing.md)
+
+</div>
+
+| Works with | |
 |---|---|
-| **Boards** | Builds for 1,642 of the 1,662 board configurations Zephyr v4.5 supports. [See the list](boards.md) |
-| **Scale** | A million devices checking in every hour, on one desktop-class machine. [Read the report](reports/2026-11-15-load-1m.md) |
-| **Security** | Every parser fuzzed with about 600 million hostile inputs; no known fixable vulnerability in any server image. [Test reports](reports/index.md) |
-| **Versions** | Zephyr v4.5, v4.4 and v3.7 LTS, and the nRF Connect SDK v3.4, v3.3 and v2.9 |
+| **Zephyr** | v4.5, v4.4 and v3.7 LTS |
+| **nRF Connect SDK** | v3.4, v3.3 and v2.9 |
 | **Links** | Ethernet, Wi-Fi and cellular, over HTTPS or MQTT |
 
-## Open source
+??? info "Licences"
 
-The firmware module is Apache-2.0, so it can go into closed products. The server is AGPL-3.0-or-later. Copyright 2026
-PHITES Embedded Research and Development on Engineering.
+    The firmware module is Apache-2.0, so it can go into closed products. The server is AGPL-3.0-or-later. Copyright 2026
+    PHITES Embedded Research and Development on Engineering.

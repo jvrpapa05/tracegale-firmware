@@ -1,39 +1,46 @@
 # Reach Tracegale from outside
-
 <!-- order: 11 -->
+<!-- icon: lucide/globe -->
 <!-- summary: Put Tracegale behind a reverse proxy such as Pangolin, for people and devices away from your network. -->
 
-Devices in the field, and people away from the office, reach Tracegale through a reverse proxy. Devices and people need different
-treatment, because devices prove who they are with their own certificate.
+Devices and people come in through a reverse proxy, in two different ways:
 
-| Port | Proxy it as | Why |
+| Port | For | Proxy it as |
 |---|---|---|
-| Devices, 8443 | **Raw TCP, passed straight through** | A proxy that ended TLS would hide each device's certificate, and every device would be refused |
-| Admin, 8444 | Normal HTTPS | The proxy can end TLS. Tracegale's certificate comes from its own CA, so the proxy skips verifying it |
+| 8443, and 8883 for MQTT | Devices | **Raw TCP, passed straight through** |
+| 8444 | People | Normal HTTPS, without verifying Tracegale's certificate |
 
-## Settings on the Tracegale server
+> [!CAUTION]
+> **Never end TLS on a device port.** The proxy would hide each device's certificate, and every device would be refused.
 
-In `server/.env`:
+## Set up the server
 
-```
+1. In `server/.env`:
+
+```ini
 TRACEGALE_SERVER_NAMES=tracegale.example.com,192.168.1.10
 TRACEGALE_ADMIN_BIND=192.168.1.10
 TRACEGALE_TRUSTED_PROXY=192.168.1.20/32
 ```
 
-- `TRACEGALE_SERVER_NAMES`: the public name first, because devices check it.
-- `TRACEGALE_ADMIN_BIND`: the LAN address the proxy reaches.
-- `TRACEGALE_TRUSTED_PROXY`: the proxy's address, so Tracegale sees each visitor's real address. Without it, everyone seems to come
-  from the proxy, and shares one login limit.
+2. Restart:
 
-Then restart: `docker compose up -d --wait && docker compose restart nginx`.
+```sh
+docker compose up -d --wait && docker compose restart nginx
+```
+
+| Setting | Value |
+|---|---|
+| `TRACEGALE_SERVER_NAMES` | The public name first, because devices check it |
+| `TRACEGALE_ADMIN_BIND` | The server's address on your network, which the proxy reaches |
+| `TRACEGALE_TRUSTED_PROXY` | The proxy's address. Without it, everyone seems to come from the proxy, and shares one login limit |
 
 ## With Pangolin
 
-- A **raw TCP** resource for port 8443.
-- An **HTTPS** resource for port 8444, with Pangolin's sign-on in front if you like. Let `/api/v1/symbols` through without
-  sign-on, so build machines can upload with their token.
+1. Add a **raw TCP** resource for port 8443, and one for 8883 if devices use MQTT.
+2. Add an **HTTPS** resource for port 8444.
+3. If you put Pangolin's sign-on in front, let `/api/` through without it, so that build machines can upload with their tokens.
 
-> With Pangolin's sign-on on, people log in twice: once at Pangolin, then with their Tracegale account.
+> With Pangolin's sign-on, people log in twice: at Pangolin, then at Tracegale.
 
 Next: [When something goes wrong](12-troubleshooting.md).

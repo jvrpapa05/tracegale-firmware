@@ -4,6 +4,17 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.9 (2026-12-16)
+
+What to do to move from rc.8: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **The documentation is rewritten:** shorter pages, with steps, tables, tabs and details that open, on the docs site and in the
+  web app's Help. The site has a new look, with a page to start from in each section.
+- **Fixed on the docs site:** steps parted by a picture or a code block were all numbered 1.
+- **Corrected:** operators can download coredumps too, not only administrators; disabling an account takes a server administrator;
+  and the porting guide's sizes were out of date.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.8 (2026-12-16)
 
 What to do to move from rc.7: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
