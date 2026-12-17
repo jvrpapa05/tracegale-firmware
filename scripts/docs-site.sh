@@ -19,6 +19,7 @@ if [ "$(cat "$venv/.stamp" 2>/dev/null)" != "$stamp" ]; then
   echo "$stamp" >"$venv/.stamp"
 fi
 
+python3 "$repo/scripts/api_docs.py" --check
 work="$repo/out/site-src"
 python3 "$repo/scripts/docs_site.py" "$repo" "$work"
 cd "$work"

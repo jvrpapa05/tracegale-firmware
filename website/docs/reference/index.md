@@ -19,7 +19,13 @@ Every detail, for looking things up. To get something done, use the [how-to guid
 
     ---
 
-    Settings, the API, single sign-on, backups, upgrades and monitoring.
+    Settings, single sign-on, backups, upgrades and monitoring.
+
+-   :lucide-code:{ .lg .middle } **[API](api/index.md)**
+
+    ---
+
+    Every call for your own programs: customers, projects, devices, updates, crashes and more.
 
 -   :lucide-arrow-left-right:{ .lg .middle } **[Protocol](protocol/index.md)**
 

@@ -19,7 +19,7 @@ The top of each page names the organization and project you're in. With more tha
 | **Viewer** | Read everything about the fleet, but not download coredumps |
 | **Operator** | Also add and revoke devices, set cohorts, upload symbol files and releases, run rollouts, and download coredumps |
 | **Administrator** | Also manage members, projects and signing keys, delete revoked devices, and read the audit log |
-| **Server administrator** | Work in every project, add organizations, and disable accounts. It's for the whole install, not one organization |
+| **Server administrator** | Work in every project, add organizations, make service tokens, and disable accounts. It's for the whole install, not one organization |
 
 > [!TIP]
 > Give each person the least they need. An API token can do what its account can, so a build machine's token belongs to an operator.
@@ -61,7 +61,20 @@ If it's set up, the login page has a **Log in with** button. Your account is mad
 1. On **Members**, under **Projects**, enter a name and a short name, such as `pumps`. Scripts use the short name, and it never changes.
 2. Switch to it at the top of the sidebar, and add its devices.
 
-Server administrators add organizations under **Organizations**.
+To rename or delete a project, choose its name in the same list. One that still has devices can't be deleted.
+
+Server administrators add, rename and delete organizations under **Organizations**.
+
+## Manage customers from another service
+
+Your own customer portal can add organizations, projects and members by itself, with a **service token**:
+
+1. As a server administrator, open **Organizations**, then **Service tokens**.
+2. Name the token after the service, choose how long it lasts, and choose **Create token**.
+3. Copy it into the service's secret store. It's shown only this once.
+
+It can't reach any device, update, crash or log. But it can make an account that can, so guard it like a password. The
+[API reference](https://jvrpapa05.github.io/tracegale-firmware/reference/api/sign-up-a-customer/) has the calls.
 
 ## See who did what
 

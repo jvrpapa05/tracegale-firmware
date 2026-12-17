@@ -14,6 +14,7 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-17 | [A customer portal runs Tracegale through its API](2026-12-17-customer-api.md) | Another program signs up, manages and removes customers with no one in the web app, using a token that can't use any call that reaches a fleet |
 | 2026-12-16 | [Feedback from a port to Arduino](2026-12-16-arduino-port-feedback.md) | A team wrote the device side again for a Teensy 4.1 without Zephyr, from the protocol document alone; six gaps they found are closed, and a portable C core waits until after 1.0 |
 | 2026-12-16 | [Feedback from a cellular Teensy 4.1 product](2026-12-16-cellular-teensy-feedback.md) | Eight updates in a row over LTE on a Teensy 4.1; the team needed encrypted images and an end to a watchdog reset during an erase; both done, with 13 smaller points |
 | 2026-12-15 | [Two developers' feedback on over-the-air updates](2026-12-15-developer-feedback-updates.md) | Updates worked first time on an ESP32-S2 and an nRF52840; the teams' reading found a wait that never ended on devices that restart often, and good images reverted on links that are usually off; both fixed, with 16 smaller points |

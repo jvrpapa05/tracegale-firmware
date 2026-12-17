@@ -58,6 +58,7 @@ REFERENCE_PAGES = {"docs/firmware/boards.md": "boards.md", "docs/firmware/errors
 REFERENCE = [
     ("docs/firmware/README.md", "reference/firmware", "Firmware"),
     ("docs/server/README.md", "reference/server", "Server"),
+    ("docs/server/api.md", "reference/api", "API"),
     ("docs/protocol/README.md", "reference/protocol", "Protocol"),
 ]
 

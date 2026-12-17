@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.11 (2026-12-17)
+
+What to do to move from rc.10: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **An API for managing customers.** Another service, such as a customer portal, can add, rename and delete organizations and projects,
+  and add, change and remove members. [How to sign up a customer](docs/server/api.md#sign-up-a-customer).
+- **Service tokens** for such a service. They manage every organization, can't use any call that reaches a fleet, and expire.
+- **An API reference** with all 59 calls, each with its inputs, an example and its answer, and an OpenAPI file to generate a client from.
+  Until now the calls were spread over the server guide. Tests keep both in step with the server.
+- **Rename and delete organizations and projects** in the web app too. One that still has devices can't be deleted.
+- **Fixed:** adding an organization with a short name that was taken left the organization behind without a project. Now nothing is made.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.10 (2026-12-16)
 
 What to do to move from rc.9: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

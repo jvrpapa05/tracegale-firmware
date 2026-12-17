@@ -113,6 +113,34 @@ The guide "Manage members and projects" covers the web app. What else there is:
 
 An API token acts as its account, with the role it has at the time. A build machine needs an operator's.
 
+Every call is in the [API reference](api.md).
+
+### Service tokens
+
+For another service, such as a customer portal, that signs up and manages customers by itself. One starts with `tgv_`. A server
+administrator makes it under **Organizations**, **Service tokens**. [Sign up a customer](api.md#sign-up-a-customer) has the calls.
+
+| It can | It can't |
+|---|---|
+| Add, rename and delete organizations and projects | Delete one that still has devices |
+| Add members, change their roles and remove them, in every organization | Change or remove a server administrator, or make one |
+| | Use any other call: not devices, updates, crashes, metrics or logs |
+
+It expires after the days chosen. What it does is in the audit log under its name.
+
+> [!WARNING]
+> It can make an account that can reach a fleet, so guard it like a server administrator's password.
+
+### Rename or delete an organization or a project
+
+| What | Where |
+|---|---|
+| A project | Choose its name under **Members**, or under **Organizations** as a server administrator |
+| An organization | **Organizations**, **Rename or delete**, as a server administrator |
+
+A project's short name never changes. Deleting asks you to type the name, and can't be undone. One with devices can't be deleted, revoked
+ones included, so a mistake can't take a fleet with it. An organization keeps at least one project.
+
 | Limit | Value |
 |---|---|
 | Passwords | At least 12 characters, stored with Argon2id |
@@ -340,20 +368,8 @@ only adds devices. If two running rollouts match a device, it's offered the one 
 
 ### The API
 
-| API | What it does |
-|---|---|
-| `GET /api/v1/signing-keys`, `POST` with `{"name", "public_key"}` | List the keys, or register one from its PEM public half |
-| `DELETE /api/v1/signing-keys/<id>` | Delete a key |
-| `POST /api/v1/releases?hardware=<name>&note=<text>` | Upload a signed image as the body. 201, or 200 with `already_uploaded` |
-| `GET /api/v1/releases`, `GET /api/v1/releases/<id>` | List the releases, or one with its rollouts |
-| `DELETE /api/v1/releases/<id>` | Delete a release. 409 while a rollout of it is running or paused |
-| `POST /api/v1/rollouts` with `{"release_id", "cohort", "percent", "replace"}` | Start a rollout. An empty cohort means every device. With `"replace": true`, the other running or paused rollouts of the same hardware to the same cohort end once it has started |
-| `GET /api/v1/rollouts`, `GET /api/v1/rollouts/<id>` | List the rollouts, or one with its devices and their results |
-| `POST /api/v1/rollouts/<id>/percent` with `{"percent"}` | Change the percentage |
-| `POST /api/v1/rollouts/<id>/pause`, `.../resume`, `.../abort` | Pause, resume or end a rollout. 409 when its state doesn't allow it |
-| `POST /api/v1/devices/<id>/cohort` with `{"cohort"}` | Put a device in a cohort. An empty name takes it out |
-| `GET /api/v1/deploy-tokens`, `POST` with `{"name", "cohorts", "days"}` | List the project's deploy tokens, or make one, with an administrator's token. The token is in the answer, once. `days` is 30, 90, 180 or 365 |
-| `POST /api/v1/deploy-tokens/<id>/revoke` | Stop a deploy token at once |
+Everything on the Updates pages can be done from a program too: see [Releases and rollouts](api.md#releases-and-rollouts) and
+[Signing keys](api.md#signing-keys).
 
 ### Deploy tokens
 

@@ -44,6 +44,17 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.10 to 1.0.0-rc.11
+
+**Firmware:** nothing to change or check.
+
+**Server:**
+
+- **API tokens of administrators can do more:** manage projects and members, and for a server administrator also organizations and
+  accounts. Revoke any you don't need, on the account page of whoever made them.
+- A program that manages customers should use a [service token](../server/README.md#service-tokens) instead.
+- Nothing else that used the API has to change. Every call is now in the [API reference](../server/api.md).
+
 ## From 1.0.0-rc.9 to 1.0.0-rc.10
 
 Nothing to change or check. Firmware that uses Tracegale works exactly as before, and the server changes only its version number.

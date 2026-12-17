@@ -1,0 +1,2122 @@
+# API
+<!-- Written by scripts/api_docs.py from openapi.json. Change that file, then run the script. -->
+
+Everything here is for your own programs: a customer portal, a build machine, a dashboard. Each call follows the same roles as the web
+app, and each change is in the audit log.
+
+[Download the OpenAPI file](https://raw.githubusercontent.com/jvrpapa05/tracegale-firmware/main/docs/server/openapi.json) to generate a
+client, or to try the calls in a tool such as Postman.
+
+> [!NOTE]
+> The API can still change until 1.0.0. After that, every 1.x release only adds to it.
+
+## Start here
+<!-- icon: lucide/play -->
+<!-- summary: Which token to use, a first call, and what every call has in common. -->
+
+### 1. Choose a token
+
+| Token | For | Where to make it |
+|---|---|---|
+| **Service token**, `tgv_…` | Another service that signs up and manages customers | **Organizations**, **Service tokens**, as a server administrator |
+| **Deploy token**, `tgd_…` | A build machine that uploads and rolls out firmware | **Updates**, **Deploy tokens**, as an administrator |
+| **API token**, `tg_…` | Everything else. It can do what its account can | Your account page |
+
+> [!WARNING]
+> Keep tokens in a secret store, never in a repository or a browser. A service token can't read a fleet, but it can make an account that
+> can, so guard it like a server administrator's password.
+
+### 2. Make a call
+
+Send the token as a bearer token:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" https://fleet.example.com/api/v1/projects
+```
+
+For a server with its own certificate, add `--cacert server-ca.pem`.
+
+### 3. Name the project
+
+Most calls work in one project. Name it by its slug, the short name you chose:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "https://fleet.example.com/api/v1/devices?project=acme-pumps"
+```
+
+An account that can see only one project may leave it out.
+
+### Answers
+
+| Status | Meaning |
+|---|---|
+| 200, 201 | Done. The answer is JSON |
+| 204 | Done. There's nothing to say |
+| 400 | Something in the call is wrong |
+| 401 | The token is mistyped, revoked or expired |
+| 403 | The token may not do this |
+| 404 | It isn't there, or it's in another project |
+| 409 | It can't be done as things are. The call's own table says why |
+| 503 | The server's database isn't answering. Try again in a moment |
+
+A refusal says why, in words: `{"error": "no such device"}`. Times are UTC.
+
+## Sign up a customer
+<!-- icon: lucide/handshake -->
+<!-- summary: The whole flow for a customer portal, from sign-up to removal. -->
+
+With a service token in `$TOKEN` and the server's address in `$SERVER`:
+
+1. Make the organization and its first project. Choose a slug you can find again, such as your customer number.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations" \
+  -d '{"name": "Acme", "project": {"name": "Pumps", "slug": "acme-pumps"}}'
+```
+
+2. Add the customer's first administrator. The answer has a temporary password, shown only this once.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pumps" \
+  -d '{"username": "ana", "role": "admin"}'
+```
+
+3. Send them the password safely. They log in, choose their own, and see only their organization.
+
+> [!TIP]
+> If you get no answer, send the call again. A 409 says the name, slug or username is taken, so nothing is made twice.
+
+If the answer with the password is lost, the account still exists. Run `docker compose exec server /tracegale reset-password <username>`
+on the server for a new temporary password.
+
+To remove a customer, revoke and delete their devices, then [delete the organization](#delete-an-organization). An organization with
+devices can't be deleted, so a mistake can't take a fleet with it. A service token can't delete devices: their administrator does, or
+you do with an account's API token.
+
+## Organizations
+<!-- icon: lucide/building-2 -->
+<!-- summary: Sign up, rename and remove customers. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/organizations` | [List organizations](#list-organizations) |
+| `POST /api/v1/organizations` | [Add an organization](#add-an-organization) |
+| `POST /api/v1/organizations/{id}/name` | [Rename an organization](#rename-an-organization) |
+| `DELETE /api/v1/organizations/{id}` | [Delete an organization](#delete-an-organization) |
+
+### List organizations
+
+`GET /api/v1/organizations`
+
+The ones the account is in. A server administrator and a service token get them all.
+
+**Needs:** Any account, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "organizations": [
+    {
+      "id": 2,
+      "name": "Acme",
+      "projects": [
+        {
+          "id": 4,
+          "organization_id": 2,
+          "organization": "Acme",
+          "name": "Pumps",
+          "slug": "acme-pumps",
+          "role": "admin"
+        }
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+### Add an organization
+
+`POST /api/v1/organizations`
+
+Its first project is made with it. You choose the slug, so it can be your own reference for the customer. It never changes.
+
+**Needs:** Server administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations" \
+  -d '{"name": "Acme", "project": {"name": "Pumps", "slug": "acme-pumps"}}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "organization": {
+    "id": 2,
+    "name": "Acme",
+    "projects": [
+      {
+        "id": 4,
+        "organization_id": 2,
+        "organization": "Acme",
+        "name": "Pumps",
+        "slug": "acme-pumps",
+        "role": "admin"
+      }
+    ]
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 409 | The name or the slug is taken. Nothing was made |
+
+### Rename an organization
+
+`POST /api/v1/organizations/{id}/name`
+
+**Needs:** Server administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>/name" \
+  -d '{"name": "Acme Ltd"}'
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | The name is taken |
+
+### Delete an organization
+
+`DELETE /api/v1/organizations/{id}`
+
+Its projects go with it. Its members' accounts stay. This can't be undone.
+
+**Needs:** Server administrator, or a service token.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | It still has devices, or it's the only organization |
+
+## Projects
+<!-- icon: lucide/folder -->
+<!-- summary: A fleet each, inside an organization. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/projects` | [List projects](#list-projects) |
+| `POST /api/v1/projects` | [Add a project](#add-a-project) |
+| `POST /api/v1/projects/{project}/name` | [Rename a project](#rename-a-project) |
+| `DELETE /api/v1/projects/{project}` | [Delete a project](#delete-a-project) |
+
+### List projects
+
+`GET /api/v1/projects`
+
+Those the account can work in, with its role in each. A service token gets them all, with no role.
+
+**Needs:** Any account, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "projects": [
+    {
+      "id": 4,
+      "organization_id": 2,
+      "organization": "Acme",
+      "name": "Pumps",
+      "slug": "acme-pumps",
+      "role": "admin"
+    }
+  ]
+}
+```
+
+</details>
+
+### Add a project
+
+`POST /api/v1/projects`
+
+It's added to the organization of the project named in `?project=`.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects?project=acme-pumps" \
+  -d '{"name": "Valves", "slug": "acme-valves"}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "project": {
+    "id": 5,
+    "organization_id": 2,
+    "organization": "Acme",
+    "name": "Valves",
+    "slug": "acme-valves",
+    "role": "admin"
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 409 | The name or the slug is taken |
+
+### Rename a project
+
+`POST /api/v1/projects/{project}/name`
+
+`{project}` is the slug, which stays the same.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects/acme-pumps/name" \
+  -d '{"name": "Big pumps"}'
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 409 | The name is taken |
+
+### Delete a project
+
+`DELETE /api/v1/projects/{project}`
+
+Its releases, keys, tokens, symbol files, issues and metrics go with it. This can't be undone.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects/acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 409 | It still has devices, or it's the organization's only project |
+
+## Members and accounts
+<!-- icon: lucide/users -->
+<!-- summary: Who can work in an organization, and as what. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/members` | [List members](#list-members) |
+| `POST /api/v1/members` | [Add someone new](#add-someone-new) |
+| `POST /api/v1/members/{id}/role` | [Set a member's role](#set-a-members-role) |
+| `DELETE /api/v1/members/{id}` | [Remove a member](#remove-a-member) |
+| `GET /api/v1/accounts` | [List every account](#list-every-account) |
+| `POST /api/v1/accounts/{id}/disable` | [Disable an account](#disable-an-account) |
+
+### List members
+
+`GET /api/v1/members`
+
+Members belong to an organization: the one the project in `?project=` is in.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "organization": "Acme",
+  "members": [
+    {
+      "user_id": 12,
+      "username": "ana",
+      "role": "operator"
+    }
+  ]
+}
+```
+
+</details>
+
+### Add someone new
+
+`POST /api/v1/members`
+
+Makes an account. `role` is `viewer`, `operator` or `admin`. They choose their own password when they first log in.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pumps" \
+  -d '{"username": "ana", "role": "operator"}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "member": {
+    "user_id": 12,
+    "username": "ana",
+    "role": "operator"
+  },
+  "temporary_password": "shown-only-this-once"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 409 | The username is taken |
+
+### Set a member's role
+
+`POST /api/v1/members/{id}/role`
+
+A server administrator or a service token can also use this to add an account that's already in another organization.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members/<id>/role?project=acme-pumps" \
+  -d '{"role": "viewer"}'
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 403 | A service token can't change a server administrator |
+| 404 | Not found |
+| 409 | It's the token's own account |
+
+### Remove a member
+
+`DELETE /api/v1/members/{id}`
+
+From this organization only. The account stays.
+
+**Needs:** Administrator, or a service token.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 403 | A service token can't remove a server administrator |
+| 404 | Not found |
+| 409 | It's the token's own account |
+
+### List every account
+
+`GET /api/v1/accounts`
+
+**Needs:** Server administrator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/accounts"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "accounts": [
+    {
+      "id": 12,
+      "username": "ana",
+      "server_admin": false,
+      "created_at": "2026-12-17T01:30:00Z",
+      "last_login_at": "2026-12-17T01:30:00Z",
+      "disabled_at": null
+    }
+  ]
+}
+```
+
+</details>
+
+### Disable an account
+
+`POST /api/v1/accounts/{id}/disable`
+
+It's logged out, and its API tokens stop.
+
+**Needs:** Server administrator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/accounts/<id>/disable"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | It's the token's own account, or the last server administrator |
+
+## Devices
+<!-- icon: lucide/cpu -->
+<!-- summary: Add, list, rename, approve, revoke and delete devices. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/devices` | [List devices](#list-devices) |
+| `POST /api/v1/devices` | [Add a device](#add-a-device) |
+| `POST /api/v1/devices/{id}/name` | [Rename a device](#rename-a-device) |
+| `POST /api/v1/devices/{id}/cohort` | [Set a device's cohort](#set-a-devices-cohort) |
+| `POST /api/v1/devices/{id}/approve` | [Approve a device](#approve-a-device) |
+| `POST /api/v1/devices/{id}/decline` | [Decline a device](#decline-a-device) |
+| `POST /api/v1/devices/{id}/revoke` | [Revoke a device](#revoke-a-device) |
+| `DELETE /api/v1/devices/{id}` | [Delete a revoked device](#delete-a-revoked-device) |
+| `GET /api/v1/blocked-serials` | [List blocked serial numbers](#list-blocked-serial-numbers) |
+| `DELETE /api/v1/blocked-serials/{id}` | [Allow a serial number again](#allow-a-serial-number-again) |
+
+### List devices
+
+`GET /api/v1/devices`
+
+Up to 1,000, revoked ones too.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "devices": [
+    {
+      "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "name": "pump 1",
+      "created_at": "2026-12-17T01:30:00Z",
+      "revoked_at": null,
+      "last_seen_at": "2026-12-17T01:30:00Z",
+      "fw_version": "1.4.0",
+      "hardware": "nrf52840dk/nrf52840",
+      "reset_reason": 1,
+      "last_message_id": 4711,
+      "cohort": "beta",
+      "serial": "PUMP-0001",
+      "enroll_key": "enroll-00000000000000000000000000000001",
+      "waiting": false,
+      "waiting_since": null,
+      "approved": true,
+      "online": true
+    }
+  ]
+}
+```
+
+</details>
+
+### Add a device
+
+`POST /api/v1/devices`
+
+The answer holds the device's credentials. The private key is given only this once.
+
+**Needs:** Operator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pumps" \
+  -d '{"name": "pump 1"}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+  "name": "pump 1",
+  "host": "fleet.example.com",
+  "port": 8443,
+  "mqtt_port": 8883,
+  "ca_der_base64": "MIIB…",
+  "device_cert_der_base64": "MIIB…",
+  "device_key_der_base64": "MHcC…"
+}
+```
+
+</details>
+
+### Rename a device
+
+`POST /api/v1/devices/{id}/name`
+
+**Needs:** Operator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/name?project=acme-pumps" \
+  -d '{"name": "pump 1"}'
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Set a device's cohort
+
+`POST /api/v1/devices/{id}/cohort`
+
+An empty name takes it out of its cohort.
+
+**Needs:** Operator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/cohort?project=acme-pumps" \
+  -d '{"cohort": "beta"}'
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Approve a device
+
+`POST /api/v1/devices/{id}/approve`
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/approve?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Nothing waits for approval |
+
+### Decline a device
+
+`POST /api/v1/devices/{id}/decline`
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/decline?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Nothing waits for approval |
+
+### Revoke a device
+
+`POST /api/v1/devices/{id}/revoke`
+
+It's refused from its next message.
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/revoke?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Delete a revoked device
+
+`DELETE /api/v1/devices/{id}`
+
+**Needs:** Administrator.
+
+| Parameter | Meaning |
+|---|---|
+| `allow_enroll` | `true` lets its serial number enroll again |
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | Revoke it first |
+
+### List blocked serial numbers
+
+`GET /api/v1/blocked-serials`
+
+Deleted devices that may not enroll again.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/blocked-serials?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "blocked_serials": [
+    {
+      "id": 3,
+      "serial": "PUMP-0002",
+      "device_name": "pump 2",
+      "blocked_at": "2026-12-17T01:30:00Z",
+      "blocked_by": "ana"
+    }
+  ]
+}
+```
+
+</details>
+
+### Allow a serial number again
+
+`DELETE /api/v1/blocked-serials/{id}`
+
+**Needs:** Administrator.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/blocked-serials/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+## Enrollment keys
+<!-- icon: lucide/key-round -->
+<!-- summary: Keys that let devices register themselves. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/enrollment-keys` | [List enrollment keys](#list-enrollment-keys) |
+| `POST /api/v1/enrollment-keys` | [Make an enrollment key](#make-an-enrollment-key) |
+| `POST /api/v1/enrollment-keys/{id}/revoke` | [Revoke an enrollment key](#revoke-an-enrollment-key) |
+
+### List enrollment keys
+
+`GET /api/v1/enrollment-keys`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "enrollment_keys": [
+    {
+      "id": "enroll-00000000000000000000000000000001",
+      "name": "line 1",
+      "approve": false,
+      "created_at": "2026-12-17T01:30:00Z",
+      "created_by": "ana",
+      "revoked_at": null,
+      "devices": 250
+    }
+  ]
+}
+```
+
+</details>
+
+### Make an enrollment key
+
+`POST /api/v1/enrollment-keys`
+
+`approve` makes each device wait for someone to approve it. The token is given only this once.
+
+**Needs:** Operator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=acme-pumps" \
+  -d '{"name": "line 1", "approve": false}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "id": "enroll-00000000000000000000000000000001",
+  "name": "line 1",
+  "approve": false,
+  "token": "tge_…",
+  "build_file": "CONFIG_TRACEGALE_…"
+}
+```
+
+</details>
+
+### Revoke an enrollment key
+
+`POST /api/v1/enrollment-keys/{id}/revoke`
+
+Devices it enrolled keep working.
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys/<id>/revoke?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+## Releases and rollouts
+<!-- icon: lucide/rocket -->
+<!-- summary: Upload firmware, and send it to devices. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/releases` | [List releases](#list-releases) |
+| `POST /api/v1/releases` | [Upload a release](#upload-a-release) |
+| `GET /api/v1/releases/{id}` | [Get a release and its rollouts](#get-a-release-and-its-rollouts) |
+| `DELETE /api/v1/releases/{id}` | [Delete a release](#delete-a-release) |
+| `GET /api/v1/rollouts` | [List rollouts](#list-rollouts) |
+| `POST /api/v1/rollouts` | [Start a rollout](#start-a-rollout) |
+| `GET /api/v1/rollouts/{id}` | [Get a rollout and its devices](#get-a-rollout-and-its-devices) |
+| `POST /api/v1/rollouts/{id}/percent` | [Change a rollout's percentage](#change-a-rollouts-percentage) |
+| `POST /api/v1/rollouts/{id}/pause` | [Pause a rollout](#pause-a-rollout) |
+| `POST /api/v1/rollouts/{id}/resume` | [Resume a rollout](#resume-a-rollout) |
+| `POST /api/v1/rollouts/{id}/abort` | [End a rollout](#end-a-rollout) |
+
+### List releases
+
+`GET /api/v1/releases`
+
+The newest 200.
+
+**Needs:** Viewer, or a deploy token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "releases": [
+    {
+      "id": 7,
+      "hardware": "nrf52840dk/nrf52840",
+      "version": "1.4.0",
+      "size": 284512,
+      "signature": "ECDSA",
+      "note": "Fixes the cold start",
+      "uploaded_at": "2026-12-17T01:30:00Z",
+      "uploaded_by": "ana",
+      "signing_key_id": 1,
+      "signing_key": "product key",
+      "rollouts": 1,
+      "live_rollouts": 1,
+      "deploy_token_id": null,
+      "encrypted": false,
+      "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+      "signature_checked": true
+    }
+  ]
+}
+```
+
+</details>
+
+### Upload a release
+
+`POST /api/v1/releases`
+
+**Needs:** Operator, or a deploy token.
+
+| Parameter | Meaning |
+|---|---|
+| `hardware` | The name devices report. Required |
+| `note` | Up to 200 characters |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases?hardware=…&project=acme-pumps" \
+  --data-binary @zephyr.signed.bin
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "release": {
+    "id": 7,
+    "hardware": "nrf52840dk/nrf52840",
+    "version": "1.4.0",
+    "size": 284512,
+    "signature": "ECDSA",
+    "note": "Fixes the cold start",
+    "uploaded_at": "2026-12-17T01:30:00Z",
+    "uploaded_by": "ana",
+    "signing_key_id": 1,
+    "signing_key": "product key",
+    "rollouts": 1,
+    "live_rollouts": 1,
+    "deploy_token_id": null,
+    "encrypted": false,
+    "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+    "signature_checked": true
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 200 | The same image was there already: `already_uploaded` is true |
+| 413 | Larger than the server's limit |
+| 422 | Not signed with a registered key |
+| 507 | The project's image quota is full |
+
+### Get a release and its rollouts
+
+`GET /api/v1/releases/{id}`
+
+**Needs:** Viewer, or a deploy token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "release": {
+    "id": 7,
+    "hardware": "nrf52840dk/nrf52840",
+    "version": "1.4.0",
+    "size": 284512,
+    "signature": "ECDSA",
+    "note": "Fixes the cold start",
+    "uploaded_at": "2026-12-17T01:30:00Z",
+    "uploaded_by": "ana",
+    "signing_key_id": 1,
+    "signing_key": "product key",
+    "rollouts": 1,
+    "live_rollouts": 1,
+    "deploy_token_id": null,
+    "encrypted": false,
+    "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+    "signature_checked": true
+  },
+  "rollouts": [
+    {
+      "id": 5,
+      "release_id": 7,
+      "cohort": "beta",
+      "percent": 10,
+      "created_at": "2026-12-17T01:30:00Z",
+      "created_by": "ana",
+      "updated_at": "2026-12-17T01:30:00Z",
+      "ended_at": null,
+      "version": "1.4.0",
+      "hardware": "nrf52840dk/nrf52840",
+      "size": 284512,
+      "offered": 2,
+      "installed": 8,
+      "failed": 0,
+      "state": "running"
+    }
+  ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Delete a release
+
+`DELETE /api/v1/releases/{id}`
+
+A deploy token deletes only what it uploaded.
+
+**Needs:** Operator, or a deploy token.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | A rollout of it is running or paused |
+
+### List rollouts
+
+`GET /api/v1/rollouts`
+
+The newest 200.
+
+**Needs:** Viewer, or a deploy token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollouts": [
+    {
+      "id": 5,
+      "release_id": 7,
+      "cohort": "beta",
+      "percent": 10,
+      "created_at": "2026-12-17T01:30:00Z",
+      "created_by": "ana",
+      "updated_at": "2026-12-17T01:30:00Z",
+      "ended_at": null,
+      "version": "1.4.0",
+      "hardware": "nrf52840dk/nrf52840",
+      "size": 284512,
+      "offered": 2,
+      "installed": 8,
+      "failed": 0,
+      "state": "running"
+    }
+  ]
+}
+```
+
+</details>
+
+### Start a rollout
+
+`POST /api/v1/rollouts`
+
+An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort.
+
+**Needs:** Operator, or a deploy token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pumps" \
+  -d '{"release_id": 7, "cohort": "beta", "percent": 10, "replace": false}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "rollout": {
+    "id": 5,
+    "release_id": 7,
+    "cohort": "beta",
+    "percent": 10,
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "ana",
+    "updated_at": "2026-12-17T01:30:00Z",
+    "ended_at": null,
+    "version": "1.4.0",
+    "hardware": "nrf52840dk/nrf52840",
+    "size": 284512,
+    "offered": 2,
+    "installed": 8,
+    "failed": 0,
+    "state": "running"
+  },
+  "devices_reached": 10,
+  "devices_matching": 96
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | No such release |
+| 409 | The release isn't signed with a registered key |
+
+### Get a rollout and its devices
+
+`GET /api/v1/rollouts/{id}`
+
+**Needs:** Viewer, or a deploy token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollout": {
+    "id": 5,
+    "release_id": 7,
+    "cohort": "beta",
+    "percent": 10,
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "ana",
+    "updated_at": "2026-12-17T01:30:00Z",
+    "ended_at": null,
+    "version": "1.4.0",
+    "hardware": "nrf52840dk/nrf52840",
+    "size": 284512,
+    "offered": 2,
+    "installed": 8,
+    "failed": 0,
+    "state": "running"
+  },
+  "devices_reached": 10,
+  "devices_matching": 96,
+  "devices": [
+    {
+      "rollout_id": 5,
+      "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "device_name": "pump 1",
+      "version": "1.4.0",
+      "offers": 1,
+      "failures": 0,
+      "last_outcome": 1,
+      "downloaded": 284512,
+      "size": 284512,
+      "offered_at": "2026-12-17T01:30:00Z",
+      "updated_at": "2026-12-17T01:30:00Z",
+      "state": "installed",
+      "last_outcome_name": "Installed"
+    }
+  ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Change a rollout's percentage
+
+`POST /api/v1/rollouts/{id}/percent`
+
+**Needs:** Operator, or a deploy token.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/percent?project=acme-pumps" \
+  -d '{"percent": 50}'
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollout": {
+    "id": 5,
+    "release_id": 7,
+    "cohort": "beta",
+    "percent": 10,
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "ana",
+    "updated_at": "2026-12-17T01:30:00Z",
+    "ended_at": null,
+    "version": "1.4.0",
+    "hardware": "nrf52840dk/nrf52840",
+    "size": 284512,
+    "offered": 2,
+    "installed": 8,
+    "failed": 0,
+    "state": "running"
+  },
+  "devices_reached": 10,
+  "devices_matching": 96
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | It has ended |
+
+### Pause a rollout
+
+`POST /api/v1/rollouts/{id}/pause`
+
+**Needs:** Operator, or a deploy token.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/pause?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollout": {
+    "id": 5,
+    "release_id": 7,
+    "cohort": "beta",
+    "percent": 10,
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "ana",
+    "updated_at": "2026-12-17T01:30:00Z",
+    "ended_at": null,
+    "version": "1.4.0",
+    "hardware": "nrf52840dk/nrf52840",
+    "size": 284512,
+    "offered": 2,
+    "installed": 8,
+    "failed": 0,
+    "state": "paused"
+  },
+  "devices_reached": 10,
+  "devices_matching": 96
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | Its state doesn't allow it |
+
+### Resume a rollout
+
+`POST /api/v1/rollouts/{id}/resume`
+
+**Needs:** Operator, or a deploy token.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/resume?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollout": {
+    "id": 5,
+    "release_id": 7,
+    "cohort": "beta",
+    "percent": 10,
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "ana",
+    "updated_at": "2026-12-17T01:30:00Z",
+    "ended_at": null,
+    "version": "1.4.0",
+    "hardware": "nrf52840dk/nrf52840",
+    "size": 284512,
+    "offered": 2,
+    "installed": 8,
+    "failed": 0,
+    "state": "running"
+  },
+  "devices_reached": 10,
+  "devices_matching": 96
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | Its state doesn't allow it |
+
+### End a rollout
+
+`POST /api/v1/rollouts/{id}/abort`
+
+An ended rollout never starts again.
+
+**Needs:** Operator, or a deploy token.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/abort?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollout": {
+    "id": 5,
+    "release_id": 7,
+    "cohort": "beta",
+    "percent": 10,
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "ana",
+    "updated_at": "2026-12-17T01:30:00Z",
+    "ended_at": "2026-12-17T01:30:00Z",
+    "version": "1.4.0",
+    "hardware": "nrf52840dk/nrf52840",
+    "size": 284512,
+    "offered": 2,
+    "installed": 8,
+    "failed": 0,
+    "state": "ended"
+  },
+  "devices_reached": 10,
+  "devices_matching": 96
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | Its state doesn't allow it |
+
+## Signing keys
+<!-- icon: lucide/signature -->
+<!-- summary: Which signed images the server accepts. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/signing-keys` | [List signing keys](#list-signing-keys) |
+| `POST /api/v1/signing-keys` | [Register a signing key](#register-a-signing-key) |
+| `DELETE /api/v1/signing-keys/{id}` | [Delete a signing key](#delete-a-signing-key) |
+
+### List signing keys
+
+`GET /api/v1/signing-keys`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "signing_keys": [
+    {
+      "id": 1,
+      "name": "product key",
+      "kind": "ECDSA P-256",
+      "key_id": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+      "created_at": "2026-12-17T01:30:00Z",
+      "created_by": "root",
+      "releases": 3
+    }
+  ]
+}
+```
+
+</details>
+
+### Register a signing key
+
+`POST /api/v1/signing-keys`
+
+Only the public half. Once a project has a key, it accepts only images signed with one.
+
+**Needs:** Administrator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys?project=acme-pumps" \
+  -d '{"name": "product key", "public_key": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "signing_key": {
+    "id": 1,
+    "name": "product key",
+    "kind": "ECDSA P-256",
+    "key_id": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "root",
+    "releases": 3
+  },
+  "releases_checked": 3
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 409 | The key is registered already |
+
+### Delete a signing key
+
+`DELETE /api/v1/signing-keys/{id}`
+
+**Needs:** Administrator.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+## Deploy tokens
+<!-- icon: lucide/git-branch -->
+<!-- summary: Tokens for build machines. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/deploy-tokens` | [List deploy tokens](#list-deploy-tokens) |
+| `POST /api/v1/deploy-tokens` | [Make a deploy token](#make-a-deploy-token) |
+| `POST /api/v1/deploy-tokens/{id}/revoke` | [Revoke a deploy token](#revoke-a-deploy-token) |
+
+### List deploy tokens
+
+`GET /api/v1/deploy-tokens`
+
+**Needs:** Administrator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "deploy_tokens": [
+    {
+      "id": 2,
+      "name": "CI",
+      "cohorts": [
+        "test-bench"
+      ],
+      "expires_at": "2027-12-17T01:30:00Z",
+      "created_at": "2026-12-17T01:30:00Z",
+      "created_by": "root",
+      "last_used_at": null,
+      "revoked_at": null,
+      "releases": 0
+    }
+  ]
+}
+```
+
+</details>
+
+### Make a deploy token
+
+`POST /api/v1/deploy-tokens`
+
+`days` is 30, 90, 180 or 365. The token is given only this once.
+
+**Needs:** Administrator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acme-pumps" \
+  -d '{"name": "CI", "cohorts": ["test-bench"], "days": 365}'
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "deploy_token": {
+    "id": 2,
+    "name": "CI",
+    "cohorts": [
+      "test-bench"
+    ],
+    "expires_at": "2027-12-17T01:30:00Z",
+    "created_at": "2026-12-17T01:30:00Z",
+    "created_by": "root",
+    "last_used_at": null,
+    "revoked_at": null,
+    "releases": 0
+  },
+  "token": "tgd_…"
+}
+```
+
+</details>
+
+### Revoke a deploy token
+
+`POST /api/v1/deploy-tokens/{id}/revoke`
+
+**Needs:** Administrator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens/<id>/revoke?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+## Crashes
+<!-- icon: lucide/bug -->
+<!-- summary: Issues, crashes, coredumps and symbol files. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/issues` | [List issues](#list-issues) |
+| `GET /api/v1/issues/{id}` | [Get an issue and its crashes](#get-an-issue-and-its-crashes) |
+| `GET /api/v1/crashes` | [List crashes](#list-crashes) |
+| `GET /api/v1/crashes/{id}` | [Get a crash](#get-a-crash) |
+| `GET /api/v1/crashes/{id}/coredump` | [Download a coredump](#download-a-coredump) |
+| `GET /api/v1/symbols` | [List symbol files](#list-symbol-files) |
+| `POST /api/v1/symbols` | [Upload a symbol file](#upload-a-symbol-file) |
+
+### List issues
+
+`GET /api/v1/issues`
+
+Up to 200. An issue groups crashes with the same cause.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "issues": [
+    {
+      "id": 9,
+      "title": "Bus fault in pump_start",
+      "reason": 25,
+      "target": 3,
+      "first_seen_at": "2026-12-17T01:30:00Z",
+      "last_seen_at": "2026-12-17T01:30:00Z",
+      "crash_count": 14,
+      "device_count": 3
+    }
+  ]
+}
+```
+
+</details>
+
+### Get an issue and its crashes
+
+`GET /api/v1/issues/{id}`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "issue": {
+    "id": 9,
+    "title": "Bus fault in pump_start",
+    "reason": 25,
+    "target": 3,
+    "first_seen_at": "2026-12-17T01:30:00Z",
+    "last_seen_at": "2026-12-17T01:30:00Z",
+    "crash_count": 14,
+    "device_count": 3
+  },
+  "crashes": [
+    {
+      "id": 31,
+      "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "device_name": "pump 1",
+      "message_id": 4712,
+      "received_at": "2026-12-17T01:30:00Z",
+      "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+      "flags": 0,
+      "size": 4096,
+      "status": "waiting for symbols",
+      "attempts": 0,
+      "reason": 25,
+      "target": 3,
+      "error": null,
+      "issue_id": null,
+      "decoded_at": null
+    }
+  ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### List crashes
+
+`GET /api/v1/crashes`
+
+Up to 200. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`.
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `undecoded` | `true` for only those not decoded |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "crashes": [
+    {
+      "id": 31,
+      "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "device_name": "pump 1",
+      "message_id": 4712,
+      "received_at": "2026-12-17T01:30:00Z",
+      "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+      "flags": 0,
+      "size": 4096,
+      "status": "waiting for symbols",
+      "attempts": 0,
+      "reason": 25,
+      "target": 3,
+      "error": null,
+      "issue_id": null,
+      "decoded_at": null
+    }
+  ]
+}
+```
+
+</details>
+
+### Get a crash
+
+`GET /api/v1/crashes/{id}`
+
+A decoded crash also has `result`, with its threads and stacks.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 31,
+  "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+  "device_name": "pump 1",
+  "message_id": 4712,
+  "received_at": "2026-12-17T01:30:00Z",
+  "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+  "flags": 0,
+  "size": 4096,
+  "status": "waiting for symbols",
+  "attempts": 0,
+  "reason": 25,
+  "target": 3,
+  "error": null,
+  "issue_id": null,
+  "decoded_at": null
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Download a coredump
+
+`GET /api/v1/crashes/{id}/coredump`
+
+It can hold secrets from the device's memory, so each download is in the audit log.
+
+**Needs:** Operator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes/<id>/coredump?project=acme-pumps"
+```
+
+The answer is 200, with the file.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### List symbol files
+
+`GET /api/v1/symbols`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "symbol_files": [
+    {
+      "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+      "name": "zephyr.elf",
+      "size": 3145728,
+      "machine": "EM_ARM",
+      "uploaded_at": "2026-12-17T01:30:00Z"
+    }
+  ]
+}
+```
+
+</details>
+
+### Upload a symbol file
+
+`POST /api/v1/symbols`
+
+**Needs:** Operator.
+
+| Parameter | Meaning |
+|---|---|
+| `name` | What to call it |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?name=…&project=acme-pumps" \
+  --data-binary @zephyr.elf
+```
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "symbol_file": {
+    "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+    "name": "zephyr.elf",
+    "size": 3145728,
+    "machine": "EM_ARM",
+    "uploaded_at": "2026-12-17T01:30:00Z"
+  },
+  "crashes_requeued": 2
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 200 | It was there already: `already_uploaded` is true |
+| 409 | Another file has this build ID |
+| 413 | Larger than the server's limit |
+
+## Logs
+<!-- icon: lucide/scroll-text -->
+<!-- summary: Search what devices logged. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/logs` | [Search logs](#search-logs) |
+
+### Search logs
+
+`GET /api/v1/logs`
+
+Newest first. `level` in a record is 1 for error, to 4 for debug. There's no `next` on the last page.
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `q` | Text in the message, ignoring case |
+| `level` | `error`, `warning`, `info` (the default) or `debug`: that level and more severe |
+| `device` | A device ID |
+| `range` | `1h`, `24h` (the default), `7d` or `14d` |
+| `limit` | 1 to 500. 100 by default |
+| `before` | The `next` of the answer before, for the page after it |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/logs?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "records": [
+    {
+      "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "device_name": "pump 1",
+      "at": "2026-12-17T01:30:00Z",
+      "at_known": true,
+      "received_at": "2026-12-17T01:30:00Z",
+      "boot": 12,
+      "seq": 340,
+      "level": 2,
+      "module": "pump",
+      "message": "pressure low: 12",
+      "fw_version": "1.4.0",
+      "message_id": 4713
+    }
+  ],
+  "next": "1797471000000000000.12.340.dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+}
+```
+
+</details>
+
+## Metrics
+<!-- icon: lucide/chart-line -->
+<!-- summary: The fleet's figures, and each device's. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/metrics` | [List the fleet's metrics](#list-the-fleets-metrics) |
+| `GET /api/v1/metrics/{kind}/{name}` | [Get a metric across the fleet](#get-a-metric-across-the-fleet) |
+| `GET /api/v1/devices/{id}/metrics` | [List a device's metrics](#list-a-devices-metrics) |
+| `GET /api/v1/devices/{id}/metrics/{kind}/{name}` | [Get a device's metric](#get-a-devices-metric) |
+
+### List the fleet's metrics
+
+`GET /api/v1/metrics`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/metrics?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "metrics": [
+    {
+      "name": "battery_mv",
+      "kind": "gauge"
+    }
+  ]
+}
+```
+
+</details>
+
+### Get a metric across the fleet
+
+`GET /api/v1/metrics/{kind}/{name}`
+
+One row for each hour and firmware version.
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `range` | `24h` (the default), `7d`, `30d`, `90d` or `1y` |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/metrics/gauge/battery_mv?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "name": "battery_mv",
+  "kind": "gauge",
+  "range": "24h",
+  "hours": [
+    {
+      "hour": "2026-12-17T01:30:00Z",
+      "fw_version": "1.4.0",
+      "n": 250,
+      "sum": 912500.0,
+      "min": 3300,
+      "max": 4100
+    }
+  ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | The kind isn't `gauge` or `counter` |
+
+### List a device's metrics
+
+`GET /api/v1/devices/{id}/metrics`
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `range` | `24h` (the default), `7d` or `30d` |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/metrics?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "range": "24h",
+  "metrics": [
+    {
+      "name": "battery_mv",
+      "kind": "gauge"
+    }
+  ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Get a device's metric
+
+`GET /api/v1/devices/{id}/metrics/{kind}/{name}`
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `range` | `24h` (the default), `7d` or `30d` |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/metrics/gauge/battery_mv?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "name": "battery_mv",
+  "kind": "gauge",
+  "range": "24h",
+  "reports": [
+    {
+      "at": "2026-12-17T01:30:00Z",
+      "value": 3650,
+      "period_s": 3600,
+      "fw_version": "1.4.0"
+    }
+  ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+## Monitoring and audit
+<!-- icon: lucide/activity -->
+<!-- summary: Firmware versions, the audit log, and the server's own measurements. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/fleet/versions` | [Count devices by firmware version](#count-devices-by-firmware-version) |
+| `GET /api/v1/audit` | [Read the audit log](#read-the-audit-log) |
+| `GET /api/v1/server/metrics` | [Read the server's own measurements](#read-the-servers-own-measurements) |
+
+### Count devices by firmware version
+
+`GET /api/v1/fleet/versions`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/fleet/versions?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "versions": [
+    {
+      "fw_version": "1.4.0",
+      "hardware": "nrf52840dk/nrf52840",
+      "devices": 250,
+      "online": 241
+    }
+  ]
+}
+```
+
+</details>
+
+### Read the audit log
+
+`GET /api/v1/audit`
+
+Newest first. A server administrator gets every organization's.
+
+**Needs:** Administrator.
+
+| Parameter | Meaning |
+|---|---|
+| `user` | Only this account |
+| `action` | Only this action, such as `device.revoke` |
+| `limit` | 1 to 500. 100 by default |
+| `before` | An event's `id`, for those older than it |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/audit?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "events": [
+    {
+      "id": 900,
+      "at": "2026-12-17T01:30:00Z",
+      "user_id": null,
+      "username": "service token portal",
+      "via": "api",
+      "action": "organization.create",
+      "target": "Acme",
+      "detail": "with project acme-pumps",
+      "remote": "203.0.113.7",
+      "organization_id": null,
+      "project_id": null
+    }
+  ]
+}
+```
+
+</details>
+
+### Read the server's own measurements
+
+`GET /api/v1/server/metrics`
+
+In Prometheus' format.
+
+**Needs:** Server administrator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/metrics"
+```
+
+The answer is 200, with the file.

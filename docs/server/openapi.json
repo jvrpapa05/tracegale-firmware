@@ -1,0 +1,5347 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Tracegale admin API",
+  "version": "1",
+  "summary": "Manage fleets, customers and updates from your own programs.",
+  "license": {
+   "name": "AGPL-3.0-or-later",
+   "identifier": "AGPL-3.0-or-later"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://{host}",
+   "variables": {
+    "host": {
+     "default": "localhost:8444",
+     "description": "Where your server's web app is"
+    }
+   }
+  }
+ ],
+ "security": [
+  {
+   "token": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "Organizations",
+   "description": "Sign up, rename and remove customers.",
+   "x-icon": "lucide/building-2"
+  },
+  {
+   "name": "Projects",
+   "description": "A fleet each, inside an organization.",
+   "x-icon": "lucide/folder"
+  },
+  {
+   "name": "Members and accounts",
+   "description": "Who can work in an organization, and as what.",
+   "x-icon": "lucide/users"
+  },
+  {
+   "name": "Devices",
+   "description": "Add, list, rename, approve, revoke and delete devices.",
+   "x-icon": "lucide/cpu"
+  },
+  {
+   "name": "Enrollment keys",
+   "description": "Keys that let devices register themselves.",
+   "x-icon": "lucide/key-round"
+  },
+  {
+   "name": "Releases and rollouts",
+   "description": "Upload firmware, and send it to devices.",
+   "x-icon": "lucide/rocket"
+  },
+  {
+   "name": "Signing keys",
+   "description": "Which signed images the server accepts.",
+   "x-icon": "lucide/signature"
+  },
+  {
+   "name": "Deploy tokens",
+   "description": "Tokens for build machines.",
+   "x-icon": "lucide/git-branch"
+  },
+  {
+   "name": "Crashes",
+   "description": "Issues, crashes, coredumps and symbol files.",
+   "x-icon": "lucide/bug"
+  },
+  {
+   "name": "Logs",
+   "description": "Search what devices logged.",
+   "x-icon": "lucide/scroll-text"
+  },
+  {
+   "name": "Metrics",
+   "description": "The fleet's figures, and each device's.",
+   "x-icon": "lucide/chart-line"
+  },
+  {
+   "name": "Monitoring and audit",
+   "description": "Firmware versions, the audit log, and the server's own measurements.",
+   "x-icon": "lucide/activity"
+  }
+ ],
+ "paths": {
+  "/api/v1/organizations": {
+   "get": {
+    "tags": [
+     "Organizations"
+    ],
+    "summary": "List organizations",
+    "operationId": "listOrganizations",
+    "x-role": "any",
+    "description": "The ones the account is in. A server administrator and a service token get them all.",
+    "x-token": "service",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "organizations": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Organization"
+           }
+          }
+         }
+        },
+        "example": {
+         "organizations": [
+          {
+           "id": 2,
+           "name": "Acme",
+           "projects": [
+            {
+             "id": 4,
+             "organization_id": 2,
+             "organization": "Acme",
+             "name": "Pumps",
+             "slug": "acme-pumps",
+             "role": "admin"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Organizations"
+    ],
+    "summary": "Add an organization",
+    "operationId": "addAnOrganization",
+    "x-role": "server",
+    "description": "Its first project is made with it. You choose the slug, so it can be your own reference for the customer. It never changes.",
+    "x-token": "service",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "project": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "slug": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "example": {
+        "name": "Acme",
+        "project": {
+         "name": "Pumps",
+         "slug": "acme-pumps"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "organization": {
+           "$ref": "#/components/schemas/Organization"
+          }
+         }
+        },
+        "example": {
+         "organization": {
+          "id": 2,
+          "name": "Acme",
+          "projects": [
+           {
+            "id": 4,
+            "organization_id": 2,
+            "organization": "Acme",
+            "name": "Pumps",
+            "slug": "acme-pumps",
+            "role": "admin"
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The name or the slug is taken. Nothing was made",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{id}/name": {
+   "post": {
+    "tags": [
+     "Organizations"
+    ],
+    "summary": "Rename an organization",
+    "operationId": "renameAnOrganization",
+    "x-role": "server",
+    "x-token": "service",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "name": "Acme Ltd"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The name is taken",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{id}": {
+   "delete": {
+    "tags": [
+     "Organizations"
+    ],
+    "summary": "Delete an organization",
+    "operationId": "deleteAnOrganization",
+    "x-role": "server",
+    "description": "Its projects go with it. Its members' accounts stay. This can't be undone.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "It still has devices, or it's the only organization",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/projects": {
+   "get": {
+    "tags": [
+     "Projects"
+    ],
+    "summary": "List projects",
+    "operationId": "listProjects",
+    "x-role": "any",
+    "description": "Those the account can work in, with its role in each. A service token gets them all, with no role.",
+    "x-token": "service",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "projects": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Project"
+           }
+          }
+         }
+        },
+        "example": {
+         "projects": [
+          {
+           "id": 4,
+           "organization_id": 2,
+           "organization": "Acme",
+           "name": "Pumps",
+           "slug": "acme-pumps",
+           "role": "admin"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Add a project",
+    "operationId": "addAProject",
+    "x-role": "admin",
+    "description": "It's added to the organization of the project named in `?project=`.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "slug": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "name": "Valves",
+        "slug": "acme-valves"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "$ref": "#/components/schemas/Project"
+          }
+         }
+        },
+        "example": {
+         "project": {
+          "id": 5,
+          "organization_id": 2,
+          "organization": "Acme",
+          "name": "Valves",
+          "slug": "acme-valves",
+          "role": "admin"
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The name or the slug is taken",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project}/name": {
+   "post": {
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Rename a project",
+    "operationId": "renameAProject",
+    "x-role": "admin",
+    "description": "`{project}` is the slug, which stays the same.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "name": "Big pumps"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "409": {
+      "description": "The name is taken",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project}": {
+   "delete": {
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Delete a project",
+    "operationId": "deleteAProject",
+    "x-role": "admin",
+    "description": "Its releases, keys, tokens, symbol files, issues and metrics go with it. This can't be undone.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "name": "project",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "409": {
+      "description": "It still has devices, or it's the organization's only project",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/members": {
+   "get": {
+    "tags": [
+     "Members and accounts"
+    ],
+    "summary": "List members",
+    "operationId": "listMembers",
+    "x-role": "admin",
+    "description": "Members belong to an organization: the one the project in `?project=` is in.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "organization": {
+           "type": "string"
+          },
+          "members": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Member"
+           }
+          }
+         }
+        },
+        "example": {
+         "organization": "Acme",
+         "members": [
+          {
+           "user_id": 12,
+           "username": "ana",
+           "role": "operator"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Members and accounts"
+    ],
+    "summary": "Add someone new",
+    "operationId": "addSomeoneNew",
+    "x-role": "admin",
+    "description": "Makes an account. `role` is `viewer`, `operator` or `admin`. They choose their own password when they first log in.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "username": {
+          "type": "string"
+         },
+         "role": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "username": "ana",
+        "role": "operator"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "member": {
+           "$ref": "#/components/schemas/Member"
+          },
+          "temporary_password": {
+           "type": "string"
+          }
+         }
+        },
+        "example": {
+         "member": {
+          "user_id": 12,
+          "username": "ana",
+          "role": "operator"
+         },
+         "temporary_password": "shown-only-this-once"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The username is taken",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/members/{id}/role": {
+   "post": {
+    "tags": [
+     "Members and accounts"
+    ],
+    "summary": "Set a member's role",
+    "operationId": "setAMemberRole",
+    "x-role": "admin",
+    "description": "A server administrator or a service token can also use this to add an account that's already in another organization.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "role": "viewer"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "403": {
+      "description": "A service token can't change a server administrator",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "It's the token's own account",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/members/{id}": {
+   "delete": {
+    "tags": [
+     "Members and accounts"
+    ],
+    "summary": "Remove a member",
+    "operationId": "removeAMember",
+    "x-role": "admin",
+    "description": "From this organization only. The account stays.",
+    "x-token": "service",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "403": {
+      "description": "A service token can't remove a server administrator",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "It's the token's own account",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/accounts": {
+   "get": {
+    "tags": [
+     "Members and accounts"
+    ],
+    "summary": "List every account",
+    "operationId": "listEveryAccount",
+    "x-role": "server",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "accounts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Account"
+           }
+          }
+         }
+        },
+        "example": {
+         "accounts": [
+          {
+           "id": 12,
+           "username": "ana",
+           "server_admin": false,
+           "created_at": "2026-12-17T01:30:00Z",
+           "last_login_at": "2026-12-17T01:30:00Z",
+           "disabled_at": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/accounts/{id}/disable": {
+   "post": {
+    "tags": [
+     "Members and accounts"
+    ],
+    "summary": "Disable an account",
+    "operationId": "disableAnAccount",
+    "x-role": "server",
+    "description": "It's logged out, and its API tokens stop.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "It's the token's own account, or the last server administrator",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices": {
+   "get": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "List devices",
+    "operationId": "listDevices",
+    "x-role": "viewer",
+    "description": "Up to 1,000, revoked ones too.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Device"
+           }
+          }
+         }
+        },
+        "example": {
+         "devices": [
+          {
+           "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+           "name": "pump 1",
+           "created_at": "2026-12-17T01:30:00Z",
+           "revoked_at": null,
+           "last_seen_at": "2026-12-17T01:30:00Z",
+           "fw_version": "1.4.0",
+           "hardware": "nrf52840dk/nrf52840",
+           "reset_reason": 1,
+           "last_message_id": 4711,
+           "cohort": "beta",
+           "serial": "PUMP-0001",
+           "enroll_key": "enroll-00000000000000000000000000000001",
+           "waiting": false,
+           "waiting_since": null,
+           "approved": true,
+           "online": true
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Add a device",
+    "operationId": "addADevice",
+    "x-role": "operator",
+    "description": "The answer holds the device's credentials. The private key is given only this once.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "name": "pump 1"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewDevice"
+        },
+        "example": {
+         "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+         "name": "pump 1",
+         "host": "fleet.example.com",
+         "port": 8443,
+         "mqtt_port": 8883,
+         "ca_der_base64": "MIIB…",
+         "device_cert_der_base64": "MIIB…",
+         "device_key_der_base64": "MHcC…"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/name": {
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Rename a device",
+    "operationId": "renameADevice",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "name": "pump 1"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/cohort": {
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Set a device's cohort",
+    "operationId": "setADeviceCohort",
+    "x-role": "operator",
+    "description": "An empty name takes it out of its cohort.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "cohort": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "cohort": "beta"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/approve": {
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Approve a device",
+    "operationId": "approveADevice",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Nothing waits for approval",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/decline": {
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Decline a device",
+    "operationId": "declineADevice",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Nothing waits for approval",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/revoke": {
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Revoke a device",
+    "operationId": "revokeADevice",
+    "x-role": "operator",
+    "description": "It's refused from its next message.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}": {
+   "delete": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Delete a revoked device",
+    "operationId": "deleteARevokedDevice",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "allow_enroll",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "`true` lets its serial number enroll again"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Revoke it first",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/blocked-serials": {
+   "get": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "List blocked serial numbers",
+    "operationId": "listBlockedSerialNumbers",
+    "x-role": "viewer",
+    "description": "Deleted devices that may not enroll again.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "blocked_serials": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/BlockedSerial"
+           }
+          }
+         }
+        },
+        "example": {
+         "blocked_serials": [
+          {
+           "id": 3,
+           "serial": "PUMP-0002",
+           "device_name": "pump 2",
+           "blocked_at": "2026-12-17T01:30:00Z",
+           "blocked_by": "ana"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/blocked-serials/{id}": {
+   "delete": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Allow a serial number again",
+    "operationId": "allowASerialNumberAgain",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/enrollment-keys": {
+   "get": {
+    "tags": [
+     "Enrollment keys"
+    ],
+    "summary": "List enrollment keys",
+    "operationId": "listEnrollmentKeys",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "enrollment_keys": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/EnrollmentKey"
+           }
+          }
+         }
+        },
+        "example": {
+         "enrollment_keys": [
+          {
+           "id": "enroll-00000000000000000000000000000001",
+           "name": "line 1",
+           "approve": false,
+           "created_at": "2026-12-17T01:30:00Z",
+           "created_by": "ana",
+           "revoked_at": null,
+           "devices": 250
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Enrollment keys"
+    ],
+    "summary": "Make an enrollment key",
+    "operationId": "makeAnEnrollmentKey",
+    "x-role": "operator",
+    "description": "`approve` makes each device wait for someone to approve it. The token is given only this once.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "approve": {
+          "type": "boolean"
+         }
+        }
+       },
+       "example": {
+        "name": "line 1",
+        "approve": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "approve": {
+           "type": "boolean"
+          },
+          "token": {
+           "type": "string"
+          },
+          "build_file": {
+           "type": "string"
+          }
+         }
+        },
+        "example": {
+         "id": "enroll-00000000000000000000000000000001",
+         "name": "line 1",
+         "approve": false,
+         "token": "tge_…",
+         "build_file": "CONFIG_TRACEGALE_…"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/enrollment-keys/{id}/revoke": {
+   "post": {
+    "tags": [
+     "Enrollment keys"
+    ],
+    "summary": "Revoke an enrollment key",
+    "operationId": "revokeAnEnrollmentKey",
+    "x-role": "operator",
+    "description": "Devices it enrolled keep working.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/releases": {
+   "get": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "List releases",
+    "operationId": "listReleases",
+    "x-role": "viewer",
+    "description": "The newest 200.",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "releases": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Release"
+           }
+          }
+         }
+        },
+        "example": {
+         "releases": [
+          {
+           "id": 7,
+           "hardware": "nrf52840dk/nrf52840",
+           "version": "1.4.0",
+           "size": 284512,
+           "signature": "ECDSA",
+           "note": "Fixes the cold start",
+           "uploaded_at": "2026-12-17T01:30:00Z",
+           "uploaded_by": "ana",
+           "signing_key_id": 1,
+           "signing_key": "product key",
+           "rollouts": 1,
+           "live_rollouts": 1,
+           "deploy_token_id": null,
+           "encrypted": false,
+           "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+           "signature_checked": true
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Upload a release",
+    "operationId": "uploadARelease",
+    "x-role": "operator",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "hardware",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The name devices report. Required"
+     },
+     {
+      "name": "note",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Up to 200 characters"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "description": "The signed image",
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "release": {
+           "$ref": "#/components/schemas/Release"
+          }
+         }
+        },
+        "example": {
+         "release": {
+          "id": 7,
+          "hardware": "nrf52840dk/nrf52840",
+          "version": "1.4.0",
+          "size": 284512,
+          "signature": "ECDSA",
+          "note": "Fixes the cold start",
+          "uploaded_at": "2026-12-17T01:30:00Z",
+          "uploaded_by": "ana",
+          "signing_key_id": 1,
+          "signing_key": "product key",
+          "rollouts": 1,
+          "live_rollouts": 1,
+          "deploy_token_id": null,
+          "encrypted": false,
+          "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+          "signature_checked": true
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "The same image was there already: `already_uploaded` is true",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "release": {
+           "$ref": "#/components/schemas/Release"
+          }
+         }
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Larger than the server's limit",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Not signed with a registered key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "507": {
+      "description": "The project's image quota is full",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/releases/{id}": {
+   "get": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Get a release and its rollouts",
+    "operationId": "getAReleaseAndItsRollouts",
+    "x-role": "viewer",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "release": {
+           "$ref": "#/components/schemas/Release"
+          },
+          "rollouts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Rollout"
+           }
+          }
+         }
+        },
+        "example": {
+         "release": {
+          "id": 7,
+          "hardware": "nrf52840dk/nrf52840",
+          "version": "1.4.0",
+          "size": 284512,
+          "signature": "ECDSA",
+          "note": "Fixes the cold start",
+          "uploaded_at": "2026-12-17T01:30:00Z",
+          "uploaded_by": "ana",
+          "signing_key_id": 1,
+          "signing_key": "product key",
+          "rollouts": 1,
+          "live_rollouts": 1,
+          "deploy_token_id": null,
+          "encrypted": false,
+          "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+          "signature_checked": true
+         },
+         "rollouts": [
+          {
+           "id": 5,
+           "release_id": 7,
+           "cohort": "beta",
+           "percent": 10,
+           "created_at": "2026-12-17T01:30:00Z",
+           "created_by": "ana",
+           "updated_at": "2026-12-17T01:30:00Z",
+           "ended_at": null,
+           "version": "1.4.0",
+           "hardware": "nrf52840dk/nrf52840",
+           "size": 284512,
+           "offered": 2,
+           "installed": 8,
+           "failed": 0,
+           "state": "running"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Delete a release",
+    "operationId": "deleteARelease",
+    "x-role": "operator",
+    "description": "A deploy token deletes only what it uploaded.",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "A rollout of it is running or paused",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts": {
+   "get": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "List rollouts",
+    "operationId": "listRollouts",
+    "x-role": "viewer",
+    "description": "The newest 200.",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollouts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Rollout"
+           }
+          }
+         }
+        },
+        "example": {
+         "rollouts": [
+          {
+           "id": 5,
+           "release_id": 7,
+           "cohort": "beta",
+           "percent": 10,
+           "created_at": "2026-12-17T01:30:00Z",
+           "created_by": "ana",
+           "updated_at": "2026-12-17T01:30:00Z",
+           "ended_at": null,
+           "version": "1.4.0",
+           "hardware": "nrf52840dk/nrf52840",
+           "size": 284512,
+           "offered": 2,
+           "installed": 8,
+           "failed": 0,
+           "state": "running"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Start a rollout",
+    "operationId": "startARollout",
+    "x-role": "operator",
+    "description": "An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort.",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "release_id": {
+          "type": "integer"
+         },
+         "cohort": {
+          "type": "string"
+         },
+         "percent": {
+          "type": "integer"
+         },
+         "replace": {
+          "type": "boolean"
+         }
+        }
+       },
+       "example": {
+        "release_id": 7,
+        "cohort": "beta",
+        "percent": 10,
+        "replace": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollout": {
+           "$ref": "#/components/schemas/Rollout"
+          },
+          "devices_reached": {
+           "type": "integer"
+          },
+          "devices_matching": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "rollout": {
+          "id": 5,
+          "release_id": 7,
+          "cohort": "beta",
+          "percent": 10,
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "ana",
+          "updated_at": "2026-12-17T01:30:00Z",
+          "ended_at": null,
+          "version": "1.4.0",
+          "hardware": "nrf52840dk/nrf52840",
+          "size": 284512,
+          "offered": 2,
+          "installed": 8,
+          "failed": 0,
+          "state": "running"
+         },
+         "devices_reached": 10,
+         "devices_matching": 96
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such release",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The release isn't signed with a registered key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts/{id}": {
+   "get": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Get a rollout and its devices",
+    "operationId": "getARolloutAndItsDevices",
+    "x-role": "viewer",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollout": {
+           "$ref": "#/components/schemas/Rollout"
+          },
+          "devices_reached": {
+           "type": "integer"
+          },
+          "devices_matching": {
+           "type": "integer"
+          },
+          "devices": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RolloutDevice"
+           }
+          }
+         }
+        },
+        "example": {
+         "rollout": {
+          "id": 5,
+          "release_id": 7,
+          "cohort": "beta",
+          "percent": 10,
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "ana",
+          "updated_at": "2026-12-17T01:30:00Z",
+          "ended_at": null,
+          "version": "1.4.0",
+          "hardware": "nrf52840dk/nrf52840",
+          "size": 284512,
+          "offered": 2,
+          "installed": 8,
+          "failed": 0,
+          "state": "running"
+         },
+         "devices_reached": 10,
+         "devices_matching": 96,
+         "devices": [
+          {
+           "rollout_id": 5,
+           "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+           "device_name": "pump 1",
+           "version": "1.4.0",
+           "offers": 1,
+           "failures": 0,
+           "last_outcome": 1,
+           "downloaded": 284512,
+           "size": 284512,
+           "offered_at": "2026-12-17T01:30:00Z",
+           "updated_at": "2026-12-17T01:30:00Z",
+           "state": "installed",
+           "last_outcome_name": "Installed"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts/{id}/percent": {
+   "post": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Change a rollout's percentage",
+    "operationId": "changeARolloutPercentage",
+    "x-role": "operator",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "percent": {
+          "type": "integer"
+         }
+        }
+       },
+       "example": {
+        "percent": 50
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollout": {
+           "$ref": "#/components/schemas/Rollout"
+          },
+          "devices_reached": {
+           "type": "integer"
+          },
+          "devices_matching": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "rollout": {
+          "id": 5,
+          "release_id": 7,
+          "cohort": "beta",
+          "percent": 10,
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "ana",
+          "updated_at": "2026-12-17T01:30:00Z",
+          "ended_at": null,
+          "version": "1.4.0",
+          "hardware": "nrf52840dk/nrf52840",
+          "size": 284512,
+          "offered": 2,
+          "installed": 8,
+          "failed": 0,
+          "state": "running"
+         },
+         "devices_reached": 10,
+         "devices_matching": 96
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "It has ended",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts/{id}/pause": {
+   "post": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Pause a rollout",
+    "operationId": "pauseARollout",
+    "x-role": "operator",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollout": {
+           "$ref": "#/components/schemas/Rollout"
+          },
+          "devices_reached": {
+           "type": "integer"
+          },
+          "devices_matching": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "rollout": {
+          "id": 5,
+          "release_id": 7,
+          "cohort": "beta",
+          "percent": 10,
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "ana",
+          "updated_at": "2026-12-17T01:30:00Z",
+          "ended_at": null,
+          "version": "1.4.0",
+          "hardware": "nrf52840dk/nrf52840",
+          "size": 284512,
+          "offered": 2,
+          "installed": 8,
+          "failed": 0,
+          "state": "paused"
+         },
+         "devices_reached": 10,
+         "devices_matching": 96
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Its state doesn't allow it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts/{id}/resume": {
+   "post": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Resume a rollout",
+    "operationId": "resumeARollout",
+    "x-role": "operator",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollout": {
+           "$ref": "#/components/schemas/Rollout"
+          },
+          "devices_reached": {
+           "type": "integer"
+          },
+          "devices_matching": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "rollout": {
+          "id": 5,
+          "release_id": 7,
+          "cohort": "beta",
+          "percent": 10,
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "ana",
+          "updated_at": "2026-12-17T01:30:00Z",
+          "ended_at": null,
+          "version": "1.4.0",
+          "hardware": "nrf52840dk/nrf52840",
+          "size": 284512,
+          "offered": 2,
+          "installed": 8,
+          "failed": 0,
+          "state": "running"
+         },
+         "devices_reached": 10,
+         "devices_matching": 96
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Its state doesn't allow it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts/{id}/abort": {
+   "post": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "End a rollout",
+    "operationId": "endARollout",
+    "x-role": "operator",
+    "description": "An ended rollout never starts again.",
+    "x-token": "deploy",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rollout": {
+           "$ref": "#/components/schemas/Rollout"
+          },
+          "devices_reached": {
+           "type": "integer"
+          },
+          "devices_matching": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "rollout": {
+          "id": 5,
+          "release_id": 7,
+          "cohort": "beta",
+          "percent": 10,
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "ana",
+          "updated_at": "2026-12-17T01:30:00Z",
+          "ended_at": "2026-12-17T01:30:00Z",
+          "version": "1.4.0",
+          "hardware": "nrf52840dk/nrf52840",
+          "size": 284512,
+          "offered": 2,
+          "installed": 8,
+          "failed": 0,
+          "state": "ended"
+         },
+         "devices_reached": 10,
+         "devices_matching": 96
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Its state doesn't allow it",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/signing-keys": {
+   "get": {
+    "tags": [
+     "Signing keys"
+    ],
+    "summary": "List signing keys",
+    "operationId": "listSigningKeys",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "signing_keys": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/SigningKey"
+           }
+          }
+         }
+        },
+        "example": {
+         "signing_keys": [
+          {
+           "id": 1,
+           "name": "product key",
+           "kind": "ECDSA P-256",
+           "key_id": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+           "created_at": "2026-12-17T01:30:00Z",
+           "created_by": "root",
+           "releases": 3
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Signing keys"
+    ],
+    "summary": "Register a signing key",
+    "operationId": "registerASigningKey",
+    "x-role": "admin",
+    "description": "Only the public half. Once a project has a key, it accepts only images signed with one.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "public_key": {
+          "type": "string"
+         }
+        }
+       },
+       "example": {
+        "name": "product key",
+        "public_key": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "signing_key": {
+           "$ref": "#/components/schemas/SigningKey"
+          },
+          "releases_checked": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "signing_key": {
+          "id": 1,
+          "name": "product key",
+          "kind": "ECDSA P-256",
+          "key_id": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "root",
+          "releases": 3
+         },
+         "releases_checked": 3
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The key is registered already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/signing-keys/{id}": {
+   "delete": {
+    "tags": [
+     "Signing keys"
+    ],
+    "summary": "Delete a signing key",
+    "operationId": "deleteASigningKey",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/deploy-tokens": {
+   "get": {
+    "tags": [
+     "Deploy tokens"
+    ],
+    "summary": "List deploy tokens",
+    "operationId": "listDeployTokens",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "deploy_tokens": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/DeployToken"
+           }
+          }
+         }
+        },
+        "example": {
+         "deploy_tokens": [
+          {
+           "id": 2,
+           "name": "CI",
+           "cohorts": [
+            "test-bench"
+           ],
+           "expires_at": "2027-12-17T01:30:00Z",
+           "created_at": "2026-12-17T01:30:00Z",
+           "created_by": "root",
+           "last_used_at": null,
+           "revoked_at": null,
+           "releases": 0
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Deploy tokens"
+    ],
+    "summary": "Make a deploy token",
+    "operationId": "makeADeployToken",
+    "x-role": "admin",
+    "description": "`days` is 30, 90, 180 or 365. The token is given only this once.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "cohorts": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "days": {
+          "type": "integer"
+         }
+        }
+       },
+       "example": {
+        "name": "CI",
+        "cohorts": [
+         "test-bench"
+        ],
+        "days": 365
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "deploy_token": {
+           "$ref": "#/components/schemas/DeployToken"
+          },
+          "token": {
+           "type": "string"
+          }
+         }
+        },
+        "example": {
+         "deploy_token": {
+          "id": 2,
+          "name": "CI",
+          "cohorts": [
+           "test-bench"
+          ],
+          "expires_at": "2027-12-17T01:30:00Z",
+          "created_at": "2026-12-17T01:30:00Z",
+          "created_by": "root",
+          "last_used_at": null,
+          "revoked_at": null,
+          "releases": 0
+         },
+         "token": "tgd_…"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/deploy-tokens/{id}/revoke": {
+   "post": {
+    "tags": [
+     "Deploy tokens"
+    ],
+    "summary": "Revoke a deploy token",
+    "operationId": "revokeADeployToken",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/issues": {
+   "get": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "List issues",
+    "operationId": "listIssues",
+    "x-role": "viewer",
+    "description": "Up to 200. An issue groups crashes with the same cause.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "issues": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Issue"
+           }
+          }
+         }
+        },
+        "example": {
+         "issues": [
+          {
+           "id": 9,
+           "title": "Bus fault in pump_start",
+           "reason": 25,
+           "target": 3,
+           "first_seen_at": "2026-12-17T01:30:00Z",
+           "last_seen_at": "2026-12-17T01:30:00Z",
+           "crash_count": 14,
+           "device_count": 3
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/issues/{id}": {
+   "get": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Get an issue and its crashes",
+    "operationId": "getAnIssueAndItsCrashes",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "issue": {
+           "$ref": "#/components/schemas/Issue"
+          },
+          "crashes": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Crash"
+           }
+          }
+         }
+        },
+        "example": {
+         "issue": {
+          "id": 9,
+          "title": "Bus fault in pump_start",
+          "reason": 25,
+          "target": 3,
+          "first_seen_at": "2026-12-17T01:30:00Z",
+          "last_seen_at": "2026-12-17T01:30:00Z",
+          "crash_count": 14,
+          "device_count": 3
+         },
+         "crashes": [
+          {
+           "id": 31,
+           "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+           "device_name": "pump 1",
+           "message_id": 4712,
+           "received_at": "2026-12-17T01:30:00Z",
+           "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+           "flags": 0,
+           "size": 4096,
+           "status": "waiting for symbols",
+           "attempts": 0,
+           "reason": 25,
+           "target": 3,
+           "error": null,
+           "issue_id": null,
+           "decoded_at": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/crashes": {
+   "get": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "List crashes",
+    "operationId": "listCrashes",
+    "x-role": "viewer",
+    "description": "Up to 200. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`.",
+    "parameters": [
+     {
+      "name": "undecoded",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "`true` for only those not decoded"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "crashes": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Crash"
+           }
+          }
+         }
+        },
+        "example": {
+         "crashes": [
+          {
+           "id": 31,
+           "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+           "device_name": "pump 1",
+           "message_id": 4712,
+           "received_at": "2026-12-17T01:30:00Z",
+           "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+           "flags": 0,
+           "size": 4096,
+           "status": "waiting for symbols",
+           "attempts": 0,
+           "reason": 25,
+           "target": 3,
+           "error": null,
+           "issue_id": null,
+           "decoded_at": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/crashes/{id}": {
+   "get": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Get a crash",
+    "operationId": "getACrash",
+    "x-role": "viewer",
+    "description": "A decoded crash also has `result`, with its threads and stacks.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Crash"
+        },
+        "example": {
+         "id": 31,
+         "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+         "device_name": "pump 1",
+         "message_id": 4712,
+         "received_at": "2026-12-17T01:30:00Z",
+         "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+         "flags": 0,
+         "size": 4096,
+         "status": "waiting for symbols",
+         "attempts": 0,
+         "reason": 25,
+         "target": 3,
+         "error": null,
+         "issue_id": null,
+         "decoded_at": null
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/crashes/{id}/coredump": {
+   "get": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Download a coredump",
+    "operationId": "downloadACoredump",
+    "x-role": "operator",
+    "description": "It can hold secrets from the device's memory, so each download is in the audit log.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/symbols": {
+   "get": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "List symbol files",
+    "operationId": "listSymbolFiles",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "symbol_files": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/SymbolFile"
+           }
+          }
+         }
+        },
+        "example": {
+         "symbol_files": [
+          {
+           "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+           "name": "zephyr.elf",
+           "size": 3145728,
+           "machine": "EM_ARM",
+           "uploaded_at": "2026-12-17T01:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Upload a symbol file",
+    "operationId": "uploadASymbolFile",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "What to call it"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "description": "The build's `zephyr.elf`",
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "symbol_file": {
+           "$ref": "#/components/schemas/SymbolFile"
+          },
+          "crashes_requeued": {
+           "type": "integer"
+          }
+         }
+        },
+        "example": {
+         "symbol_file": {
+          "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+          "name": "zephyr.elf",
+          "size": 3145728,
+          "machine": "EM_ARM",
+          "uploaded_at": "2026-12-17T01:30:00Z"
+         },
+         "crashes_requeued": 2
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "It was there already: `already_uploaded` is true",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "symbol_file": {
+           "$ref": "#/components/schemas/SymbolFile"
+          },
+          "crashes_requeued": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Another file has this build ID",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Larger than the server's limit",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/logs": {
+   "get": {
+    "tags": [
+     "Logs"
+    ],
+    "summary": "Search logs",
+    "operationId": "searchLogs",
+    "x-role": "viewer",
+    "description": "Newest first. `level` in a record is 1 for error, to 4 for debug. There's no `next` on the last page.",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Text in the message, ignoring case"
+     },
+     {
+      "name": "level",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "`error`, `warning`, `info` (the default) or `debug`: that level and more severe"
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "A device ID"
+     },
+     {
+      "name": "range",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "`1h`, `24h` (the default), `7d` or `14d`"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 100 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "records": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/LogRecord"
+           }
+          },
+          "next": {
+           "type": "string"
+          }
+         }
+        },
+        "example": {
+         "records": [
+          {
+           "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+           "device_name": "pump 1",
+           "at": "2026-12-17T01:30:00Z",
+           "at_known": true,
+           "received_at": "2026-12-17T01:30:00Z",
+           "boot": 12,
+           "seq": 340,
+           "level": 2,
+           "module": "pump",
+           "message": "pressure low: 12",
+           "fw_version": "1.4.0",
+           "message_id": 4713
+          }
+         ],
+         "next": "1797471000000000000.12.340.dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/metrics": {
+   "get": {
+    "tags": [
+     "Metrics"
+    ],
+    "summary": "List the fleet's metrics",
+    "operationId": "listTheFleetMetrics",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "metrics": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MetricName"
+           }
+          }
+         }
+        },
+        "example": {
+         "metrics": [
+          {
+           "name": "battery_mv",
+           "kind": "gauge"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/metrics/{kind}/{name}": {
+   "get": {
+    "tags": [
+     "Metrics"
+    ],
+    "summary": "Get a metric across the fleet",
+    "operationId": "getAMetricAcrossTheFleet",
+    "x-role": "viewer",
+    "description": "One row for each hour and firmware version.",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "range",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "`24h` (the default), `7d`, `30d`, `90d` or `1y`"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "kind": {
+           "type": "string"
+          },
+          "range": {
+           "type": "string"
+          },
+          "hours": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MetricHour"
+           }
+          }
+         }
+        },
+        "example": {
+         "name": "battery_mv",
+         "kind": "gauge",
+         "range": "24h",
+         "hours": [
+          {
+           "hour": "2026-12-17T01:30:00Z",
+           "fw_version": "1.4.0",
+           "n": 250,
+           "sum": 912500.0,
+           "min": 3300,
+           "max": 4100
+          }
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The kind isn't `gauge` or `counter`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/metrics": {
+   "get": {
+    "tags": [
+     "Metrics"
+    ],
+    "summary": "List a device's metrics",
+    "operationId": "listADeviceMetrics",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "range",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "`24h` (the default), `7d` or `30d`"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "range": {
+           "type": "string"
+          },
+          "metrics": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MetricName"
+           }
+          }
+         }
+        },
+        "example": {
+         "range": "24h",
+         "metrics": [
+          {
+           "name": "battery_mv",
+           "kind": "gauge"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/metrics/{kind}/{name}": {
+   "get": {
+    "tags": [
+     "Metrics"
+    ],
+    "summary": "Get a device's metric",
+    "operationId": "getADeviceMetric",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "range",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "`24h` (the default), `7d` or `30d`"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "kind": {
+           "type": "string"
+          },
+          "range": {
+           "type": "string"
+          },
+          "reports": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MetricReport"
+           }
+          }
+         }
+        },
+        "example": {
+         "name": "battery_mv",
+         "kind": "gauge",
+         "range": "24h",
+         "reports": [
+          {
+           "at": "2026-12-17T01:30:00Z",
+           "value": 3650,
+           "period_s": 3600,
+           "fw_version": "1.4.0"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/fleet/versions": {
+   "get": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "Count devices by firmware version",
+    "operationId": "countDevicesByFirmwareVersion",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "versions": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/FirmwareVersions"
+           }
+          }
+         }
+        },
+        "example": {
+         "versions": [
+          {
+           "fw_version": "1.4.0",
+           "hardware": "nrf52840dk/nrf52840",
+           "devices": 250,
+           "online": 241
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/audit": {
+   "get": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "Read the audit log",
+    "operationId": "readTheAuditLog",
+    "x-role": "admin",
+    "description": "Newest first. A server administrator gets every organization's.",
+    "parameters": [
+     {
+      "name": "user",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Only this account"
+     },
+     {
+      "name": "action",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Only this action, such as `device.revoke`"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 100 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "An event's `id`, for those older than it"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/AuditEvent"
+           }
+          }
+         }
+        },
+        "example": {
+         "events": [
+          {
+           "id": 900,
+           "at": "2026-12-17T01:30:00Z",
+           "user_id": null,
+           "username": "service token portal",
+           "via": "api",
+           "action": "organization.create",
+           "target": "Acme",
+           "detail": "with project acme-pumps",
+           "remote": "203.0.113.7",
+           "organization_id": null,
+           "project_id": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/server/metrics": {
+   "get": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "Read the server's own measurements",
+    "operationId": "readTheServerOwnMeasurements",
+    "x-role": "server",
+    "description": "In Prometheus' format.",
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "An account's API token, a service token or a deploy token"
+   }
+  },
+  "parameters": {
+   "project": {
+    "name": "project",
+    "in": "query",
+    "required": false,
+    "schema": {
+     "type": "string"
+    },
+    "description": "The project's slug. Needed unless the token's account can see only one project. A service token always needs it"
+   }
+  },
+  "responses": {
+   "Problem": {
+    "description": "400 what was sent is wrong, 401 the token isn't valid, 403 it may not do this, 503 the database isn't answering",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Organization": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "projects": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Project"
+      }
+     }
+    },
+    "example": {
+     "id": 2,
+     "name": "Acme",
+     "projects": [
+      {
+       "id": 4,
+       "organization_id": 2,
+       "organization": "Acme",
+       "name": "Pumps",
+       "slug": "acme-pumps",
+       "role": "admin"
+      }
+     ]
+    },
+    "required": [
+     "id",
+     "name",
+     "projects"
+    ]
+   },
+   "Project": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "organization_id": {
+      "type": "integer"
+     },
+     "organization": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "slug": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "id": 4,
+     "organization_id": 2,
+     "organization": "Acme",
+     "name": "Pumps",
+     "slug": "acme-pumps",
+     "role": "admin"
+    },
+    "required": [
+     "id",
+     "organization_id",
+     "organization",
+     "name",
+     "slug"
+    ]
+   },
+   "Member": {
+    "type": "object",
+    "properties": {
+     "user_id": {
+      "type": "integer"
+     },
+     "username": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "user_id": 12,
+     "username": "ana",
+     "role": "operator"
+    },
+    "required": [
+     "user_id",
+     "username",
+     "role"
+    ]
+   },
+   "Account": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "username": {
+      "type": "string"
+     },
+     "server_admin": {
+      "type": "boolean"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_login_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "disabled_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    },
+    "example": {
+     "id": 12,
+     "username": "ana",
+     "server_admin": false,
+     "created_at": "2026-12-17T01:30:00Z",
+     "last_login_at": "2026-12-17T01:30:00Z",
+     "disabled_at": null
+    },
+    "required": [
+     "id",
+     "username",
+     "server_admin",
+     "created_at",
+     "last_login_at",
+     "disabled_at"
+    ]
+   },
+   "Device": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "revoked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "last_seen_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "fw_version": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "hardware": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "reset_reason": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "last_message_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "cohort": {
+      "type": "string"
+     },
+     "serial": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "enroll_key": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "waiting": {
+      "type": "boolean"
+     },
+     "waiting_since": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "approved": {
+      "type": "boolean"
+     },
+     "online": {
+      "type": "boolean"
+     }
+    },
+    "example": {
+     "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+     "name": "pump 1",
+     "created_at": "2026-12-17T01:30:00Z",
+     "revoked_at": null,
+     "last_seen_at": "2026-12-17T01:30:00Z",
+     "fw_version": "1.4.0",
+     "hardware": "nrf52840dk/nrf52840",
+     "reset_reason": 1,
+     "last_message_id": 4711,
+     "cohort": "beta",
+     "serial": "PUMP-0001",
+     "enroll_key": "enroll-00000000000000000000000000000001",
+     "waiting": false,
+     "waiting_since": null,
+     "approved": true,
+     "online": true
+    },
+    "required": [
+     "id",
+     "name",
+     "created_at",
+     "revoked_at",
+     "last_seen_at",
+     "fw_version",
+     "hardware",
+     "reset_reason",
+     "last_message_id",
+     "cohort",
+     "serial",
+     "enroll_key",
+     "waiting",
+     "waiting_since",
+     "approved",
+     "online"
+    ]
+   },
+   "NewDevice": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "host": {
+      "type": "string"
+     },
+     "port": {
+      "type": "integer"
+     },
+     "mqtt_port": {
+      "type": "integer"
+     },
+     "ca_der_base64": {
+      "type": "string"
+     },
+     "device_cert_der_base64": {
+      "type": "string"
+     },
+     "device_key_der_base64": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+     "name": "pump 1",
+     "host": "fleet.example.com",
+     "port": 8443,
+     "mqtt_port": 8883,
+     "ca_der_base64": "MIIB…",
+     "device_cert_der_base64": "MIIB…",
+     "device_key_der_base64": "MHcC…"
+    },
+    "required": [
+     "id",
+     "name",
+     "host",
+     "port",
+     "mqtt_port",
+     "ca_der_base64",
+     "device_cert_der_base64",
+     "device_key_der_base64"
+    ]
+   },
+   "BlockedSerial": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "serial": {
+      "type": "string"
+     },
+     "device_name": {
+      "type": "string"
+     },
+     "blocked_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "blocked_by": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "id": 3,
+     "serial": "PUMP-0002",
+     "device_name": "pump 2",
+     "blocked_at": "2026-12-17T01:30:00Z",
+     "blocked_by": "ana"
+    },
+    "required": [
+     "id",
+     "serial",
+     "device_name",
+     "blocked_at",
+     "blocked_by"
+    ]
+   },
+   "EnrollmentKey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "approve": {
+      "type": "boolean"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "revoked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "devices": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "id": "enroll-00000000000000000000000000000001",
+     "name": "line 1",
+     "approve": false,
+     "created_at": "2026-12-17T01:30:00Z",
+     "created_by": "ana",
+     "revoked_at": null,
+     "devices": 250
+    },
+    "required": [
+     "id",
+     "name",
+     "approve",
+     "created_at",
+     "created_by",
+     "revoked_at",
+     "devices"
+    ]
+   },
+   "SigningKey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "releases": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "id": 1,
+     "name": "product key",
+     "kind": "ECDSA P-256",
+     "key_id": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+     "created_at": "2026-12-17T01:30:00Z",
+     "created_by": "root",
+     "releases": 3
+    },
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "key_id",
+     "created_at",
+     "created_by",
+     "releases"
+    ]
+   },
+   "Release": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "hardware": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "signature": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "uploaded_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "uploaded_by": {
+      "type": "string"
+     },
+     "signing_key_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "signing_key": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "rollouts": {
+      "type": "integer"
+     },
+     "live_rollouts": {
+      "type": "integer"
+     },
+     "deploy_token_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "encrypted": {
+      "type": "boolean"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "signature_checked": {
+      "type": "boolean"
+     }
+    },
+    "example": {
+     "id": 7,
+     "hardware": "nrf52840dk/nrf52840",
+     "version": "1.4.0",
+     "size": 284512,
+     "signature": "ECDSA",
+     "note": "Fixes the cold start",
+     "uploaded_at": "2026-12-17T01:30:00Z",
+     "uploaded_by": "ana",
+     "signing_key_id": 1,
+     "signing_key": "product key",
+     "rollouts": 1,
+     "live_rollouts": 1,
+     "deploy_token_id": null,
+     "encrypted": false,
+     "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
+     "signature_checked": true
+    },
+    "required": [
+     "id",
+     "hardware",
+     "version",
+     "size",
+     "signature",
+     "note",
+     "uploaded_at",
+     "uploaded_by",
+     "signing_key_id",
+     "signing_key",
+     "rollouts",
+     "live_rollouts",
+     "deploy_token_id",
+     "encrypted",
+     "sha256",
+     "signature_checked"
+    ]
+   },
+   "Rollout": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "release_id": {
+      "type": "integer"
+     },
+     "cohort": {
+      "type": "string"
+     },
+     "percent": {
+      "type": "integer"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "ended_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "version": {
+      "type": "string"
+     },
+     "hardware": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "offered": {
+      "type": "integer"
+     },
+     "installed": {
+      "type": "integer"
+     },
+     "failed": {
+      "type": "integer"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "id": 5,
+     "release_id": 7,
+     "cohort": "beta",
+     "percent": 10,
+     "created_at": "2026-12-17T01:30:00Z",
+     "created_by": "ana",
+     "updated_at": "2026-12-17T01:30:00Z",
+     "ended_at": null,
+     "version": "1.4.0",
+     "hardware": "nrf52840dk/nrf52840",
+     "size": 284512,
+     "offered": 2,
+     "installed": 8,
+     "failed": 0,
+     "state": "running"
+    },
+    "required": [
+     "id",
+     "release_id",
+     "cohort",
+     "percent",
+     "created_at",
+     "created_by",
+     "updated_at",
+     "ended_at",
+     "version",
+     "hardware",
+     "size",
+     "offered",
+     "installed",
+     "failed",
+     "state"
+    ]
+   },
+   "RolloutDevice": {
+    "type": "object",
+    "properties": {
+     "rollout_id": {
+      "type": "integer"
+     },
+     "device_id": {
+      "type": "string"
+     },
+     "device_name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "offers": {
+      "type": "integer"
+     },
+     "failures": {
+      "type": "integer"
+     },
+     "last_outcome": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "downloaded": {
+      "type": "integer"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "offered_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "state": {
+      "type": "string"
+     },
+     "last_outcome_name": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "rollout_id": 5,
+     "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+     "device_name": "pump 1",
+     "version": "1.4.0",
+     "offers": 1,
+     "failures": 0,
+     "last_outcome": 1,
+     "downloaded": 284512,
+     "size": 284512,
+     "offered_at": "2026-12-17T01:30:00Z",
+     "updated_at": "2026-12-17T01:30:00Z",
+     "state": "installed",
+     "last_outcome_name": "Installed"
+    },
+    "required": [
+     "rollout_id",
+     "device_id",
+     "device_name",
+     "version",
+     "offers",
+     "failures",
+     "last_outcome",
+     "downloaded",
+     "size",
+     "offered_at",
+     "updated_at",
+     "state",
+     "last_outcome_name"
+    ]
+   },
+   "DeployToken": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "cohorts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "last_used_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "revoked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "releases": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "id": 2,
+     "name": "CI",
+     "cohorts": [
+      "test-bench"
+     ],
+     "expires_at": "2027-12-17T01:30:00Z",
+     "created_at": "2026-12-17T01:30:00Z",
+     "created_by": "root",
+     "last_used_at": null,
+     "revoked_at": null,
+     "releases": 0
+    },
+    "required": [
+     "id",
+     "name",
+     "cohorts",
+     "expires_at",
+     "created_at",
+     "created_by",
+     "last_used_at",
+     "revoked_at",
+     "releases"
+    ]
+   },
+   "Issue": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "integer"
+     },
+     "target": {
+      "type": "integer"
+     },
+     "first_seen_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "last_seen_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "crash_count": {
+      "type": "integer"
+     },
+     "device_count": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "id": 9,
+     "title": "Bus fault in pump_start",
+     "reason": 25,
+     "target": 3,
+     "first_seen_at": "2026-12-17T01:30:00Z",
+     "last_seen_at": "2026-12-17T01:30:00Z",
+     "crash_count": 14,
+     "device_count": 3
+    },
+    "required": [
+     "id",
+     "title",
+     "reason",
+     "target",
+     "first_seen_at",
+     "last_seen_at",
+     "crash_count",
+     "device_count"
+    ]
+   },
+   "Crash": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "device_id": {
+      "type": "string"
+     },
+     "device_name": {
+      "type": "string"
+     },
+     "message_id": {
+      "type": "integer"
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "build_id": {
+      "type": "string"
+     },
+     "flags": {
+      "type": "integer"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "status": {
+      "type": "string"
+     },
+     "attempts": {
+      "type": "integer"
+     },
+     "reason": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "target": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "issue_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "decoded_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "result": {
+      "type": "object",
+      "description": "The decoded crash, once decoded"
+     }
+    },
+    "example": {
+     "id": 31,
+     "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+     "device_name": "pump 1",
+     "message_id": 4712,
+     "received_at": "2026-12-17T01:30:00Z",
+     "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+     "flags": 0,
+     "size": 4096,
+     "status": "waiting for symbols",
+     "attempts": 0,
+     "reason": 25,
+     "target": 3,
+     "error": null,
+     "issue_id": null,
+     "decoded_at": null
+    },
+    "required": [
+     "id",
+     "device_id",
+     "device_name",
+     "message_id",
+     "received_at",
+     "build_id",
+     "flags",
+     "size",
+     "status",
+     "attempts",
+     "reason",
+     "target",
+     "error",
+     "issue_id",
+     "decoded_at"
+    ]
+   },
+   "SymbolFile": {
+    "type": "object",
+    "properties": {
+     "build_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "machine": {
+      "type": "string"
+     },
+     "uploaded_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "example": {
+     "build_id": "5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819",
+     "name": "zephyr.elf",
+     "size": 3145728,
+     "machine": "EM_ARM",
+     "uploaded_at": "2026-12-17T01:30:00Z"
+    },
+    "required": [
+     "build_id",
+     "name",
+     "size",
+     "machine",
+     "uploaded_at"
+    ]
+   },
+   "LogRecord": {
+    "type": "object",
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "device_name": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "at_known": {
+      "type": "boolean"
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "boot": {
+      "type": "integer"
+     },
+     "seq": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "module": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "fw_version": {
+      "type": "string"
+     },
+     "message_id": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+     "device_name": "pump 1",
+     "at": "2026-12-17T01:30:00Z",
+     "at_known": true,
+     "received_at": "2026-12-17T01:30:00Z",
+     "boot": 12,
+     "seq": 340,
+     "level": 2,
+     "module": "pump",
+     "message": "pressure low: 12",
+     "fw_version": "1.4.0",
+     "message_id": 4713
+    },
+    "required": [
+     "device_id",
+     "device_name",
+     "at",
+     "at_known",
+     "received_at",
+     "boot",
+     "seq",
+     "level",
+     "module",
+     "message",
+     "fw_version",
+     "message_id"
+    ]
+   },
+   "MetricName": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "name": "battery_mv",
+     "kind": "gauge"
+    },
+    "required": [
+     "name",
+     "kind"
+    ]
+   },
+   "MetricHour": {
+    "type": "object",
+    "properties": {
+     "hour": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "fw_version": {
+      "type": "string"
+     },
+     "n": {
+      "type": "integer"
+     },
+     "sum": {
+      "type": "number"
+     },
+     "min": {
+      "type": "integer"
+     },
+     "max": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "hour": "2026-12-17T01:30:00Z",
+     "fw_version": "1.4.0",
+     "n": 250,
+     "sum": 912500.0,
+     "min": 3300,
+     "max": 4100
+    },
+    "required": [
+     "hour",
+     "fw_version",
+     "n",
+     "sum",
+     "min",
+     "max"
+    ]
+   },
+   "MetricReport": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "value": {
+      "type": "integer"
+     },
+     "period_s": {
+      "type": "integer"
+     },
+     "fw_version": {
+      "type": "string"
+     }
+    },
+    "example": {
+     "at": "2026-12-17T01:30:00Z",
+     "value": 3650,
+     "period_s": 3600,
+     "fw_version": "1.4.0"
+    },
+    "required": [
+     "at",
+     "value",
+     "period_s",
+     "fw_version"
+    ]
+   },
+   "AuditEvent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "user_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "username": {
+      "type": "string"
+     },
+     "via": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "remote": {
+      "type": "string"
+     },
+     "organization_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "project_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    },
+    "example": {
+     "id": 900,
+     "at": "2026-12-17T01:30:00Z",
+     "user_id": null,
+     "username": "service token portal",
+     "via": "api",
+     "action": "organization.create",
+     "target": "Acme",
+     "detail": "with project acme-pumps",
+     "remote": "203.0.113.7",
+     "organization_id": null,
+     "project_id": null
+    },
+    "required": [
+     "id",
+     "at",
+     "user_id",
+     "username",
+     "via",
+     "action",
+     "target",
+     "detail",
+     "remote",
+     "organization_id",
+     "project_id"
+    ]
+   },
+   "FirmwareVersions": {
+    "type": "object",
+    "properties": {
+     "fw_version": {
+      "type": "string"
+     },
+     "hardware": {
+      "type": "string"
+     },
+     "devices": {
+      "type": "integer"
+     },
+     "online": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "fw_version": "1.4.0",
+     "hardware": "nrf52840dk/nrf52840",
+     "devices": 250,
+     "online": 241
+    },
+    "required": [
+     "fw_version",
+     "hardware",
+     "devices",
+     "online"
+    ]
+   },
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string",
+      "description": "What went wrong, for a person"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "example": {
+     "error": "no such device"
+    }
+   }
+  }
+ }
+}
