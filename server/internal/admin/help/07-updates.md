@@ -142,7 +142,7 @@ Your CI can upload each build and roll it out to test devices by itself, with a 
 
 1. Put the test devices in a cohort of their own, such as `test-bench`.
 2. Give their bootloader a signing key of their own, and register its public half. Your CI signs with it, and your products' key stays offline.
-3. An administrator opens **Updates**, **Deploy tokens**, and chooses **New deploy token**.
+3. An administrator opens **Updates**, **Deploy tokens**, chooses **New deploy token**, and ticks the cohort. Only cohorts a device has are listed.
 4. Copy the token into your repository's secrets as `TRACEGALE_DEPLOY_TOKEN`. The page shows the other values, and the step to add to your workflow.
 
 ![A new deploy token's page, with the secrets and the workflow step.](images/deploy-token-created.png)

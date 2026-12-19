@@ -51,7 +51,8 @@ On the server, once:
 imgtool getpub -k bench-signing-key.pem -e pem
 ```
 
-3. **Make a deploy token** for that cohort, as an administrator, under **Updates**, **Deploy tokens**. It's shown once.
+3. **Make a deploy token** for that cohort, as an administrator, under **Updates**, **Deploy tokens**. Tick the cohort: the form lists only
+   cohorts a device has, so do step 1 first. It's shown once.
 
 In your firmware's repository on GitHub, under **Settings**, **Secrets and variables**, **Actions**:
 

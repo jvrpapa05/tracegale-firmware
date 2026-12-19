@@ -2853,7 +2853,7 @@
     "summary": "Make a deploy token",
     "operationId": "makeADeployToken",
     "x-role": "admin",
-    "description": "`days` is 30, 90, 180 or 365. The token is given only this once.",
+    "description": "Each cohort must be one a device in the project has, spelled exactly: otherwise the answer is 400, with `cohorts` listing the cohorts there are. `days` is 30, 90, 180 or 365. The token is given only this once.",
     "parameters": [
      {
       "$ref": "#/components/parameters/project"

@@ -1493,7 +1493,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acm
 
 `POST /api/v1/deploy-tokens`
 
-`days` is 30, 90, 180 or 365. The token is given only this once.
+Each cohort must be one a device in the project has, spelled exactly: otherwise the answer is 400, with `cohorts` listing the cohorts there are. `days` is 30, 90, 180 or 365. The token is given only this once.
 
 **Needs:** Administrator.
 

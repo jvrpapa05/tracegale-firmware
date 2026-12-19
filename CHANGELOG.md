@@ -4,6 +4,15 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.12 (2026-12-19)
+
+What to do to move from rc.11: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **A deploy token's cohorts are ticked, not typed.** The form lists the project's cohorts, each with its number of devices, so a
+  mistyped cohort can no longer make a token that reaches nothing. The server and the API refuse a cohort no device has, and the API's
+  answer lists the cohorts there are. Tokens made before keep working.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.11 (2026-12-17)
 
 What to do to move from rc.10: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

@@ -44,6 +44,17 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.11 to 1.0.0-rc.12
+
+**Firmware:** nothing to change or check.
+
+**Server:**
+
+- **A new deploy token needs a device in each of its cohorts.** Give a device its cohort first, on its page under **Settings**, then
+  tick the cohort when you make the token. A script that makes tokens through the API gets a 400 for a cohort no device has, with
+  `cohorts` listing the ones there are.
+- Deploy tokens you already have keep working, and nothing else changes.
+
 ## From 1.0.0-rc.10 to 1.0.0-rc.11
 
 **Firmware:** nothing to change or check.
