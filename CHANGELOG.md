@@ -4,6 +4,16 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.15 (2026-12-19)
+
+What to do to move from rc.14: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- Issues can be archived, and come back by themselves when a device crashes that way again. Unread issues are in bold.
+- The device list shows each device's cohort, and filters by it.
+- A rollout every device has installed is marked Complete, and keeps updating devices that join later.
+- Server administrators see the server's disk, database, last backup and load on the overview.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.14 (2026-12-19)
 
 What to do to move from rc.13: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

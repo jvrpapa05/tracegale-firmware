@@ -34,7 +34,12 @@ The **Overview** shows how your fleet is doing. Each number opens the list behin
 | **Symbol files** | Each build's ELF file, which decodes its crashes |
 | **Enrollment keys** | Let devices add themselves |
 | **Members** and **Audit log** | For administrators: who can log in, and who did what |
+| **Server** | For server administrators: the version, and updating it |
 | **Get started** | Connect your first device, with commands to copy |
+
+Server administrators also see a **Server** panel at the top of the Overview: free disk, the database's size, the last backup,
+devices online in every project, and the server's memory and CPU. A tile turns amber, then red, when it needs you, such as a
+disk nearly full or no backup in two days. Nobody else sees it.
 
 > [!TIP]
 > Press `/` to jump to the search box, which finds a device by name or ID. Your name, at the top right, opens your account, API tokens, the light or dark theme, and **Log out**.

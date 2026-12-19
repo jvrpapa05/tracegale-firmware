@@ -1554,6 +1554,8 @@ The answer is 204, with no body.
 |---|---|
 | `GET /api/v1/issues` | [List issues](#list-issues) |
 | `GET /api/v1/issues/{id}` | [Get an issue and its crashes](#get-an-issue-and-its-crashes) |
+| `POST /api/v1/issues/{id}/archive` | [Archive an issue](#archive-an-issue) |
+| `POST /api/v1/issues/{id}/unarchive` | [Bring back an archived issue](#bring-back-an-archived-issue) |
 | `GET /api/v1/crashes` | [List crashes](#list-crashes) |
 | `GET /api/v1/crashes/{id}` | [Get a crash](#get-a-crash) |
 | `GET /api/v1/crashes/{id}/coredump` | [Download a coredump](#download-a-coredump) |
@@ -1567,6 +1569,10 @@ The answer is 204, with no body.
 Up to 200. An issue groups crashes with the same cause.
 
 **Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `archived` | true lists the archived issues instead of the open ones. |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues?project=acme-pumps"
@@ -1638,6 +1644,78 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>?project=acme-
       "decoded_at": null
     }
   ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Archive an issue
+
+`POST /api/v1/issues/{id}/archive`
+
+The issue leaves the open issues. It comes back by itself if a device crashes that way again, with reopened_at set. Archiving an archived issue changes nothing.
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/archive?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 9,
+  "title": "Bus fault in pump_start",
+  "reason": 25,
+  "target": 3,
+  "first_seen_at": "2026-12-17T01:30:00Z",
+  "last_seen_at": "2026-12-17T01:30:00Z",
+  "crash_count": 14,
+  "device_count": 3,
+  "unread": false,
+  "archived_at": "2026-12-19T09:00:00Z",
+  "archived_by": "ana"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Bring back an archived issue
+
+`POST /api/v1/issues/{id}/unarchive`
+
+The issue is open again. Bringing back an open issue changes nothing.
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/unarchive?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 9,
+  "title": "Bus fault in pump_start",
+  "reason": 25,
+  "target": 3,
+  "first_seen_at": "2026-12-17T01:30:00Z",
+  "last_seen_at": "2026-12-17T01:30:00Z",
+  "crash_count": 14,
+  "device_count": 3,
+  "unread": false
 }
 ```
 

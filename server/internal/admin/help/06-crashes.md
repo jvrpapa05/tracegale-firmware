@@ -17,6 +17,20 @@ Open one to see how many devices it affects, and since when.
 
 ![The builds an issue occurs in.](images/issue-builds.png)
 
+## New and dealt with
+
+An issue with crashes you haven't read is **in bold**, with a dot, and the sidebar counts them. Opening it reads it; **Mark as
+unread** on its page makes it bold again, for later. **Mark all as read** reads them all. Each person's reading is their own.
+
+When an issue is dealt with, such as when a release fixes it, tick it and choose **Archive the ticked issues**, or open it and choose
+**Archive**. It moves to the **Archived** tab, so the open issues show what still needs you. Operators and administrators can archive.
+
+If a device crashes that way again, the issue comes back by itself, marked **Came back**, and in bold again. Check its **Builds**:
+the fix may have missed a case.
+
+> [!TIP]
+> To bring back an archived issue by hand, open it and choose **Bring back**.
+
 ## A crash's backtrace
 
 The functions that were running, newest first. **Your own code is in bold**, with a blue edge. Zephyr's and other modules' code is dimmed.

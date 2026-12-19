@@ -69,6 +69,9 @@ A cohort is a named group of devices, such as `beta`. Open a device, enter a nam
 
 ![A device's page. Its cohort is set in the outlined box.](images/device-cohort.png)
 
+**Devices** shows each device's cohort. Click one to list only that cohort, with how many are online: a quick way to check a
+rollout reached the devices you meant. **None** lists the devices in no cohort.
+
 ## Start a rollout
 
 1. On **Updates**, choose **Start a rollout**, then the release.
@@ -143,6 +146,11 @@ A newer rollout of the same hardware to the same cohort is at 100%. A device is 
 | **End rollout** | It stops for good, after you confirm |
 
 ![Ending a rollout, and what that does.](images/rollout-abort.png)
+
+### When every device has it
+
+Once every device a rollout reaches runs its version, it's marked **Complete**, and moves under **Complete** on **Updates**.
+There's no need to end it: it sends nothing more, and it still updates a device that joins its cohort or comes back online.
 
 ### When a release turns out bad
 

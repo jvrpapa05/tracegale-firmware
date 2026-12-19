@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.14 to 1.0.0-rc.15
+
+**Firmware:** nothing to change or check.
+
+**Server:** the database moves to version 18, by itself when the server starts. The overview's **Last backup** fills in
+with the first backup taken after the upgrade. Every issue there is counts as read for every
+account, so the list isn't all bold the first time. Nothing is archived until someone archives it.
+
 ## From 1.0.0-rc.13 to 1.0.0-rc.14
 
 **Firmware:** nothing to change or check.

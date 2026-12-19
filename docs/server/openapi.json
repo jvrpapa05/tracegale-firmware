@@ -2983,6 +2983,16 @@
     "description": "Up to 200. An issue groups crashes with the same cause.",
     "parameters": [
      {
+      "name": "archived",
+      "in": "query",
+      "required": false,
+      "description": "true lists the archived issues instead of the open ones.",
+      "schema": {
+       "type": "boolean",
+       "default": false
+      }
+     },
+     {
       "$ref": "#/components/parameters/project"
      }
     ],
@@ -3095,6 +3105,128 @@
            "decoded_at": null
           }
          ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/issues/{id}/archive": {
+   "post": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Archive an issue",
+    "description": "The issue leaves the open issues. It comes back by itself if a device crashes that way again, with reopened_at set. Archiving an archived issue changes nothing.",
+    "operationId": "archiveAnIssue",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The issue as it is now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Issue"
+        },
+        "example": {
+         "id": 9,
+         "title": "Bus fault in pump_start",
+         "reason": 25,
+         "target": 3,
+         "first_seen_at": "2026-12-17T01:30:00Z",
+         "last_seen_at": "2026-12-17T01:30:00Z",
+         "crash_count": 14,
+         "device_count": 3,
+         "unread": false,
+         "archived_at": "2026-12-19T09:00:00Z",
+         "archived_by": "ana"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/issues/{id}/unarchive": {
+   "post": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Bring back an archived issue",
+    "description": "The issue is open again. Bringing back an open issue changes nothing.",
+    "operationId": "bringBackAnArchivedIssue",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The issue as it is now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Issue"
+        },
+        "example": {
+         "id": 9,
+         "title": "Bus fault in pump_start",
+         "reason": 25,
+         "target": 3,
+         "first_seen_at": "2026-12-17T01:30:00Z",
+         "last_seen_at": "2026-12-17T01:30:00Z",
+         "crash_count": 14,
+         "device_count": 3,
+         "unread": false
         }
        }
       }
@@ -4727,6 +4859,18 @@
      "overtaken": {
       "type": "boolean",
       "description": "It hasn't ended, but can't reach any device: a newer running rollout of the same hardware to the same cohort is at 100%, and a device is always offered the newest that matches."
+     },
+     "reaching": {
+      "type": "integer",
+      "description": "How many devices the rollout reaches now: its hardware, its cohort, within its percentage, and not revoked. 0 for an ended rollout."
+     },
+     "on_version": {
+      "type": "integer",
+      "description": "How many of those run the rollout's version. 0 for an ended rollout."
+     },
+     "complete": {
+      "type": "boolean",
+      "description": "Every device the rollout reaches runs its version. It still offers the release to a device that joins its cohort or comes back online."
      }
     },
     "example": {
@@ -4746,7 +4890,10 @@
      "installed": 8,
      "failed": 0,
      "state": "running",
-     "overtaken": false
+     "overtaken": false,
+     "reaching": 12,
+     "on_version": 12,
+     "complete": true
     },
     "required": [
      "id",
@@ -4765,7 +4912,10 @@
      "failed",
      "state",
      "via",
-     "overtaken"
+     "overtaken",
+     "reaching",
+     "on_version",
+     "complete"
     ]
    },
    "RolloutDevice": {
@@ -4944,6 +5094,24 @@
      },
      "device_count": {
       "type": "integer"
+     },
+     "archived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the issue was archived. Absent while it's open."
+     },
+     "archived_by": {
+      "type": "string",
+      "description": "Who archived it. Absent while it's open."
+     },
+     "reopened_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When a crash brought the archived issue back. Absent unless it came back and wasn't archived again since."
+     },
+     "unread": {
+      "type": "boolean",
+      "description": "Whether the account asking hasn't read the issue since its last crash. Always false for a token that isn't an account's."
      }
     },
     "example": {
@@ -4954,7 +5122,8 @@
      "first_seen_at": "2026-12-17T01:30:00Z",
      "last_seen_at": "2026-12-17T01:30:00Z",
      "crash_count": 14,
-     "device_count": 3
+     "device_count": 3,
+     "unread": true
     },
     "required": [
      "id",
@@ -4964,7 +5133,8 @@
      "first_seen_at",
      "last_seen_at",
      "crash_count",
-     "device_count"
+     "device_count",
+     "unread"
     ]
    },
    "Crash": {
