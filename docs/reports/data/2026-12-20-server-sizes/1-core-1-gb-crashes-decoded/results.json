@@ -1,0 +1,220 @@
+{
+ "cores": 1,
+ "memory_gb": 1,
+ "swap_gb": 0,
+ "serial_build": true,
+ "crashes_decoded": true,
+ "started": "2026-12-19T18:56:48Z",
+ "phases": {
+  "build init": {
+   "seconds": 72.7,
+   "peak_mb": 589,
+   "peak_anon_mb": 533,
+   "end_mb": 124,
+   "oom_kills": 0,
+   "cpu_seconds": 67.4,
+   "cpu_share": 0.93,
+   "ok": true
+  },
+  "build broker": {
+   "seconds": 5.3,
+   "peak_mb": 199,
+   "peak_anon_mb": 110,
+   "end_mb": 140,
+   "oom_kills": 0,
+   "cpu_seconds": 1.7,
+   "cpu_share": 0.31,
+   "ok": true
+  },
+  "build db": {
+   "seconds": 10.0,
+   "peak_mb": 213,
+   "peak_anon_mb": 137,
+   "end_mb": 155,
+   "oom_kills": 0,
+   "cpu_seconds": 4.6,
+   "cpu_share": 0.46,
+   "ok": true
+  },
+  "build decoder": {
+   "seconds": 76.4,
+   "peak_mb": 810,
+   "peak_anon_mb": 699,
+   "end_mb": 237,
+   "oom_kills": 0,
+   "cpu_seconds": 74.1,
+   "cpu_share": 0.97,
+   "ok": true
+  },
+  "build server": {
+   "seconds": 0.2,
+   "peak_mb": 238,
+   "peak_anon_mb": 115,
+   "end_mb": 237,
+   "oom_kills": 0,
+   "cpu_seconds": 0.1,
+   "cpu_share": 0.42,
+   "ok": true
+  },
+  "build nginx": {
+   "seconds": 9.2,
+   "peak_mb": 311,
+   "peak_anon_mb": 176,
+   "end_mb": 255,
+   "oom_kills": 0,
+   "cpu_seconds": 2.9,
+   "cpu_share": 0.31,
+   "ok": true
+  },
+  "build backup": {
+   "seconds": 0.4,
+   "peak_mb": 256,
+   "peak_anon_mb": 124,
+   "end_mb": 256,
+   "oom_kills": 0,
+   "cpu_seconds": 0.3,
+   "cpu_share": 0.74,
+   "ok": true
+  },
+  "e2e": {
+   "seconds": 159.7,
+   "peak_mb": 568,
+   "peak_anon_mb": 331,
+   "end_mb": 323,
+   "oom_kills": 0,
+   "cpu_seconds": 17.1,
+   "cpu_share": 0.11,
+   "ok": true,
+   "checks": 48
+  },
+  "load_up": {
+   "seconds": 45.2,
+   "peak_mb": 538,
+   "peak_anon_mb": 248,
+   "end_mb": 519,
+   "oom_kills": 0,
+   "cpu_seconds": 5.2,
+   "cpu_share": 0.11
+  },
+  "provision_10000": {
+   "seconds": 21.3,
+   "peak_mb": 542,
+   "peak_anon_mb": 304,
+   "end_mb": 490,
+   "oom_kills": 0,
+   "cpu_seconds": 21.3,
+   "cpu_share": 1.0
+  }
+ },
+ "load": [
+  {
+   "devices": 10000,
+   "spread": "120s",
+   "retries": 0,
+   "seconds": 120.2,
+   "peak_mb": 518,
+   "peak_anon_mb": 273,
+   "end_mb": 472,
+   "oom_kills": 0,
+   "cpu_seconds": 36.9,
+   "cpu_share": 0.31,
+   "ok": true,
+   "summary": {
+    "devices": 10000,
+    "spread": "2m0s",
+    "seconds": 120.058417449,
+    "outcomes": {
+     "ok": 10000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 97.974869,
+     "p50": 29.40891,
+     "p95": 51.972167,
+     "p99": 53.949251
+    },
+    "checked_in_after_s": {
+     "max": 120.058411858,
+     "p50": 60.058189525,
+     "p95": 114.058370272,
+     "p99": 118.858928311
+    },
+    "checkins_per_second": 83.29278539964041
+   }
+  },
+  {
+   "devices": 10000,
+   "spread": "30s",
+   "retries": 0,
+   "seconds": 30.2,
+   "peak_mb": 483,
+   "peak_anon_mb": 230,
+   "end_mb": 463,
+   "oom_kills": 0,
+   "cpu_seconds": 21.3,
+   "cpu_share": 0.71,
+   "ok": true,
+   "summary": {
+    "devices": 10000,
+    "spread": "30s",
+    "seconds": 30.079839841,
+    "outcomes": {
+     "ok": 10000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 144.242998,
+     "p50": 31.18857,
+     "p95": 53.893959,
+     "p99": 80.895485
+    },
+    "checked_in_after_s": {
+     "max": 30.079835731,
+     "p50": 15.080246811,
+     "p95": 28.591397627,
+     "p99": 29.779853127
+    },
+    "checkins_per_second": 332.44857861143294
+   }
+  },
+  {
+   "devices": 10000,
+   "spread": "30s",
+   "retries": 5,
+   "seconds": 30.3,
+   "peak_mb": 489,
+   "peak_anon_mb": 232,
+   "end_mb": 468,
+   "oom_kills": 0,
+   "cpu_seconds": 21.5,
+   "cpu_share": 0.71,
+   "ok": true,
+   "summary": {
+    "devices": 10000,
+    "spread": "30s",
+    "seconds": 30.081698463,
+    "outcomes": {
+     "ok": 10000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 123.230167,
+     "p50": 31.096448,
+     "p95": 53.650964,
+     "p99": 72.237382
+    },
+    "checked_in_after_s": {
+     "max": 30.081693363,
+     "p50": 15.081708734,
+     "p95": 28.581977655,
+     "p99": 29.781582676
+    },
+    "checkins_per_second": 332.42803800788835
+   }
+  }
+ ],
+ "docker_alone_mb": 25,
+ "idle_mb": 498,
+ "idle_after_10000_mb": 464,
+ "database_mb": 29
+}

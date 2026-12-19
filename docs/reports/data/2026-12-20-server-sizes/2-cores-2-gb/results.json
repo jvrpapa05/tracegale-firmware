@@ -1,0 +1,278 @@
+{
+ "cores": 2,
+ "memory_gb": 2,
+ "swap_gb": 0,
+ "serial_build": false,
+ "started": "2026-12-19T17:56:29Z",
+ "phases": {
+  "build all": {
+   "seconds": 94.3,
+   "peak_mb": 1112,
+   "peak_anon_mb": 1028,
+   "end_mb": 267,
+   "oom_kills": 0,
+   "cpu_seconds": 156.6,
+   "cpu_share": 0.83,
+   "ok": true
+  },
+  "e2e": {
+   "seconds": 99.8,
+   "peak_mb": 513,
+   "peak_anon_mb": 312,
+   "end_mb": 305,
+   "oom_kills": 0,
+   "cpu_seconds": 10.9,
+   "cpu_share": 0.05,
+   "ok": true,
+   "checks": 36
+  },
+  "load_up": {
+   "seconds": 43.8,
+   "peak_mb": 504,
+   "peak_anon_mb": 304,
+   "end_mb": 503,
+   "oom_kills": 0,
+   "cpu_seconds": 4.9,
+   "cpu_share": 0.06
+  },
+  "provision_10000": {
+   "seconds": 10.6,
+   "peak_mb": 531,
+   "peak_anon_mb": 323,
+   "end_mb": 470,
+   "oom_kills": 0,
+   "cpu_seconds": 21.2,
+   "cpu_share": 1.0
+  },
+  "provision_100000": {
+   "seconds": 92.8,
+   "peak_mb": 516,
+   "peak_anon_mb": 251,
+   "end_mb": 498,
+   "oom_kills": 0,
+   "cpu_seconds": 185.5,
+   "cpu_share": 1.0
+  }
+ },
+ "load": [
+  {
+   "devices": 10000,
+   "spread": "120s",
+   "retries": 0,
+   "seconds": 120.2,
+   "peak_mb": 493,
+   "peak_anon_mb": 281,
+   "end_mb": 468,
+   "oom_kills": 0,
+   "cpu_seconds": 37.7,
+   "cpu_share": 0.16,
+   "ok": true,
+   "summary": {
+    "devices": 10000,
+    "spread": "2m0s",
+    "seconds": 120.080993771,
+    "outcomes": {
+     "ok": 10000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 55.386646,
+     "p50": 29.77954,
+     "p95": 51.905227,
+     "p99": 54.335042
+    },
+    "checked_in_after_s": {
+     "max": 120.080986571,
+     "p50": 60.081606165,
+     "p95": 114.081482024,
+     "p99": 118.881596415
+    },
+    "checkins_per_second": 83.27712559633261
+   }
+  },
+  {
+   "devices": 10000,
+   "spread": "30s",
+   "retries": 0,
+   "seconds": 30.2,
+   "peak_mb": 480,
+   "peak_anon_mb": 258,
+   "end_mb": 444,
+   "oom_kills": 0,
+   "cpu_seconds": 22.1,
+   "cpu_share": 0.36,
+   "ok": true,
+   "summary": {
+    "devices": 10000,
+    "spread": "30s",
+    "seconds": 30.090117637,
+    "outcomes": {
+     "ok": 10000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 69.027172,
+     "p50": 29.595346,
+     "p95": 52.045911,
+     "p99": 54.23005
+    },
+    "checked_in_after_s": {
+     "max": 30.090113047,
+     "p50": 15.089651146,
+     "p95": 28.589425074,
+     "p99": 29.789894664
+    },
+    "checkins_per_second": 332.3350250948705
+   }
+  },
+  {
+   "devices": 10000,
+   "spread": "30s",
+   "retries": 5,
+   "seconds": 30.2,
+   "peak_mb": 459,
+   "peak_anon_mb": 233,
+   "end_mb": 448,
+   "oom_kills": 0,
+   "cpu_seconds": 22.3,
+   "cpu_share": 0.37,
+   "ok": true,
+   "summary": {
+    "devices": 10000,
+    "spread": "30s",
+    "seconds": 30.07646349,
+    "outcomes": {
+     "ok": 10000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 58.567567,
+     "p50": 29.684598,
+     "p95": 52.183193,
+     "p99": 54.255121
+    },
+    "checked_in_after_s": {
+     "max": 30.076458799,
+     "p50": 15.077922622,
+     "p95": 28.577212719,
+     "p99": 29.776145525
+    },
+    "checkins_per_second": 332.48589892641
+   }
+  },
+  {
+   "devices": 100000,
+   "spread": "120s",
+   "retries": 0,
+   "seconds": 121.9,
+   "peak_mb": 616,
+   "peak_anon_mb": 298,
+   "end_mb": 592,
+   "oom_kills": 0,
+   "cpu_seconds": 181.6,
+   "cpu_share": 0.74,
+   "ok": true,
+   "summary": {
+    "devices": 100000,
+    "spread": "2m0s",
+    "seconds": 120.095833872,
+    "outcomes": {
+     "ok": 100000
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 147.357817,
+     "p50": 30.787902,
+     "p95": 53.421932,
+     "p99": 62.384234
+    },
+    "checked_in_after_s": {
+     "max": 120.095827792,
+     "p50": 60.10091103,
+     "p95": 114.098478244,
+     "p99": 118.897883272
+    },
+    "checkins_per_second": 832.6683513982804
+   }
+  },
+  {
+   "devices": 100000,
+   "spread": "30s",
+   "retries": 0,
+   "seconds": 70.4,
+   "peak_mb": 653,
+   "peak_anon_mb": 321,
+   "end_mb": 613,
+   "oom_kills": 0,
+   "cpu_seconds": 124.7,
+   "cpu_share": 0.89,
+   "ok": true,
+   "summary": {
+    "devices": 100000,
+    "spread": "30s",
+    "seconds": 68.87729331,
+    "outcomes": {
+     "connect: reset": 20400,
+     "connect: timed out": 11079,
+     "ok": 68521,
+     "started over a second late, held back by -max-open": 64930
+    },
+    "retries": 0,
+    "hello_ms": {
+     "max": 30027.676811,
+     "p50": 4738.390255,
+     "p95": 21158.867139,
+     "p99": 24640.618192
+    },
+    "checked_in_after_s": {
+     "max": 68.87728673,
+     "p50": 31.329921759,
+     "p95": 59.432340776,
+     "p99": 61.736866038
+    },
+    "checkins_per_second": 994.827129626067
+   }
+  },
+  {
+   "devices": 100000,
+   "spread": "30s",
+   "retries": 5,
+   "seconds": 132.5,
+   "peak_mb": 633,
+   "peak_anon_mb": 298,
+   "end_mb": 602,
+   "oom_kills": 0,
+   "cpu_seconds": 187.0,
+   "cpu_share": 0.71,
+   "ok": true,
+   "summary": {
+    "devices": 100000,
+    "spread": "30s",
+    "seconds": 130.89452746,
+    "outcomes": {
+     "ok": 100000,
+     "started over a second late, held back by -max-open": 61515
+    },
+    "retries": 31723,
+    "hello_ms": {
+     "max": 30000.819277,
+     "p50": 3791.389675,
+     "p95": 17842.444216,
+     "p99": 24424.411325
+    },
+    "checked_in_after_s": {
+     "max": 130.89451899,
+     "p50": 45.403957057,
+     "p95": 102.445945859,
+     "p99": 116.845230949
+    },
+    "checkins_per_second": 763.9738798901195
+   }
+  }
+ ],
+ "docker_alone_mb": 28,
+ "idle_mb": 485,
+ "idle_after_10000_mb": 445,
+ "idle_after_100000_mb": 599,
+ "database_mb": 199
+}

@@ -11,20 +11,25 @@ You need Docker with Compose, and nothing else. The first start makes the server
 
 | Fleet | CPU | Memory | Disk |
 |---|---|---|---|
-| A trial, with a few devices | 1 core | 1 GB, plus 2 GB of swap | 10 GB |
-| **Up to a few thousand devices: recommended** | **2 cores** | **2 GB** | **20 GB SSD** |
-| About 100,000 devices | 8 cores | 8 GB | 100 GB SSD or more |
+| Up to 10,000 devices | 1 core | 1 GB | 20 GB |
+| **Up to 100,000 devices: recommended** | **2 cores** | **2 GB** | **100 GB SSD** |
+| 100,000 devices that must all be back quickly after an outage | 4 cores | 4 GB | 100 GB SSD |
 
-> [!IMPORTANT]
-> **These are estimates, not tested minimums.** They come from measurements on larger machines. Use x86-64: Arm servers, such as a
-> Raspberry Pi, are untested.
+These were measured, on small machines made with the kernel's own limits and no swap, with Docker and every part of the
+server counted: [the report](../reports/2026-12-20-server-sizes.md). Use x86-64: Arm servers, such as a Raspberry Pi, are
+untested.
 
-| What | Measured |
+| Machine | What it did |
 |---|---|
-| **At rest** | About 171 MB of memory for the whole stack, and 3% of one core, with 2 devices (2026-12-16) |
-| **Peaks** | Decoding a crash can take 768 MB. Installing and upgrading build the server's images on the machine |
-| **A whole fleet reconnecting** | 100,000 devices back in 30 seconds took about 6 CPU threads and 480 MB, in [the load test](../reports/2026-11-15-load-100k.md). With fewer cores, some are told to try again 30 seconds later |
+| **1 core, 1 GB** | Installed, and passed every end-to-end check, decoding real crashes too. 10,000 devices checked in within 30 seconds, 99% answered within 157 ms. A fleet of 100,000 coming back after an outage was all back within 4 minutes, with devices trying again as firmware does |
+| **2 cores, 2 GB** | 100,000 devices checking in over 2 minutes were all answered, 99% within 62 ms. After an outage, all 100,000 were back within 2 minutes 11 seconds |
+| **4 cores, 4 GB** | After an outage, 90% of 100,000 devices got in at their first try, and all within 1 minute 50 seconds |
+| **Memory** | The stack at rest: about 400 to 500 MB with the file cache, of which about 300 MB is its programs' own. Docker alone: under 30 MB |
 | **Disk** | Metrics from 100,000 devices checking in hourly take about 55 GB for 30 days. Logs, images, symbol files and backups add to that |
+
+> [!NOTE]
+> **The images are built one at a time.** All at once, as `docker compose up` alone does, they need more than 1 GB, and on a
+> 1 GB machine without swap the kernel stops Docker itself. `upgrade.sh` and the steps below build them one at a time.
 
 ## Start
 <!-- icon: lucide/play -->
@@ -32,9 +37,13 @@ You need Docker with Compose, and nothing else. The first start makes the server
 
 ```sh
 cd server
+docker compose config --services | xargs -r -n 1 docker compose build
 TRACEGALE_SERVER_NAMES=fleet.example.com docker compose up -d
 docker compose exec server /tracegale setup-code
 ```
+
+The second line builds the images one at a time. `docker compose up` would build them all at once, which needs more than
+1 GB of memory: on a 1 GB machine without swap, the kernel then stops Docker itself.
 
 Then open `https://localhost:8444` and create the first account with that code. It works once, for an hour.
 
@@ -457,6 +466,7 @@ Put them in `server/.env`, then run `docker compose up -d`.
 | `TRACEGALE_MQTT_PORT` | `8883` | Port for devices, over MQTT. Docker's port syntax, so `127.0.0.1:8883` keeps it on this machine. The web app shows it in provisioning commands and enrollment build files, so behind a proxy that uses another port, set the port devices reach |
 | `TRACEGALE_ADMIN_PORT` | `8444` | Port for administrators |
 | `TRACEGALE_ADMIN_BIND` | `127.0.0.1` | Address the admin port listens on |
+| `TRACEGALE_NGINX_WORKERS` | `auto`, one per CPU thread | How many nginx processes answer devices and administrators, each about 7 MB. `auto` counts every thread of the machine, even when Docker limits the server's CPUs, so on a large machine shared with other work, `2` saves memory. Fewer workers slow how fast a large fleet reconnects after an outage |
 | `TRACEGALE_TRUSTED_PROXY` | `127.0.0.1/32`, which trusts nothing | The one reverse proxy, as an address or range, whose `X-Forwarded-For` gives an administrator's real address. See [Behind a reverse proxy](#behind-a-reverse-proxy-such-as-pangolin) |
 
 ### How long data is kept
@@ -550,7 +560,9 @@ The same, without the backup:
 
 ```sh
 git pull
-TRACEGALE_COMMIT=$(git rev-parse HEAD) docker compose up -d --build --wait
+export TRACEGALE_COMMIT=$(git rev-parse HEAD)
+docker compose config --services | xargs -r -n 1 docker compose build
+docker compose up -d --wait
 docker compose restart nginx
 ```
 

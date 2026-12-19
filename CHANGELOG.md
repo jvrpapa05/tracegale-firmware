@@ -4,6 +4,13 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.16 (2026-12-20)
+
+What to do to move from rc.15: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- The server's machine sizes are measured: 1 core and 1 GB runs everything, and 2 cores and 2 GB answered 100,000 devices
+  checking in over 2 minutes. Installing and upgrading build the images one at a time, so 1 GB is enough.
+
 ## 1.0.0-rc.15 (2026-12-19)
 
 What to do to move from rc.14: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

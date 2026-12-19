@@ -7,14 +7,15 @@ description: One Linux machine with Docker, and about ten minutes.
 
 You need one Linux machine with [Docker and Docker Compose](https://docs.docker.com/engine/install/), and about ten minutes.
 
-| | Recommended, for up to a few thousand devices[^size] |
+| | Recommended, for up to 100,000 devices[^size] |
 |---|---|
 | **CPU** | 2 cores, x86-64 |
 | **Memory** | 2 GB |
-| **Disk** | 20 GB SSD |
+| **Disk** | 20 GB SSD for a small fleet; 100 GB for 100,000 devices |
 | **Address** | A name or IP address that your devices can reach, such as `fleet.example.com` |
 
-[^size]: An estimate, from measurements on larger machines. See [sizes for other fleets](../reference/server/what-machine-it-needs.md).
+[^size]: Measured: a 2-core, 2 GB machine answered 100,000 devices checking in over 2 minutes, and 1 core and 1 GB is
+    enough for 10,000. See [sizes for other fleets](../reference/server/what-machine-it-needs.md).
 
 ## Start it
 
@@ -29,12 +30,13 @@ You need one Linux machine with [Docker and Docker Compose](https://docs.docker.
 2. Start it, with the address your devices will use:
 
     ``` sh
-    TRACEGALE_SERVER_NAMES=fleet.example.com docker compose up -d --wait # (1)!
+    docker compose config --services | xargs -r -n 1 docker compose build # (1)!
+    TRACEGALE_SERVER_NAMES=fleet.example.com docker compose up -d --wait # (2)!
     ```
 
-    1.  Several names are separated by commas. New devices are told to use the first.
-
-    The first start takes a few minutes, because it builds the server.
+    1.  Builds the server's images one at a time, which takes a few minutes the first time. All at once, as
+        `docker compose up` alone would, they need more than 1 GB of memory.
+    2.  Several names are separated by commas. New devices are told to use the first.
 
 3. Get the one-time setup code:
 

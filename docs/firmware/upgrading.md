@@ -44,6 +44,15 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.15 to 1.0.0-rc.16
+
+**Firmware:** nothing to change or check.
+
+**Server:** nothing to change; the database stays at version 18. `upgrade.sh` now builds the images one at a time, so the
+upgrade itself fits on a 1 GB machine. If you install or upgrade by hand, build the same way:
+`docker compose config --services | xargs -r -n 1 docker compose build`. A new setting, `TRACEGALE_NGINX_WORKERS`, can
+lower nginx's memory on a large machine; leave it out to keep one worker per CPU thread.
+
 ## From 1.0.0-rc.14 to 1.0.0-rc.15
 
 **Firmware:** nothing to change or check.

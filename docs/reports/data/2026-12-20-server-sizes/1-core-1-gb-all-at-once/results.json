@@ -1,0 +1,31 @@
+{
+ "cores": 1,
+ "memory_gb": 1,
+ "swap": 0,
+ "started": "2026-12-19T17:31:39Z",
+ "phases": {
+  "build": {
+   "seconds": 245.1,
+   "peak_mb": 1024,
+   "end_mb": 893,
+   "oom_kills": 1,
+   "cpu_seconds": 234.6,
+   "cpu_share": 0.96,
+   "ok": false,
+   "error": "0 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 9.)\n#61 54.70 debconf: falling back to frontend: Teletype\n#61 54.89 debconf: unable to initialize frontend: Teletype\n#61 54.89 debconf: (This frontend requires a controlling tty.)\n#61 54.89 debconf: falling back to frontend: Noninteractive\n#61 65.30 Preconfiguring packages ...\ntime=\"2026-12-20T01:31:57+08:00\" level=warning msg=\"Docker Compose is configured to build using Bake, but buildx isn't installed\"\nfailed to receive status: rpc error: code = Unavailable desc = error reading from server: EOF\n"
+  },
+  "e2e": {
+   "seconds": 0.9,
+   "peak_mb": 7,
+   "end_mb": 4,
+   "oom_kills": 0,
+   "cpu_seconds": 0.1,
+   "cpu_share": 0.15,
+   "ok": false,
+   "checks": 0,
+   "error": "the small machine's Docker daemon had been killed for memory during the build: Cannot connect to the Docker daemon"
+  }
+ },
+ "load": [],
+ "docker_alone_mb": 26
+}

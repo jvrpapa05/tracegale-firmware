@@ -1,0 +1,27 @@
+{
+  "devices": 100000,
+  "spread": "30s",
+  "seconds": 54.327596257,
+  "outcomes": {
+    "connect: reset": 1978,
+    "connect: timed out": 4504,
+    "hello: server_busy": 1894,
+    "metrics: server_busy": 1815,
+    "ok": 89809,
+    "started over a second late, held back by -max-open": 44198
+  },
+  "retries": 0,
+  "hello_ms": {
+    "max": 31272.350436,
+    "p50": 3022.736548,
+    "p95": 15677.963987,
+    "p99": 22390.327178
+  },
+  "checked_in_after_s": {
+    "max": 54.327584087,
+    "p50": 23.578300885,
+    "p95": 43.081701008,
+    "p99": 45.134808986
+  },
+  "checkins_per_second": 1653.1009318938584
+}

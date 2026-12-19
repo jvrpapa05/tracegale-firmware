@@ -14,6 +14,8 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-20 | [What machine the server needs, measured](2026-12-20-server-sizes.md) | 1 core and 1 GB, no swap, runs everything and checks in 10,000 devices within 30 s; 2 cores and 2 GB answered 100,000 over 2 minutes; building all images at once needed over 1 GB, now fixed |
+| 2026-12-20 | [One click updates a server, and a bad release puts itself back](2026-12-20-one-click-update.md) | One click moved a server to the next release in 42 s with a backup first; a release that wouldn't start went back by itself in 16 s; a release signed with an unknown key was refused |
 | 2026-12-17 | [A customer portal runs Tracegale through its API](2026-12-17-customer-api.md) | Another program signs up, manages and removes customers with no one in the web app, using a token that can't use any call that reaches a fleet |
 | 2026-12-16 | [Feedback from a port to Arduino](2026-12-16-arduino-port-feedback.md) | A team wrote the device side again for a Teensy 4.1 without Zephyr, from the protocol document alone; six gaps they found are closed, and a portable C core waits until after 1.0 |
 | 2026-12-16 | [Feedback from a cellular Teensy 4.1 product](2026-12-16-cellular-teensy-feedback.md) | Eight updates in a row over LTE on a Teensy 4.1; the team needed encrypted images and an end to a watchdog reset during an erase; both done, with 13 smaller points. A follow-up on 19 December about deploying from CI: four points, all done |
@@ -37,9 +39,9 @@ Unless a report says otherwise, tests ran on one machine:
 | | |
 |---|---|
 | CPU | AMD Ryzen 5 8500G: 6 cores, 12 threads, a desktop processor |
-| Memory | 16 GB |
-| Disk | 128 GB |
-| System | Ubuntu 24.04 in an LXC container on Proxmox, Linux 6.17 |
+| Memory | 32 GB since December 2026; 16 GB for the November reports |
+| Disk | 256 GB since December 2026; 128 GB before |
+| System | Ubuntu 24.04 in an LXC container on Proxmox: Linux 7.0 since December 2026, 6.17 before |
 | Docker | 29.1 |
 
 The server and the load-generating tool ran on this same machine, so the tool's own work competed with the server's. A

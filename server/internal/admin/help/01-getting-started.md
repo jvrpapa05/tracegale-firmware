@@ -41,6 +41,17 @@ Server administrators also see a **Server** panel at the top of the Overview: fr
 devices online in every project, and the server's memory and CPU. A tile turns amber, then red, when it needs you, such as a
 disk nearly full or no backup in two days. Nobody else sees it.
 
+### Keep the server up to date
+
+**Server**, in the sidebar, shows the version this server runs. How it updates depends on how it was installed:
+
+| Installed | To update |
+|---|---|
+| From a copy of the source | `./upgrade.sh <version> <backup folder>` on the server, as the page says. It backs up first |
+| From a release bundle | **Check now**, then **Update now**. It backs up first, shows each step, and goes back by itself if the new version doesn't start |
+
+Only server administrators see this page, and every update is in the audit log.
+
 > [!TIP]
 > Press `/` to jump to the search box, which finds a device by name or ID. Your name, at the top right, opens your account, API tokens, the light or dark theme, and **Log out**.
 

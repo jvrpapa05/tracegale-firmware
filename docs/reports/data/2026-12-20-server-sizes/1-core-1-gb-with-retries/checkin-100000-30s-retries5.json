@@ -1,0 +1,23 @@
+{
+  "devices": 100000,
+  "spread": "30s",
+  "seconds": 228.176909237,
+  "outcomes": {
+    "ok": 100000,
+    "started over a second late, held back by -max-open": 75185
+  },
+  "retries": 64869,
+  "hello_ms": {
+    "max": 30094.760483,
+    "p50": 8083.705952,
+    "p95": 19147.452853,
+    "p99": 27438.918771
+  },
+  "checked_in_after_s": {
+    "max": 228.176899037,
+    "p50": 94.875483216,
+    "p95": 174.680709481,
+    "p99": 188.377298047
+  },
+  "checkins_per_second": 438.2564402962143
+}

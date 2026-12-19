@@ -1,0 +1,15 @@
+[01:32:36] publishing 9.0.0-rc.1
+[01:34:39] installing from the bundle
+[01:35:25] publishing 9.0.0-rc.2
+[01:38:17] publishing 9.0.0-rc.3 (broken)
+[01:40:16] publishing 9.0.0-rc.4
+PASS install.sh installs 9.0.0-rc.1 from its bundle, with images by digest and nothing built, and makes a backup key
+PASS one click on the Server page moved 9.0.0-rc.1 to 9.0.0-rc.2 in 42 s: a backup first, every device kept, .env untouched, and the updater replaced by the new one
+PASS a release whose server doesn't start went back to 9.0.0-rc.2 by itself in 16 s, with nothing lost
+PASS a release signed by an unknown key is refused when checked, never offered, and can't be started by asking for it
+All 4 one-click update checks passed.
+
+real	9m28.928s
+user	0m33.801s
+sys	0m11.049s
+exit 0
