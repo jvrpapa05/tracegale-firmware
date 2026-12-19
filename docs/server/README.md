@@ -347,7 +347,7 @@ curl --cacert server-ca.pem -H "Authorization: Bearer $TOKEN" \
 | **Checks** | It reads the version, and checks the hash and signature. A file that isn't a signed MCUboot image, is padded or is already confirmed is refused |
 | **Encrypted images** | `zephyr.signed.encrypted.bin` is taken. Only the device can check the contents |
 | **The same image again** | Changes nothing |
-| **From another computer** | Use the address you open the web app at. `server-ca.pem` is under **Updates**, **From a build machine**. Leave out `--cacert` behind a proxy with a public certificate, and let `/api/` past its sign-on |
+| **From another computer** | Use the address you open the web app at. `server-ca.pem` is under **Updates**, **Upload a release**, **From a build machine**. Leave out `--cacert` behind a proxy with a public certificate, and let `/api/` past its sign-on |
 | **Deleting** | Once all its rollouts have ended. Their history goes too |
 | **Storage** | In the database, so backups have them. Recently used ones are kept in memory, up to `TRACEGALE_IMAGE_CACHE_MB` |
 

@@ -3355,6 +3355,7 @@
     "summary": "Upload a symbol file",
     "operationId": "uploadASymbolFile",
     "x-role": "operator",
+    "x-token": "deploy",
     "parameters": [
      {
       "name": "name",
@@ -4513,6 +4514,16 @@
      "created_by": {
       "type": "string"
      },
+     "via": {
+      "type": "string",
+      "enum": [
+       "web",
+       "api",
+       "ci",
+       ""
+      ],
+      "description": "How it came in: `web` in the web app, `api` with an account's API token, `ci` with a deploy token, whose name is then the uploader's. Empty for an upload from before the server recorded it."
+     },
      "releases": {
       "type": "integer"
      }
@@ -4524,6 +4535,7 @@
      "key_id": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
      "created_at": "2026-12-17T01:30:00Z",
      "created_by": "root",
+     "via": "web",
      "releases": 3
     },
     "required": [
@@ -4533,7 +4545,8 @@
      "key_id",
      "created_at",
      "created_by",
-     "releases"
+     "releases",
+     "via"
     ]
    },
    "Release": {
@@ -4563,6 +4576,16 @@
      },
      "uploaded_by": {
       "type": "string"
+     },
+     "via": {
+      "type": "string",
+      "enum": [
+       "web",
+       "api",
+       "ci",
+       ""
+      ],
+      "description": "How it came in: `web` in the web app, `api` with an account's API token, `ci` with a deploy token, whose name is then the uploader's. Empty for an upload from before the server recorded it."
      },
      "signing_key_id": {
       "type": [
@@ -4606,7 +4629,8 @@
      "signature": "ECDSA",
      "note": "Fixes the cold start",
      "uploaded_at": "2026-12-17T01:30:00Z",
-     "uploaded_by": "ana",
+     "uploaded_by": "Firmware CI",
+     "via": "ci",
      "signing_key_id": 1,
      "signing_key": "product key",
      "rollouts": 1,
@@ -4632,7 +4656,8 @@
      "deploy_token_id",
      "encrypted",
      "sha256",
-     "signature_checked"
+     "signature_checked",
+     "via"
     ]
    },
    "Rollout": {
@@ -4656,6 +4681,16 @@
      },
      "created_by": {
       "type": "string"
+     },
+     "via": {
+      "type": "string",
+      "enum": [
+       "web",
+       "api",
+       "ci",
+       ""
+      ],
+      "description": "How it came in: `web` in the web app, `api` with an account's API token, `ci` with a deploy token, whose name is then the uploader's. Empty for an upload from before the server recorded it."
      },
      "updated_at": {
       "type": "string",
@@ -4688,6 +4723,10 @@
      },
      "state": {
       "type": "string"
+     },
+     "overtaken": {
+      "type": "boolean",
+      "description": "It hasn't ended, but can't reach any device: a newer running rollout of the same hardware to the same cohort is at 100%, and a device is always offered the newest that matches."
      }
     },
     "example": {
@@ -4696,7 +4735,8 @@
      "cohort": "beta",
      "percent": 10,
      "created_at": "2026-12-17T01:30:00Z",
-     "created_by": "ana",
+     "created_by": "Firmware CI",
+     "via": "ci",
      "updated_at": "2026-12-17T01:30:00Z",
      "ended_at": null,
      "version": "1.4.0",
@@ -4705,7 +4745,8 @@
      "offered": 2,
      "installed": 8,
      "failed": 0,
-     "state": "running"
+     "state": "running",
+     "overtaken": false
     },
     "required": [
      "id",
@@ -4722,7 +4763,9 @@
      "offered",
      "installed",
      "failed",
-     "state"
+     "state",
+     "via",
+     "overtaken"
     ]
    },
    "RolloutDevice": {
@@ -5047,6 +5090,20 @@
      "uploaded_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "uploaded_by": {
+      "type": "string",
+      "description": "Who uploaded it, empty if that isn't known."
+     },
+     "via": {
+      "type": "string",
+      "enum": [
+       "web",
+       "api",
+       "ci",
+       ""
+      ],
+      "description": "How it came in: `web` in the web app, `api` with an account's API token, `ci` with a deploy token, whose name is then the uploader's. Empty for an upload from before the server recorded it."
      }
     },
     "example": {
@@ -5054,14 +5111,18 @@
      "name": "zephyr.elf",
      "size": 3145728,
      "machine": "EM_ARM",
-     "uploaded_at": "2026-12-17T01:30:00Z"
+     "uploaded_at": "2026-12-17T01:30:00Z",
+     "uploaded_by": "Firmware CI",
+     "via": "ci"
     },
     "required": [
      "build_id",
      "name",
      "size",
      "machine",
-     "uploaded_at"
+     "uploaded_at",
+     "uploaded_by",
+     "via"
     ]
    },
    "LogRecord": {

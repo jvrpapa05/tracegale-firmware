@@ -44,6 +44,25 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.12 to 1.0.0-rc.13
+
+**Firmware:** nothing to change or check.
+
+**CI:** to have CI's builds decoded when they crash, add `elf: build/app/zephyr/zephyr.elf` (your build's path) to the deploy step,
+or `--elf` to the script. It needs a server on rc.13; an older one refuses the upload with 403 and nothing is deployed.
+
+**Server:**
+
+- **The database moves to version 16.** It records how each release, rollout, symbol file and signing key came in, filled in from
+  the audit log for the ones you have. Take a backup first, as `upgrade.sh` does.
+- **Updates has tabs**: Rollouts, Releases and Upload a release. The upload form is on its own tab now.
+- **Starting a rollout in the web app ends the earlier ones it replaces**, those of the same hardware to the same cohort. Untick
+  **End the earlier rollouts** to keep them. The API is unchanged: it still does this only with `replace`.
+- Older rollouts a newer one has overtaken show as **Overtaken**. **End the overtaken rollouts** on **Updates** ends them all, and
+  changes nothing for the devices.
+- The API's releases, rollouts, signing keys and symbol files have `via` (`web`, `api`, `ci`, or empty when unknown); rollouts have
+  `overtaken`, and symbol files `uploaded_by`.
+
 ## From 1.0.0-rc.11 to 1.0.0-rc.12
 
 **Firmware:** nothing to change or check.

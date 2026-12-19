@@ -26,6 +26,8 @@ Uploading the same file twice does no harm.
 
 ## Or upload from your build machine
 
+A CI pipeline that deploys with a deploy token can upload the ELF file in the same step: see [From CI](07-updates.md#from-ci). The **By** column shows `CI` and the token's name for those, `Web` for the web app and `API` for an API token.
+
 1. Choose your name at the top right, then **Your account**. Under **API tokens**, name the token after the machine, and choose **Create token**.
 
 ![Your account page. New tokens are made in the outlined box.](images/account-tokens.png)

@@ -51,6 +51,10 @@ curl -H "Authorization: Bearer $TOKEN" https://fleet.example.com/api/v1/projects
 
 For a server with its own certificate, add `--cacert server-ca.pem`.
 
+`https://fleet.example.com` stands for wherever your programs reach the server's admin side: port 8444 of the server itself, or a
+public name behind a reverse proxy, often on port 443. Any address that reaches it will do. A login gate in front of it, such as
+Pangolin, answers with its own sign-in page instead; let requests with an `Authorization` header through.
+
 ### 3. Name the project
 
 Most calls work in one project. Name it by its slug, the short name you chose:

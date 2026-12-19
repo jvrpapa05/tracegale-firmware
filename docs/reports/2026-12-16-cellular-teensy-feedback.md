@@ -73,6 +73,26 @@ passed the checks on every supported version: Zephyr v4.5, v4.4 and v3.7, and nR
 `CONFIG_TRACEGALE_CRASH_REBOOT_LOG`, is gone: the behaviour on USB consoles stays, without a choice nobody needed. The SIM7600 notes
 left the guide, since they're about one modem, and some were guesses.
 
+## Follow-up: deploying from CI, 19 December
+
+The team brought the report up to date for 1.0.0-rc.11 and added what they found setting up
+[deploys from CI](../firmware/ci.md): set up in an afternoon, and the first deploy from their own runner reached the bench at once.
+Done in 1.0.0-rc.13:
+
+| Point | Done |
+|---|---|
+| A login gate in front of the server stopped the script with `KeyError: 'release'` | The script says "the server answered with a web page, not Tracegale's API", and names login gates. The CI guide and the API reference say to let requests with an `Authorization` header through |
+| A deploy token can't upload symbol files | It can, so CI's builds have their crashes decoded with nothing done by hand. `actions/deploy` has an `elf` input. An upload never replaces a file already there, so a leaked token can't swap one |
+| The guide uses port 8444 | It says any address that reaches the admin API will do, such as port 443 behind a reverse proxy |
+| Tracegale as a git submodule | The guide shows `uses: ./modules/tracegale/actions/deploy`, which matches the firmware's version by itself |
+| Point 8 again: logs at info level | Already in the setup steps since rc.7. The default stays |
+| Notes on the SIM7600 | Still left out, as in rc.8, until notes on a second modem make a page of them worth having |
+
+Two changes came from the person running the server while this was done: every release, rollout, symbol file and signing key now shows
+whether it came from the web app, an account's API token or a deploy token (`Web`, `API` or `CI`, with the name), and the Updates page
+lists one thing at a time, ten to a page, with rollouts a newer one has overtaken marked as such and ended with one button. Their
+fleet had 28 rollouts "running", most of them overtaken.
+
 ## Limits
 
 - The team's board hasn't run any of this yet. Encrypted updates were tested on an emulated Cortex-M3 with ECDSA P-256 for both

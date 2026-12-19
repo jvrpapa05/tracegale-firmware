@@ -34,6 +34,8 @@ class FakeApi:
             return 200, {"release": self.releases[0], "rollouts": self.rollouts}
         if method == "POST" and path == "/api/v1/rollouts":
             return 201, {"rollout": {"id": 9, "percent": 100}, "devices_matching": 2}
+        if method == "POST" and path.startswith("/api/v1/symbols"):
+            return 201, {"symbol_file": {"build_id": "5f0c9d1e2a3b4c5d"}, "crashes_requeued": 2}
         if method == "DELETE":
             return 204, {}
         raise AssertionError(f"unexpected {method} {path}")
@@ -84,6 +86,41 @@ class Certificates(unittest.TestCase):
                 api.call("GET", "/api/v1/rollouts")
         self.assertEqual(opened.call_count, 1)
         self.assertIn("server-ca", str(raised.exception))
+
+
+class Answers(unittest.TestCase):
+    """A login gate in front of the server answers with its own sign-in page: said as such, not as a missing field."""
+
+    class Page(io.BytesIO):
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    def test_a_web_page_that_answers_200_points_at_a_login_gate(self):
+        api = td.Api("https://fleet.test", "t")
+        page = self.Page(b"<!DOCTYPE html><html><body>Sign in</body></html>")
+        with mock.patch.object(td.urllib.request, "urlopen", return_value=page):
+            with self.assertRaises(td.Failed) as raised:
+                api.call("POST", "/api/v1/releases?hardware=b", b"image", "application/octet-stream")
+        self.assertIn("login gate", str(raised.exception))
+
+    def test_a_web_page_with_an_error_status_points_at_a_login_gate(self):
+        api = td.Api("https://fleet.test", "t")
+        error = td.urllib.error.HTTPError("https://fleet.test/api/v1/rollouts", 401, "Unauthorized", {}, io.BytesIO(b"<html>Log in</html>"))
+        with mock.patch.object(td.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(td.Failed) as raised:
+                api.call("GET", "/api/v1/rollouts")
+        self.assertIn("401", str(raised.exception))
+        self.assertIn("login gate", str(raised.exception))
+
+    def test_an_empty_answer_is_fine(self):
+        api = td.Api("https://fleet.test", "t")
+        with mock.patch.object(td.urllib.request, "urlopen", return_value=self.Page(b"")):
+            self.assertEqual(api.call("DELETE", "/api/v1/releases/3"), (200, {}))
 
 
 class Deploy(unittest.TestCase):
@@ -142,3 +179,19 @@ class Deploy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_the_elf_file_is_uploaded_first(self):
+        elf = Path(self.dir.name) / "zephyr.elf"
+        elf.write_bytes(b"\x7fELF")
+        api = FakeApi([release(3)])
+        code, text = self.deploy(api, "--cohort", "bench", "--elf", str(elf))
+        self.assertEqual(code, 0, text)
+        self.assertEqual(api.calls[0][1], "/api/v1/symbols?name=zephyr.elf")
+        self.assertIn("2 waiting crashes queued", text)
+
+    def test_a_missing_elf_file_starts_nothing(self):
+        api = FakeApi([release(3)])
+        code, text = self.deploy(api, "--cohort", "bench", "--elf", "/nonexistent.elf")
+        self.assertEqual(code, 1)
+        self.assertIn("zephyr.elf", text)
+        self.assertFalse(api.calls)

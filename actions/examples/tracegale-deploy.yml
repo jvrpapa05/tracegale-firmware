@@ -77,12 +77,13 @@ jobs:
 
       - name: Deploy to the test bench
         id: deploy
-        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.8   # CHANGE: the Tracegale version you build with
+        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.13   # CHANGE: the Tracegale version you build with
         with:
           server: ${{ vars.TRACEGALE_SERVER }}
           server-ca: ${{ vars.TRACEGALE_SERVER_CA }}
           token: ${{ secrets.TRACEGALE_DEPLOY_TOKEN }}
           image: firmware/build/${{ env.APP }}/zephyr/zephyr.signed.bin
+          elf: firmware/build/${{ env.APP }}/zephyr/zephyr.elf   # so the server decodes this build's crashes
           hardware: ${{ env.HARDWARE }}
           cohort: ${{ env.COHORT }}
 
@@ -105,7 +106,7 @@ jobs:
   #     - run: ./run-bench-tests.sh   # yours: wait for the devices as your tests need, then test them
   #     - id: status
   #       if: always()
-  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.8
+  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.13
   #       with:
   #         server: ${{ vars.TRACEGALE_SERVER }}
   #         server-ca: ${{ vars.TRACEGALE_SERVER_CA }}

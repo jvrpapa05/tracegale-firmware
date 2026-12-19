@@ -7,7 +7,7 @@ For CI: the GitHub Actions in this folder run it, and any other CI can run it th
 later, with nothing to install. It never waits for devices: a rollout runs for as long as the devices take, and what
 counts as a passing test is for your own test harness to decide, with the status command.
 
-    tracegale_deploy.py deploy --server URL --image zephyr.signed.bin --hardware NAME --cohort NAME
+    tracegale_deploy.py deploy --server URL --image zephyr.signed.bin --hardware NAME --cohort NAME [--elf zephyr.elf]
     tracegale_deploy.py status --server URL --rollout ID
 
 The token comes from TRACEGALE_DEPLOY_TOKEN, never from the command line, where other users of the machine could see
@@ -30,6 +30,12 @@ TIMEOUT_S = 120
 
 class Failed(Exception):
     """Something the person running the step must fix, or a server that didn't answer."""
+
+
+# Said when a web page answers instead of the API: a sign-in page in front of the server answers 200 with HTML.
+GATE = ("the server answered with a web page, not Tracegale's API. Is a login gate in front of it, such as Pangolin, "
+        "Cloudflare Access or Authelia? Let requests with an Authorization header through to the admin API, or reach the "
+        "server from inside, with a self-hosted runner")
 
 
 class Api:
@@ -56,9 +62,18 @@ class Api:
             request = urllib.request.Request(self.base + path, data=body, method=method, headers=headers)
             try:
                 with urllib.request.urlopen(request, timeout=TIMEOUT_S, context=self.context) as response:
-                    return response.status, _json(response.read())
+                    raw = response.read()
+                    answer = _json(raw)
+                    if answer is None:
+                        raise Failed(GATE)
+                    return response.status, answer
             except urllib.error.HTTPError as e:
-                answer = _json(e.read())
+                raw = e.read()
+                answer = _json(raw)
+                if answer is None:
+                    if raw.lstrip()[:1] == b"<":
+                        raise Failed(f"{method} {path}: {e.code}: {GATE}") from None
+                    answer = {}
                 if e.code in ok:
                     return e.code, answer
                 if e.code in (429, 502, 503, 504) and attempt < ATTEMPTS:
@@ -80,11 +95,12 @@ class Api:
 
 
 def _json(raw):
+    """The answer's JSON object, {} for an empty answer, or None for anything else, such as a web page."""
     try:
         value = json.loads(raw or b"{}")
-        return value if isinstance(value, dict) else {}
     except ValueError:
-        return {}
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def _wait(attempt, why):
@@ -121,6 +137,9 @@ def deploy(api, args):
         raise Failed(f"can't read the image {args.image}: {e.strerror}. Upload zephyr.signed.bin from the build's zephyr folder") from None
     if not 1 <= args.percent <= 100:
         raise Failed("percent is from 1 to 100")
+    if args.elf:
+        # First, so a crash from the new build can be decoded as soon as it arrives, and a failure here starts nothing.
+        upload_elf(api, args.elf)
 
     status, out = api.call("POST", "/api/v1/releases?" + _query(hardware=args.hardware, note=args.note), image, "application/octet-stream")
     release = out["release"]
@@ -158,6 +177,24 @@ def deploy(api, args):
     if args.keep > 0 and release.get("deploy_token_id"):
         prune(api, release, args.keep)
     _summary("\n".join(lines))
+
+
+def upload_elf(api, path):
+    """Uploads the build's ELF file, which the server decodes the build's crash reports with."""
+    try:
+        with open(path, "rb") as f:
+            elf = f.read()
+    except OSError as e:
+        raise Failed(f"can't read the ELF file {path}: {e.strerror}. It's zephyr.elf, beside zephyr.signed.bin") from None
+    try:
+        _, out = api.call("POST", "/api/v1/symbols?" + _query(name=os.path.basename(path)), elf, "application/octet-stream")
+    except Failed as e:
+        if ": 403:" in str(e):
+            raise Failed(f"{e}. Deploy tokens upload symbol files from Tracegale 1.0.0-rc.13: upgrade the server, or leave out the ELF file") from None
+        raise
+    f = out.get("symbol_file", {})
+    print(f"Symbol file {f.get('build_id', '?')[:12]}: " + ("uploaded before" if out.get("already_uploaded") else "uploaded")
+          + (f", {out['crashes_requeued']} waiting crashes queued to decode" if out.get("crashes_requeued") else ""))
 
 
 def prune(api, release, keep):
@@ -211,6 +248,7 @@ def main(argv=None):
     d.add_argument("--cohort", help="roll it out to this cohort. Leave out to upload only")
     d.add_argument("--percent", type=int, default=100, help="of the cohort, 100 by default")
     d.add_argument("--note", default="", help="shown with the release, such as the commit")
+    d.add_argument("--elf", help="also upload the build's ELF file, build/<app>/zephyr/zephyr.elf, so its crash reports are decoded")
     d.add_argument("--keep-others", action="store_true", help="leave earlier rollouts to the cohort running, rather than ending them")
     d.add_argument("--keep", type=int, default=5, help="keep this token's newest N releases for the hardware and delete older "
                    "unused ones, 5 by default; 0 keeps all")

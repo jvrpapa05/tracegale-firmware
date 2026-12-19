@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.13 (2026-12-19)
+
+What to do to move from rc.12: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **CI uploads symbol files.** A deploy token can upload the build's ELF file, so crashes from CI's builds are decoded; the deploy
+  action has an `elf` input.
+- **A login gate in front of the server** is named as such by the deploy script, instead of failing with `KeyError`.
+- **Updates is easier to read**: tabs, ten to a page, and rollouts a newer one overtook are marked and ended with one button.
+  Starting a rollout in the web app ends the earlier ones it replaces, as CI does.
+- **Who uploaded it, and how**: releases, rollouts, symbol files and signing keys show a `Web`, `API` or `CI` tag with the name.
+- The CI guide says any address that reaches the admin API will do, and how to use the actions from a git submodule.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.12 (2026-12-19)
 
 What to do to move from rc.11: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

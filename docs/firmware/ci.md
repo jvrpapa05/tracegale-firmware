@@ -60,13 +60,17 @@ In your firmware's repository on GitHub, under **Settings**, **Secrets and varia
 |---|---|---|
 | `TRACEGALE_DEPLOY_TOKEN` | Secret | The deploy token |
 | `MCUBOOT_SIGNING_KEY` | Secret | The bench key's private half, in PEM form |
-| `TRACEGALE_SERVER` | Variable | The address CI reaches the server's admin side at, such as `https://fleet.example.com:8444` |
-| `TRACEGALE_SERVER_CA` | Variable | Only if that address uses the server's own certificate: the contents of `server-ca.pem`, which the web app offers under **Updates**, **From a build machine**. It isn't secret |
+| `TRACEGALE_SERVER` | Variable | The address CI reaches the server's admin side at, such as `https://fleet.example.com:8444`. Any address that reaches the admin API will do, such as port 443 of a public name behind a reverse proxy |
+| `TRACEGALE_SERVER_CA` | Variable | Only if that address uses the server's own certificate: the contents of `server-ca.pem`, which the web app offers under **Updates**, **Upload a release**, **From a build machine**. It isn't secret |
 
 > [!WARNING]
 > **Can CI reach the server?** GitHub's own runners come from the internet, so the admin side must be reachable from there, such as through
 > a reverse proxy. If it isn't, use a [self-hosted runner](https://docs.github.com/en/actions/hosting-your-own-runners) inside your
 > network.
+>
+> **Is there a login gate in front of it?** A gate such as Pangolin, Cloudflare Access or Authelia answers CI with its own sign-in page.
+> The script then stops with "the server answered with a web page". Let requests that carry an `Authorization` header through to the
+> admin API, or use a self-hosted runner inside the gate.
 
 ## The workflow
 
@@ -96,6 +100,7 @@ A commented-out job at the end shows where your bench tests go, with `actions/st
 | `token` | Required | The deploy token, from a secret |
 | `server-ca` | | The server's certificate authority in PEM form, if the address doesn't use a public certificate |
 | `image` | Required | The signed image, `build/<app>/zephyr/zephyr.signed.bin` |
+| `elf` | | The build's ELF file, `build/<app>/zephyr/zephyr.elf`, uploaded first so the server decodes this build's crashes. Needs a server of 1.0.0-rc.13 or later |
 | `hardware` | Required | The hardware name the devices report: `CONFIG_TRACEGALE_HARDWARE`, the board target unless you set it |
 | `cohort` | | The cohort to roll it out to. Empty uploads only |
 | `percent` | | How much of the cohort, `100` by default |
@@ -125,7 +130,7 @@ Any CI can run the script. The token comes from the environment, never the comma
 export TRACEGALE_DEPLOY_TOKEN=...        # from your CI's secret store
 export TRACEGALE_SERVER_CA="$(cat server-ca.pem)"   # only for the server's own certificate
 python3 actions/tracegale_deploy.py --server https://fleet.example.com:8444 deploy \
-  --image build/app/zephyr/zephyr.signed.bin --hardware my-board --cohort test-bench
+  --image build/app/zephyr/zephyr.signed.bin --elf build/app/zephyr/zephyr.elf --hardware my-board --cohort test-bench
 python3 actions/tracegale_deploy.py --server https://fleet.example.com:8444 status --rollout 12 --json rollout.json
 ```
 
@@ -136,11 +141,13 @@ It prints what it did, and exits with 1 and the server's reason when something i
 | It can | It can't |
 |---|---|
 | Upload images signed with a registered key, and delete old ones it uploaded | Register keys |
+| Upload symbol files, so its builds' crashes are decoded. An upload never replaces a file already there | List or delete symbol files |
 | Start, pause, resume and end rollouts to the cohorts it names | Reach any other device |
 | Read releases and rollouts, with each device's outcome | Read devices, crashes or logs |
 | | Make other tokens |
 
-It belongs to the project rather than a person, always expires, and is in the audit log under its own name.
+It belongs to the project rather than a person, always expires, and is in the audit log under its own name. What it uploads and starts
+shows on **Updates** and **Symbol files** with a `CI` tag and its name, beside `Web` for the web app and `API` for an account's token.
 
 ## What to know
 
@@ -172,7 +179,8 @@ repository can tell you.
 5. **Copy [`actions/examples/tracegale-deploy.yml`](../../actions/examples/tracegale-deploy.yml)** to
    `.github/workflows/`, and change each line marked `CHANGE`: the board, the application folder, the hardware name, the
    cohort and the toolchain. Pin `actions/deploy` to the Tracegale tag the firmware builds with, the `revision` in
-   `west.yml`.
+   `west.yml`. With Tracegale as a git submodule instead, use the actions from it, such as
+   `uses: ./modules/tracegale/actions/deploy`: they then always match the firmware's version.
 6. **Keep the repository's own way of building** where it differs: a container, a self-hosted runner, a different checkout
    path, or a submodule rather than west. Only the signing key and the deploy step have to be added.
 7. **Never put a secret in a file.** The token and the private key go in the repository's secrets, read through

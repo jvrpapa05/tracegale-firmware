@@ -43,7 +43,7 @@ imgtool getpub -k signing-key.pem -e pem
 ## Upload a release
 
 1. **Raise the version** in your application's `VERSION` file, and build. Devices refuse a version older than the one they run.
-2. Open **Updates**. Under **Upload a release**, choose the **Hardware**, which must be exactly what your devices report.
+2. Open **Updates**, then the **Upload a release** tab. Choose the **Hardware**, which must be exactly what your devices report.
 3. Pick the signed image, then choose **Upload release**:
 
 | Build | File |
@@ -52,7 +52,7 @@ imgtool getpub -k signing-key.pem -e pem
 | Without sysbuild | `build/zephyr/zephyr.signed.bin` |
 | Encrypted images | `zephyr.signed.encrypted.bin`, in the same folder |
 
-![The Updates page, with the upload form outlined.](images/updates-upload.png)
+![The Updates page's Upload a release tab, with the form outlined.](images/updates-upload.png)
 
 4. Upload the same build's ELF file under **Symbol files**, so that its crashes can be decoded.
 
@@ -73,7 +73,8 @@ A cohort is a named group of devices, such as `beta`. Open a device, enter a nam
 
 1. On **Updates**, choose **Start a rollout**, then the release.
 2. Enter a **cohort**, or leave it empty for every device.
-3. Enter a **percentage**, or leave it at 100. Choose **Start rollout**.
+3. Enter a **percentage**, or leave it at 100.
+4. Leave **End the earlier rollouts** ticked, so the devices are offered only this release, then choose **Start rollout**.
 
 ![Starting a rollout: the release, who gets it, and how many of them.](images/rollout-new.png)
 
@@ -92,6 +93,21 @@ No device in that cohort has reported the release's hardware. The form lists the
 </details>
 
 ## Watch it
+
+**Updates** lists running and paused rollouts first, ten at a time; **Ended** has the rest. **Started** and **Uploaded** say who did it, and how:
+
+| Tag | Means |
+|---|---|
+| `Web` | Someone used the web app |
+| `API` | A script, with that person's API token |
+| `CI` | A build pipeline, with the deploy token it's named after |
+
+<details>
+<summary>A rollout says Overtaken?</summary>
+
+A newer rollout of the same hardware to the same cohort is at 100%. A device is always offered the newest rollout that matches it, so the older one can't reach any device. Choose **End the overtaken rollouts** on **Updates** to tidy the list. Nothing changes for the devices.
+
+</details>
 
 ![A rollout's progress. One device has failed.](images/rollout.png)
 
@@ -138,7 +154,7 @@ No device in that cohort has reported the release's hardware. The form lists the
 
 ## From CI
 
-Your CI can upload each build and roll it out to test devices by itself, with a **deploy token**. The token can only upload releases and roll them out to the cohorts it names.
+Your CI can upload each build and its ELF file, and roll it out to test devices by itself, with a **deploy token**. The token can only upload releases and symbol files, and roll out to the cohorts it names.
 
 1. Put the test devices in a cohort of their own, such as `test-bench`.
 2. Give their bootloader a signing key of their own, and register its public half. Your CI signs with it, and your products' key stays offline.
