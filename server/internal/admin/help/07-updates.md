@@ -31,7 +31,7 @@ SB_CONFIG_BOOT_SIGNATURE_KEY_FILE="/path/to/signing-key.pem"
 imgtool getpub -k signing-key.pem -e pem
 ```
 
-4. In **Updates**, **Signing keys**, enter a name, paste the public half, and choose **Register key**. The server then refuses any image you didn't sign.
+4. In **Updates**, **Keys and tokens**, open **Register or delete keys**, enter a name, paste the public half, and choose **Register key**. The server then refuses any image you didn't sign.
 
 ![Signing keys. The public half goes in the outlined box.](images/signing-keys.png)
 
@@ -158,7 +158,7 @@ Your CI can upload each build and its ELF file, and roll it out to test devices 
 
 1. Put the test devices in a cohort of their own, such as `test-bench`.
 2. Give their bootloader a signing key of their own, and register its public half. Your CI signs with it, and your products' key stays offline.
-3. An administrator opens **Updates**, **Deploy tokens**, chooses **New deploy token**, and ticks the cohort. Only cohorts a device has are listed.
+3. An administrator opens **Updates**, **Keys and tokens**, **Make or revoke tokens**, chooses **New deploy token**, and ticks the cohort. Only cohorts a device has are listed.
 4. Copy the token into your repository's secrets as `TRACEGALE_DEPLOY_TOKEN`. The page shows the other values, and the step to add to your workflow.
 
 ![A new deploy token's page, with the secrets and the workflow step.](images/deploy-token-created.png)

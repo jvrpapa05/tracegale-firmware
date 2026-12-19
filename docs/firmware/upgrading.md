@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.13 to 1.0.0-rc.14
+
+**Firmware:** nothing to change or check.
+
+**Server:** signing keys and deploy tokens are listed on a tab of their own, **Updates**, **Keys and tokens**. Their pages and
+addresses are unchanged. Server administrators get a **Server** page; on a server built from source it points to
+`upgrade.sh`, as before. Nothing else changes, and the database stays at version 16.
+
 ## From 1.0.0-rc.12 to 1.0.0-rc.13
 
 **Firmware:** nothing to change or check.

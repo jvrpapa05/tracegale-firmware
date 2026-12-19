@@ -4,6 +4,14 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.14 (2026-12-19)
+
+What to do to move from rc.13: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- A **Server** page, for server administrators, says which version runs and how the server upgrades.
+- **Keys and tokens** is a tab on **Updates**, listing the project's signing keys and deploy tokens.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.13 (2026-12-19)
 
 What to do to move from rc.12: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

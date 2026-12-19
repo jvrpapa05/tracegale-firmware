@@ -45,13 +45,13 @@ nothing about that.
 On the server, once:
 
 1. **Put the test devices in a cohort**, such as `test-bench`, on each device's page under **Settings**.
-2. **Register the bench key's public half** under **Updates**, **Signing keys**:
+2. **Register the bench key's public half** under **Updates**, **Keys and tokens**:
 
 ```sh
 imgtool getpub -k bench-signing-key.pem -e pem
 ```
 
-3. **Make a deploy token** for that cohort, as an administrator, under **Updates**, **Deploy tokens**. Tick the cohort: the form lists only
+3. **Make a deploy token** for that cohort, as an administrator, under **Updates**, **Keys and tokens**. Tick the cohort: the form lists only
    cohorts a device has, so do step 1 first. It's shown once.
 
 In your firmware's repository on GitHub, under **Settings**, **Secrets and variables**, **Actions**:
@@ -157,7 +157,7 @@ shows on **Updates** and **Symbol files** with a `CI` tag and its name, beside `
 | **CI builds share a `VERSION`** | They still reach the bench, one after another. Don't let CI's version pass your next product release, or the bench refuses that release |
 | **Two builds run at once** | The example's `concurrency` setting cancels the older. Otherwise the last rollout to start wins |
 | **The token expires** | The step fails with "revoked or expired". Make a new one and replace the secret. The list of tokens shows how long each has left |
-| **The token leaks** | Revoke it under **Deploy tokens**, which stops it at once. End the rollouts it started yourself |
+| **The token leaks** | Revoke it under **Updates**, **Keys and tokens**, which stops it at once. End the rollouts it started yourself |
 
 ## Porting the workflow to your firmware
 

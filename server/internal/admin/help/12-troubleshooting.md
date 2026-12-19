@@ -40,7 +40,7 @@ Open the rollout from **Updates**, and look for the device.
 | The server says | What to do |
 |---|---|
 | Signed with a development key | Build with [your own signing key](07-updates.md) |
-| Not signed with a registered key | Sign with the registered key, or register this one under **Updates**, **Signing keys** |
+| Not signed with a registered key | Sign with the registered key, or register this one under **Updates**, **Keys and tokens** |
 | Not an MCUboot image | Upload `zephyr.signed.bin`, not `zephyr.bin` or the ELF file |
 
 ## A crash isn't decoded
