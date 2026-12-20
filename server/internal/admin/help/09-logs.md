@@ -35,9 +35,16 @@ Open **Logs**. Search for any part of a message, and choose a level, a device an
 
 ## One device
 
-A device's page shows its ten latest records. **Search this device's logs** finds the rest.
+A device's overview shows its ten latest records. Its **Logs** tab shows more, with its check-ins between them, so you can see which records came in with which check-in and spot a device that has gone quiet:
 
-![A device's latest logs.](images/device-logs.png)
+| Row | Time from |
+|---|---|
+| A record | The device's clock |
+| **Check-in** | The server's clock, when the check-in arrived. It says how long after the one before it came |
+
+**Search this device's logs** finds older records.
+
+![A device's Logs tab, with its check-ins.](images/device-logs.png)
 
 <details>
 <summary>How long are logs kept?</summary>

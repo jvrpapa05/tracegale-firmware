@@ -4,6 +4,16 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.20 (2026-12-20)
+
+What to do to move from rc.19: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- A device's Logs tab shows its check-ins between its log records, newest first: when each arrived, on the server's clock,
+  how long after the one before, and its message ID. It shows which records came in with which check-in, and a device that
+  has gone quiet. The overview's latest logs stay records only.
+- Where a device was last seen, its page and the device list give the time of day beside the words: "4 minutes ago ·
+  9:27 PM", with the date when it wasn't today.
+
 ## 1.0.0-rc.19 (2026-12-20)
 
 What to do to move from rc.18: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
