@@ -8,6 +8,7 @@
 #ifndef TG_OTA_H_
 #define TG_OTA_H_
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -23,6 +24,12 @@ void tg_ota_boot(void);
  * up or an attempt begins, whichever comes first. Called again, it does nothing.
  */
 void tg_ota_trial_start(void);
+
+/**
+ * Whether the last tg_ota_run() changed to small pieces, because a full-size piece never came whole. The connection is then
+ * likely stuck, so the check-in reconnects once and calls tg_ota_run() again, rather than waiting for the next one.
+ */
+bool tg_ota_fell_back(void);
 
 /** After the server accepted HELLO: a new image that can reach the server is confirmed, so MCUboot keeps it. */
 void tg_ota_connected(void);

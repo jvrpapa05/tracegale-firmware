@@ -83,6 +83,28 @@ BUILD_ASSERT((int)TRACEGALE_UPDATE_UNSUPPORTED_KIND == (int)TG_WIRE_OUTCOME_UNSU
 #define TRAILER_SIZE 4096
 /* Give up on a server that keeps sending no usable bytes. */
 #define MAX_STALLS 3
+
+/*
+ * Some networks never deliver a reply above a few kilobytes: the first part arrives, then nothing. When a piece larger than
+ * this never comes, pieces are no larger than this, the default message size, from then on until a restart, and the
+ * check-in reconnects once to go on (tg_ota_fell_back()). Other networks keep the full size.
+ */
+#define SMALL_MESSAGE 1024
+/* Only while no full-size piece has come whole since the restart: one connection lost in the middle of a download that
+ * was going well is no reason to slow the rest down.
+ */
+
+#if defined(CONFIG_ZTEST)
+/* Tests lower it to fit their small messages. */
+static size_t small_message = SMALL_MESSAGE;
+#else
+#define small_message SMALL_MESSAGE
+#endif
+
+static bool small_pieces;
+static bool fell_back;
+/* A full-size piece came whole since the restart, so the network carries them, and a failure later is something else. */
+static bool large_ok;
 /* The longest wait after failed updates, however many there were. */
 #define HOLD_MAX_S 86400U
 /* How often the time waited is saved, and what a restart during the wait counts as, since the time since the last save
@@ -1152,15 +1174,31 @@ static int download(const struct tg_transport *transport, uint8_t *buf, size_t c
 {
 	size_t align = MAX(flash_area_align(slot), 1U);
 	size_t want = ROUND_DOWN(cap - DATA_OVERHEAD, align);
+	size_t small = ROUND_DOWN(small_message - DATA_OVERHEAD, align);
+	bool can_shrink = small >= HEADER_SIZE && small < want;
 	int rc;
 
 	if (want < HEADER_SIZE) {
 		return -TRACEGALE_ERR_TOO_LARGE;
 	}
+	size_t before = offset;
+
+	if (small_pieces && can_shrink) {
+		want = small;
+	}
 	if (CONFIG_TRACEGALE_OTA_WINDOW > 1 && transport->send != NULL && transport->receive != NULL) {
 		rc = download_windowed(transport, buf, cap, next_id, slot, running, start, align, want, outcome, detail);
 	} else {
 		rc = download_one_by_one(transport, buf, cap, next_id, slot, running, start, align, want, outcome, detail);
+	}
+	if (offset > before && !small_pieces) {
+		large_ok = true;
+	}
+	if ((rc == -TRACEGALE_ERR_TIMEOUT || rc == -TRACEGALE_ERR_SEND) && can_shrink && !small_pieces && !large_ok) {
+		LOG_WRN("Update %u: a %u-byte piece never came whole; asking for %u bytes at a time until a restart",
+			st.image_ref, (unsigned int)want, (unsigned int)small);
+		small_pieces = true;
+		fell_back = true;
 	}
 	if (rc == 0 && offset < st.total_len && CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && atomic_get(&paused) == 0 &&
 	    *outcome == 0 && st.phase == PHASE_DOWNLOADING) {
@@ -1401,6 +1439,28 @@ int tg_ota_run(const struct tg_transport *transport, uint8_t *buf, size_t cap, u
 		return rc;
 	}
 }
+
+bool tg_ota_fell_back(void)
+{
+	bool was = fell_back;
+
+	fell_back = false;
+	return was;
+}
+
+#if defined(CONFIG_ZTEST)
+void tg_ota_test_small_message(size_t size)
+{
+	small_message = size;
+}
+
+void tg_ota_test_forget_pieces(void)
+{
+	small_pieces = false;
+	fell_back = false;
+	large_ok = false;
+}
+#endif
 
 void tg_ota_connected(void)
 {

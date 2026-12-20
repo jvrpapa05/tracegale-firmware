@@ -254,6 +254,20 @@ static int attempt(void)
 		uint32_t before = next_id;
 
 		rc = tg_ota_run(transport, buffer, sizeof(buffer), new_id, pending, &detail);
+		if (rc != 0 && tg_ota_fell_back()) {
+			/* A large piece never came, and smaller ones are asked for from now on: on a new connection, since the
+			 * old one may still be waiting for the rest of it.
+			 */
+			transport->close();
+			rc = transport->open(&detail);
+			if (rc != 0) {
+				note_error(rc, detail);
+				log_open_failure(rc, detail);
+				tg_ota_closed();
+				return rc;
+			}
+			rc = tg_ota_run(transport, buffer, sizeof(buffer), new_id, pending, &detail);
+		}
 		if (rc != 0) {
 			if (rc == -TRACEGALE_ERR_SERVER) {
 				status.last_server_error = detail;

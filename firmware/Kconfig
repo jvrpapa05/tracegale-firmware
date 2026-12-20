@@ -204,7 +204,8 @@ config TRACEGALE_MAX_MESSAGE
 	  Enrollment needs room for the device's certificate in one reply: TRACEGALE_CRED_MAX_SIZE and 64 bytes.
 	  Also sets the size of each piece of an upload or a download, and one buffer of this size is kept in RAM. With
 	  crash reports on, 512 sends a 2 KB crash in 5 messages, rather than 10. With updates on, 1024 downloads a
-	  250 KB image in about 250 messages, rather than 500.
+	  250 KB image in about 250 messages, rather than 500. A download falls back to 1 KB pieces until a restart if a
+	  larger piece never arrives before any has, as on networks that cut large replies short.
 
 config TRACEGALE_HARDWARE
 	string "Name of the hardware this firmware is built for"

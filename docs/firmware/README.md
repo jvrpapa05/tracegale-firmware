@@ -816,6 +816,7 @@ Measured by outside teams on their own hardware:
 | You raise `CONFIG_TRACEGALE_MAX_MESSAGE` | It costs a buffer that size in RAM. Each reply and its headers must fit `CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN`, and a custom transport's own buffers |
 | Wi-Fi is slow on an Espressif chip | Try turning off its power saving, which delays incoming packets until the next beacon |
 | You pay for data | Count the image, about 60 bytes for each piece, and the TLS records around them |
+| Your network never delivers large replies | Nothing to do: when a full-size piece times out before any has arrived since the restart, the device asks for 1 KB pieces until the next restart, and reconnects once to go on. It logs a warning when it does |
 
 ### Limits
 
@@ -1031,9 +1032,9 @@ included. CI fails if a figure grows by more than 32 bytes, so growth is always 
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 9,936 bytes | 758 bytes |
-| v4.4 | 10,044 bytes | 758 bytes |
-| v3.7 | 9,168 bytes | 750 bytes |
+| v4.5 | 10,340 bytes | 761 bytes |
+| v4.4 | 10,428 bytes | 761 bytes |
+| v3.7 | 9,808 bytes | 753 bytes |
 
 MCUboot and the second image slot cost more than this, and are the same with any update system.
 

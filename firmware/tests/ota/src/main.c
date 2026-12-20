@@ -26,6 +26,8 @@
 #define LEN_OTHER 12345
 /* Messages that the download of the next image takes. */
 #define GETS_NEXT DIV_ROUND_UP(LEN_NEXT, BLOCK)
+/* Image data in a small piece: these tests make small pieces 128-byte messages (fake.c), so whole write blocks under 103. */
+#define SMALL 96
 #define HOLD CONFIG_TRACEGALE_OTA_HOLD_S
 #define TRIAL CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S
 
@@ -306,6 +308,77 @@ ZTEST(ota, test_short_replies)
 	zassert_true(in_slot(SLOT1, image_start(), next, sizeof(next)));
 	device_restart();
 	expect_installed(next, sizeof(next), 5);
+}
+
+/* A network that never delivers a large reply: the first part comes, then nothing (seen on a roaming IoT SIM). */
+ZTEST(ota, test_large_pieces_never_arrive)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_above = 100;
+	zassert_ok(checkin(), "the check-in goes on with smaller pieces, on a new connection");
+	zassert_equal(srv.opens, 2);
+	zassert_equal(srv.hellos, 1, "the new connection asks for the update without checking in again");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	zassert_true(in_slot(SLOT1, image_start(), next, sizeof(next)));
+	zassert_equal(srv.bytes_sent, sizeof(next));
+	zassert_true(srv.gets > GETS_NEXT + 1, "the pieces are smaller");
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_small_pieces_until_a_restart)
+{
+	int gets;
+
+	offer(next, sizeof(next), 5);
+	srv.drop_get_above = 100;
+	srv.drop_get_at = 10;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(srv.opens, 2, "one reconnect, for the large piece");
+	zassert_equal(update_offset(), 8 * SMALL, "the piece before the dropped one");
+
+	size_t offset_then = update_offset();
+
+	srv.drop_get_at = 0;
+	srv.drop_get_above = 0;
+	gets = srv.gets;
+	zassert_ok(checkin());
+	zassert_equal(srv.opens, 3);
+	zassert_equal(srv.gets - gets, (int)DIV_ROUND_UP(sizeof(next) - offset_then, SMALL), "still small pieces");
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+
+	/* RAM starts again, so full-size pieces are tried again. */
+	offer(other, sizeof(other), 6);
+	gets = srv.gets;
+	zassert_ok(checkin());
+	zassert_equal(srv.gets - gets, (int)DIV_ROUND_UP(sizeof(other), BLOCK));
+}
+
+/* A connection lost in the middle of a download that was going well keeps the full size, and doesn't reconnect. */
+ZTEST(ota, test_a_drop_after_large_pieces_keeps_them)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 5;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(srv.opens, 1);
+	zassert_equal(update_offset(), 4 * BLOCK);
+	zassert_ok(checkin());
+	zassert_equal(srv.gets, 5 + (int)DIV_ROUND_UP(sizeof(next) - 4 * BLOCK, BLOCK));
+}
+
+/* If small pieces don't come either, the check-in gives up after one reconnect, as before. */
+ZTEST(ota, test_small_pieces_that_never_arrive_either)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_above = 50;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(srv.opens, 2);
+	zassert_equal(srv.gets, 2);
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(srv.opens, 3, "no more reconnects");
+	zassert_equal(srv.gets, 3);
+	zassert_equal(update_state(), TRACEGALE_UPDATE_DOWNLOADING);
 }
 
 ZTEST(ota, test_a_server_that_sends_nothing)

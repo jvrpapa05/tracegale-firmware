@@ -52,6 +52,8 @@ struct fake_server {
 	int corrupt_at;
 	bool wrong_ref;
 	bool wrong_offset;
+	/* A request for more image data than this never gets its reply, as on a network that cuts large replies (0: none). */
+	uint32_t drop_get_above;
 	/* The connection drops at every report of metrics or logs. */
 	bool drop_reports;
 	/* Called at each IMG_GET, before it's answered. */
@@ -64,6 +66,7 @@ struct fake_server {
 	int most_in_flight;
 
 	/* What it saw. */
+	int opens;
 	int hellos;
 	int checks;
 	int gets;
@@ -78,6 +81,10 @@ struct fake_server {
 };
 
 extern struct fake_server srv;
+
+/* Test hooks in ota.c: the message size of small pieces, and a restart's forgetting that they were chosen. */
+void tg_ota_test_small_message(size_t size);
+void tg_ota_test_forget_pieces(void);
 
 /* Starts the server again: nothing to offer, nothing seen and nothing going wrong. */
 void fake_server_reset(void);

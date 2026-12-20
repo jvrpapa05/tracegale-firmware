@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.18 to 1.0.0-rc.19
+
+**Firmware:** nothing to change. A download now falls back to 1 KB pieces by itself when a larger piece never arrives, as on
+some roaming IoT SIMs. If your application or custom transport shrinks Tracegale's image requests itself for that reason,
+you can remove that code; leaving it in does no harm.
+
+**Server:** nothing to change; the database stays at version 19.
+
 ## From 1.0.0-rc.17 to 1.0.0-rc.18
 
 **Firmware:**

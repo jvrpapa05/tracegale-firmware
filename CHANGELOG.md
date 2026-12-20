@@ -4,6 +4,18 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.19 (2026-12-20)
+
+What to do to move from rc.18: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- A download falls back to 1 KB pieces when a larger piece never arrives. Some networks, a roaming IoT SIM among them, carry
+  the first part of a large reply and then nothing, so every download stopped at its first piece. If no full-size piece has
+  come whole since the restart and one times out, the device asks for 1 KB pieces from then on, reconnects once and goes on
+  in the same check-in. A restart, as after every update, tries full-size pieces again. Applications that shrank Tracegale's
+  requests themselves can drop that code.
+- The MQTT broker's settings and access rules belong to the group it runs as, so Mosquitto no longer warns that a later
+  version will refuse them.
+
 ## 1.0.0-rc.18 (2026-12-20)
 
 What to do to move from rc.17: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

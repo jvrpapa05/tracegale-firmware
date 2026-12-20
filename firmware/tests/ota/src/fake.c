@@ -120,6 +120,9 @@ static int fake_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t c
 			srv.on_get();
 		}
 		zassert_true(tg_read_uint(&m, 0, &image_ref) && tg_read_uint(&m, 1, &at) && tg_read_uint(&m, 2, &len));
+		if (srv.drop_get_above != 0 && len > srv.drop_get_above) {
+			return dropped(detail);
+		}
 		if (srv.error_on_get != 0) {
 			reply_error(rx, cap, rx_len, m.id, srv.error_on_get);
 			return 0;
@@ -175,6 +178,7 @@ static int fake_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t c
 
 static int fake_open(int *detail)
 {
+	srv.opens++;
 	if (srv.offline) {
 		*detail = 101;
 		return -TRACEGALE_ERR_CONNECT;
@@ -250,6 +254,8 @@ void fake_server_reset(void)
 	queued = 0;
 	srv.chunk_max = UINT32_MAX;
 	srv.corrupt_at = -1;
+	tg_ota_test_forget_pieces();
+	tg_ota_test_small_message(128);
 }
 
 void offer(const uint8_t *image, size_t len, uint32_t image_ref)
@@ -513,6 +519,7 @@ void device_restart(void)
 	bootloader();
 	/* RAM starts again. */
 	tracegale_update_pause(false);
+	tg_ota_test_forget_pieces();
 	tg_ota_boot();
 }
 
