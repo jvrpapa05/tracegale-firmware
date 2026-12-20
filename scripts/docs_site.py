@@ -52,7 +52,8 @@ GUIDES = [
 EXTRA_GUIDES = {"ci.md": "docs/firmware/ci.md", "upgrading.md": "docs/firmware/upgrading.md"}
 
 # Whole files that are reference pages: source, site page.
-REFERENCE_PAGES = {"docs/firmware/boards.md": "boards.md", "docs/firmware/errors.md": "errors.md",
+REFERENCE_PAGES = {"docs/protocol/specification.md": "reference/protocol/specification.md",
+                   "docs/firmware/boards.md": "boards.md", "docs/firmware/errors.md": "errors.md",
                    "docs/firmware/known-limits.md": "known-limits.md"}
 
 # The guides split into reference pages: source, site folder, title of their section in the navigation.
@@ -206,6 +207,16 @@ class Site:
             nav.append((label, entries))
         return nav
 
+    def specification(self):
+        """The protocol's specification, whole, as one page beside the protocol guide's. The PDF is printed next to it by
+        scripts/docs-site.sh."""
+        sys.path.insert(0, str(self.repo / "scripts"))
+        import protocol_spec
+        source, page = "docs/protocol/specification.md", "reference/protocol/specification.md"
+        text = protocol_spec.site_markdown((self.repo / source).read_text())
+        self.write(page, self.rewrite_links(text, source, page), icon="lucide/file-text")
+        return f'{{ "Specification" = "{page}" }}'
+
     def help_guides(self):
         help_dir = self.repo / "server/internal/admin/help"
         images = self.out / "assets/help"
@@ -315,6 +326,10 @@ def main():
     get_started, guides = site.help_guides()
     reports = site.boards_and_reports()
     reference = site.reference()
+    # The specification goes second in the protocol's section, after the guide's introduction.
+    for label, entries in reference:
+        if label == "Protocol":
+            entries.insert(1, site.specification())
     includes(site)
     nav = toml_nav([
         ("Home", '"index.md"'),

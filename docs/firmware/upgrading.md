@@ -44,6 +44,12 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.20 to 1.0.0-rc.21
+
+**Firmware:** nothing to change; this release adds the protocol's specification and changes no code.
+
+**Server:** nothing to change; the database stays at version 19.
+
 ## From 1.0.0-rc.19 to 1.0.0-rc.20
 
 **Firmware:** nothing to change; this release changes only the server's web view.

@@ -6,6 +6,7 @@ wire. You don't need it to use Tracegale.
 | | |
 |---|---|
 | **Version** | 1. New fields and message types can be added; any other change would make a version 2 |
+| **Specification** | [The formal specification](specification.md): every rule in MUST and SHOULD, each message's fields, and examples. Where this guide and it disagree, it's right |
 | **Decode a message** | `tools/wire/tracegale_wire.py <hex>`, offline |
 | **Test vectors** | `vectors.json`. Every implementation must accept the valid ones and reject the invalid ones |
 
@@ -202,7 +203,7 @@ D is device and S is server.
 |---|---|---|---|---|
 | 1 | `HELLO` | D to S | 0 `fw_version` text, 1 `build_id` bytes, 2 `hardware` text, 3 `reset_reason` uint, 4 `max_chunk` uint | `ACK` |
 | 2 | `ACK` | S to D | 0 `pending` uint, optional | None |
-| 3 | `ERROR` | Either | 0 `code` uint, 1 `retry_after_s` uint, optional, 2 `detail` text up to 64 bytes, optional | None |
+| 3 | `ERROR` | S to D | 0 `code` uint, 1 `retry_after_s` uint, optional, 2 `detail` text up to 64 bytes, optional | None |
 | 4 | `METRICS` | D to S | 0 `period_s` uint, 1 `system` map, optional, 2 `gauges` array, optional, 3 `counters` array, optional | `ACK` |
 | 5 | `LOGS` | D to S | 0 `boot` uint, 1 `uptime_ms` uint, optional, 2 `records` array, 3 `dropped` uint, optional | `ACK` |
 | 10 | `XFER_START` | D to S | 0 `kind` uint, 1 `total_len` uint, 2 `sha256` 32 bytes, 3 `build_id` bytes, optional, 4 `flags` uint, optional | `XFER_STATUS` |

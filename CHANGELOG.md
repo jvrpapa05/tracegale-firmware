@@ -4,6 +4,16 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.21 (2026-12-20)
+
+What to do to move from rc.20: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- The device protocol has a formal specification: Tracegale Device Protocol 1, in the style of other device protocols'
+  specifications. It has a section for each message with its fields and an annotated example, every rule in MUST and
+  SHOULD, timing and retries in one chapter, security considerations, conformance and the protocol's revision history. It's
+  on the docs site under Reference, Protocol, Specification, and as a PDF beside it. Its examples are generated from the test
+  vectors and its tables are checked against the wire tool's, so it can't drift from what devices and the server do.
+
 ## 1.0.0-rc.20 (2026-12-20)
 
 What to do to move from rc.19: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

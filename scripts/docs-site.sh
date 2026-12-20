@@ -4,7 +4,8 @@
 #
 # Builds the docs site into out/site with Zensical: scripts/docs_site.py assembles its pages from website/, the in-app Help
 # guides, the firmware, server and protocol guides, the board list and the test reports; Zensical turns them into a static
-# site. Zensical and its dependencies are installed from website/requirements.txt, pinned by hash.
+# site, and scripts/protocol-pdf.sh prints the protocol's specification beside it. Zensical and its dependencies are
+# installed from website/requirements.txt, pinned by hash.
 # Usage: scripts/docs-site.sh [--serve]   --serve also serves it at http://127.0.0.1:8000 while you edit
 set -euo pipefail
 
@@ -22,6 +23,7 @@ fi
 python3 "$repo/scripts/api_docs.py" --check
 work="$repo/out/site-src"
 python3 "$repo/scripts/docs_site.py" "$repo" "$work"
+PYTHON="$venv/bin/python" "$repo/scripts/protocol-pdf.sh" "$work/docs/reference/protocol/tracegale-device-protocol-1.pdf"
 cd "$work"
 if [ "${1:-}" = "--serve" ]; then
   exec "$venv/bin/zensical" serve
