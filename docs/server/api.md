@@ -1561,6 +1561,7 @@ The answer is 204, with no body.
 | `GET /api/v1/crashes/{id}/coredump` | [Download a coredump](#download-a-coredump) |
 | `GET /api/v1/symbols` | [List symbol files](#list-symbol-files) |
 | `POST /api/v1/symbols` | [Upload a symbol file](#upload-a-symbol-file) |
+| `DELETE /api/v1/symbols/{build}` | [Delete a symbol file](#delete-a-symbol-file) |
 
 ### List issues
 
@@ -1896,6 +1897,24 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?name=…&project=
 | 200 | It was there already: `already_uploaded` is true |
 | 409 | Another file has this build ID |
 | 413 | Larger than the server's limit |
+
+### Delete a symbol file
+
+`DELETE /api/v1/symbols/{build}`
+
+Crashes already decoded keep their backtraces; those not decoded wait for the file again. The file is removed from the server unless another project uses the same build.
+
+**Needs:** Operator.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
 
 ## Logs
 <!-- icon: lucide/scroll-text -->

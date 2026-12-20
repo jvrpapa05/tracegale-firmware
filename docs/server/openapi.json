@@ -3587,6 +3587,49 @@
     }
    }
   },
+  "/api/v1/symbols/{build}": {
+   "delete": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Delete a symbol file",
+    "operationId": "deleteASymbolFile",
+    "x-role": "operator",
+    "description": "Crashes already decoded keep their backtraces; those not decoded wait for the file again. The file is removed from the server unless another project uses the same build.",
+    "parameters": [
+     {
+      "name": "build",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The build ID, in hex"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/api/v1/logs": {
    "get": {
     "tags": [

@@ -45,4 +45,10 @@ Every detail, for looking things up. To get something done, use the [how-to guid
 
     What each number in `tracegale status` means, and what to check.
 
+-   :lucide-triangle-alert:{ .lg .middle } **[Known limits](../known-limits.md)**
+
+    ---
+
+    What Tracegale doesn't do yet, and what to do meanwhile.
+
 </div>

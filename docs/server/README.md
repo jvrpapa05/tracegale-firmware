@@ -295,6 +295,7 @@ The server finds the right file by its build ID. The same file again does nothin
 |---|---|
 | `POST /api/v1/symbols?name=<name>` | Upload an ELF file as the body |
 | `GET /api/v1/symbols` | List symbol files |
+| `DELETE /api/v1/symbols/<build ID>` | Delete one, for a build no device runs any more; decoded crashes keep their backtraces |
 | `GET /api/v1/issues`, `GET /api/v1/issues/<id>` | Issues, and one issue with its crashes |
 | `GET /api/v1/crashes`, `?undecoded=true` | Recent crashes, or only those not decoded |
 | `GET /api/v1/crashes/<id>`, `.../coredump` | One crash, or its raw coredump |
@@ -691,6 +692,7 @@ scrape_configs:
 | `tracegale_disk_free_bytes` | Free space on the disk with the symbol files, usually the database's too |
 | `tracegale_retention_last_success_timestamp_seconds{step}`, `tracegale_retention_failures_total{step}` | Each hourly clean-up |
 | `tracegale_mqtt_bridge_connected` | 1 while the server is connected to the MQTT broker |
+| `tracegale_last_backup_timestamp_seconds` | When the backup tool last finished a backup; missing until the first |
 
 ### Alerts worth having
 
@@ -698,12 +700,18 @@ scrape_configs:
 - [ ] Messages in flight come near the limit
 - [ ] Connection waits grow
 - [ ] Free disk is under 10%
+- [ ] The last backup is over a day old: `time() - tracegale_last_backup_timestamp_seconds > 93600`
 - [ ] A retention step hasn't succeeded for a day
 - [ ] The MQTT bridge is at 0 for more than a few minutes
 - [ ] From outside, the device port doesn't answer
 
 The **Overview** also shows server administrators settings to fix: a name only this machine has, no backups, a proxy setting that trusts
 too much, or a nearly full disk. The log says them at each start.
+
+Without Prometheus, server administrators see the essentials at the top of the **Overview**, in a **Server** panel: free
+disk, the database's size, the last backup, devices online in every project and the messages being answered, the server's
+memory and CPU, and its version. A tile turns amber, then red, when it needs someone: a disk 80% or 90% full or under 2 GB
+free, a backup over 26 or 50 hours old, or none.
 
 ## Debug
 <!-- icon: lucide/wrench -->

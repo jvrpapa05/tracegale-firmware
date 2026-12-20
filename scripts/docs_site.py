@@ -52,7 +52,8 @@ GUIDES = [
 EXTRA_GUIDES = {"ci.md": "docs/firmware/ci.md", "upgrading.md": "docs/firmware/upgrading.md"}
 
 # Whole files that are reference pages: source, site page.
-REFERENCE_PAGES = {"docs/firmware/boards.md": "boards.md", "docs/firmware/errors.md": "errors.md"}
+REFERENCE_PAGES = {"docs/firmware/boards.md": "boards.md", "docs/firmware/errors.md": "errors.md",
+                   "docs/firmware/known-limits.md": "known-limits.md"}
 
 # The guides split into reference pages: source, site folder, title of their section in the navigation.
 REFERENCE = [
@@ -320,7 +321,7 @@ def main():
         ("Get started", get_started),
         ("How-to guides", guides),
         ("How it works", ['"concepts/how-it-works.md"']),
-        ("Reference", ['"reference/index.md"'] + reference + ['"boards.md"', '"errors.md"']),
+        ("Reference", ['"reference/index.md"'] + reference + ['"boards.md"', '"errors.md"', '"known-limits.md"']),
         ("Test reports", reports),
     ])
     config = (source / "zensical.toml").read_text().replace("\n#@NAV@\n", "\n" + nav + "\n")

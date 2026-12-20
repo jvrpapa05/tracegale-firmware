@@ -75,9 +75,11 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/signing-key.pem"
 
+      # Skipped until the TRACEGALE_SERVER variable is set, so the workflow builds before the server is ready, and in forks.
       - name: Deploy to the test bench
         id: deploy
-        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.13   # CHANGE: the Tracegale version you build with
+        if: vars.TRACEGALE_SERVER != ''
+        uses: jvrpapa05/tracegale-firmware/actions/deploy@v1.0.0-rc.16   # CHANGE: the Tracegale version you build with
         with:
           server: ${{ vars.TRACEGALE_SERVER }}
           server-ca: ${{ vars.TRACEGALE_SERVER_CA }}
@@ -89,7 +91,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: firmware-${{ steps.deploy.outputs.version }}
+          name: firmware-${{ steps.deploy.outputs.version || github.sha }}
           path: |
             firmware/build/${{ env.APP }}/zephyr/zephyr.signed.bin
             firmware/build/${{ env.APP }}/zephyr/zephyr.elf
@@ -106,7 +108,7 @@ jobs:
   #     - run: ./run-bench-tests.sh   # yours: wait for the devices as your tests need, then test them
   #     - id: status
   #       if: always()
-  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.13
+  #       uses: jvrpapa05/tracegale-firmware/actions/status@v1.0.0-rc.16
   #       with:
   #         server: ${{ vars.TRACEGALE_SERVER }}
   #         server-ca: ${{ vars.TRACEGALE_SERVER_CA }}

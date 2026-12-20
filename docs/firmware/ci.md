@@ -72,6 +72,19 @@ In your firmware's repository on GitHub, under **Settings**, **Secrets and varia
 > The script then stops with "the server answered with a web page". Let requests that carry an `Authorization` header through to the
 > admin API, or use a self-hosted runner inside the gate.
 
+## If the build holds an enrollment token
+
+A build made with an [enrollment key](README.md#enrollment) and a built-in token can enroll as many devices as it's flashed onto.
+In CI, treat the token like the signing key, and every image that holds it like a secret:
+
+- **Keep the token in a secret,** or a file on a self-hosted runner, and write `tracegale-token.conf` only for the job: `umask 077`
+  before writing it, and remove it in a step with `if: always()`.
+- **Keep the images for days, not months:** `retention-days` on `actions/upload-artifact`, and never a public release.
+- **Choose "wait for approval"** when you make the key, so a copy of an image that leaks enrolls nothing until someone approves it.
+- **If an image leaks,** revoke its enrollment key under **Devices**, **Enrollment keys**. Devices that already enrolled keep working.
+
+The images CI deploys to devices already in the field don't need a token: those devices have their own certificates.
+
 ## The workflow
 
 Copy [`actions/examples/tracegale-deploy.yml`](../../actions/examples/tracegale-deploy.yml) into `.github/workflows/`, and change each
@@ -158,6 +171,8 @@ shows on **Updates** and **Symbol files** with a `CI` tag and its name, beside `
 | **Two builds run at once** | The example's `concurrency` setting cancels the older. Otherwise the last rollout to start wins |
 | **The token expires** | The step fails with "revoked or expired". Make a new one and replace the secret. The list of tokens shows how long each has left |
 | **The token leaks** | Revoke it under **Updates**, **Keys and tokens**, which stops it at once. End the rollouts it started yourself |
+| **The server isn't set up yet** | The example skips the deploy until the `TRACEGALE_SERVER` variable exists, so builds stay green in the meantime, and in forks |
+| **You'd rather not deploy every push** | Deploy only versions that are new. Release each new `VERSION` once, for example as a GitHub release that's never replaced, and start the deploy job only when a release was made, plus by hand (`workflow_dispatch`) to send the same version again. The ELF file then always matches what devices run. Run again, a device that already has it reports it installed, which tests the whole chain |
 
 ## Porting the workflow to your firmware
 

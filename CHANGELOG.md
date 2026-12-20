@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.17 (2026-12-20)
+
+What to do to move from rc.16: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- [Deploying from CI](docs/firmware/ci.md): keeping a built-in enrollment token safe, deploying only new versions, and an example that skips the deploy until the server is set up.
+- What Tracegale doesn't do yet, and what to do meanwhile, on one page kept current with each release:
+  [docs/firmware/known-limits.md](docs/firmware/known-limits.md).
+- Prometheus gets the last backup's time, `tracegale_last_backup_timestamp_seconds`, for an alert when it's over a day old.
+- The server repository's changelog is now this one; its own had stopped at 0.9.0.
+- Symbol files can be deleted, on the Symbol files page or with `DELETE /api/v1/symbols/<build ID>`. Crashes already decoded
+  keep their backtraces.
+- The firmware's code hasn't changed, apart from its version number.
+
 ## 1.0.0-rc.16 (2026-12-20)
 
 What to do to move from rc.15: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

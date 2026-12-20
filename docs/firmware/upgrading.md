@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.16 to 1.0.0-rc.17
+
+**Firmware:** nothing to change or check.
+
+**Server:** nothing to change; the database stays at version 18. Operators can now delete symbol files: look on the
+**Symbol files** page for builds no device runs any more. If you scrape the server with Prometheus, add an alert on the new
+`tracegale_last_backup_timestamp_seconds`, as the server guide's Monitor section shows.
+
 ## From 1.0.0-rc.15 to 1.0.0-rc.16
 
 **Firmware:** nothing to change or check.

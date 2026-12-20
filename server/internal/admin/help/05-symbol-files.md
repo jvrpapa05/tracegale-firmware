@@ -49,4 +49,11 @@ curl --cacert server-ca.pem -H "Authorization: Bearer $TRACEGALE_TOKEN" \
 > [!WARNING]
 > **The token acts as you.** Keep it out of repositories, and revoke it on your account page when the machine is retired.
 
+## Delete old ones
+
+Symbol files take space, often several megabytes each. When no device runs a build any more, choose **Delete** next to its file.
+The page that asks first says how many crashes came from that build. Crashes already decoded keep their backtraces; a crash
+from that build that arrives later waits until the file is uploaded again. Keep the files of release builds as long as any
+device runs them.
+
 Next: [Read crashes and issues](06-crashes.md).
