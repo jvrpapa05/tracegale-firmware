@@ -99,8 +99,8 @@ the application's own TLS connections receive large records:
 CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=4096
 ```
 
-That's enough for Tracegale while `CONFIG_TRACEGALE_MAX_MESSAGE` is under about 3.5 KB. A developer confirmed it with MQTT on an
-ESP32-S2. See [What it costs](#what-it-costs), and each board's size in [the board list](boards.md).
+That's enough for Tracegale while `CONFIG_TRACEGALE_MAX_MESSAGE` is under about 3.5 KB. A developer confirmed it with MQTT on a
+Wi-Fi board. See [What it costs](#what-it-costs), and each board's size in [the board list](boards.md).
 
 ## HTTPS or MQTT
 <!-- icon: lucide/arrow-left-right -->
@@ -112,9 +112,9 @@ HTTPS is the default. For MQTT, add `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Every f
 |---|---|---|
 | **Option** | `CONFIG_TRACEGALE_TRANSPORT_HTTPS` | `CONFIG_TRACEGALE_TRANSPORT_MQTT` |
 | **Server port** | 8443, or 443 behind a proxy | 8883 |
-| **Flash** on `nrf52840dk`, Zephyr v4.5 | 124,712 bytes | 115,368 bytes |
+| **Flash** on `nrf52840dk`, Zephyr v4.5 | 115,204 bytes | 115,764 bytes |
 | **Firewalls** | Port 443 passes almost everywhere | Some networks block port 8883 |
-| **Downloads** | One piece at a time | Several at once, so [faster](#how-long-an-update-takes) |
+| **Downloads** | Several pieces at once, so [faster](#how-long-an-update-takes) | The same |
 
 `CONFIG_TRACEGALE_TRANSPORT_NONE` turns reporting off.
 
@@ -172,8 +172,8 @@ stable between releases. You never need Tracegale's internal source.
 
 ### What your transport must do
 
-- **Carry every byte value.** Some modems' MQTT commands accept only UTF-8 unless told otherwise. The SIMCom SIM7600's
-  `AT+CMQTTPAYLOAD` needs `AT+CMQTTCFG="checkUTF8",0,0`.
+- **Carry every byte value.** Some modems' MQTT commands accept only UTF-8 unless told otherwise. Look in your modem's
+  AT command manual for a setting that turns that check off.
 - **Verify the server** against the provisioned CA: its chain, signature and host name. A device without a clock can't check
   expiry; see the header.
 - **Read the credentials** in `open` with `tg_store_host()`, `tg_store_port()` and `tg_store_credential()`, in DER form. The
@@ -750,7 +750,7 @@ that much too. So a device that restarts often, such as one on solar power that 
 | `CONFIG_TRACEGALE_OTA_MAX_ATTEMPTS` | 3 | Times one image is tried on a device |
 | `CONFIG_TRACEGALE_OTA_HOLD_S` | 3600 | The wait after a failed update. 0 turns it off |
 | `CONFIG_TRACEGALE_OTA_ERASE_STEP` | 32768 | Bytes of the slot erased at a time, just ahead of the download. 0 erases the whole slot first |
-| `CONFIG_TRACEGALE_OTA_WINDOW` | 4 | Pieces asked for before the first reply, over MQTT or a custom transport with `send` and `receive`. 1 asks for one at a time |
+| `CONFIG_TRACEGALE_OTA_WINDOW` | 4 | Pieces asked for before the first reply, over HTTPS, MQTT or a custom transport with `send` and `receive`. 1 asks for one at a time |
 | `CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` | 0 | The most of an image downloaded in one check-in; the rest comes at the next. 0 is no limit |
 | `CONFIG_TRACEGALE_LOAD_AT_BOOT` | `y` with updates and no Tracegale thread | Load stored state before `main()`, so a new image's trial starts at boot |
 | `CONFIG_TRACEGALE_HARDWARE` | The board target, such as `nrf52840dk/nrf52840` | The name the device reports, which a release must be uploaded for. Up to 64 bytes |
@@ -800,14 +800,14 @@ Measured by outside teams on their own hardware:
 
 | Device and link | Pieces | Requests at once | Image | Time |
 |---|---|---|---|---|
-| ESP32-S2, Wi-Fi, MQTT | 1 KB | 1 | 852,119 bytes | 9 min 10 s |
-| nRF52840, SIM7600 LTE modem, custom transport | 1 KB | 1 | 243,390 bytes | 126 s |
-| Teensy 4.1, SIM7600 over a 115,200 baud UART | 1 KB | 1 | 120 KB | 87 to 95 s |
+| A Wi-Fi chip, MQTT | 1 KB | 1 | 852,119 bytes | 9 min 10 s |
+| An LTE modem doing TLS, custom transport | 1 KB | 1 | 243,390 bytes | 126 s |
+| An LTE modem over a 115,200 baud UART | 1 KB | 1 | 120 KB | 87 to 95 s |
 | The same | 1 KB | 4 | 120 KB | 60 to 72 s, but the UART lost bytes 12 times |
 | **The same** | **4 KB** | **1** | **120 KB** | **31 to 34 s** |
 
-**Several requests at once.** Over MQTT, or a custom transport with `send` and `receive`, the device keeps 4 in flight
-(`CONFIG_TRACEGALE_OTA_WINDOW`). Over HTTPS, pieces go one at a time, because Zephyr's client waits for each reply.
+**Several requests at once.** Over HTTPS, MQTT, or a custom transport with `send` and `receive`, the device keeps 4 in flight
+(`CONFIG_TRACEGALE_OTA_WINDOW`). Over HTTPS they're pipelined on the one connection, and answered in order.
 
 | If | Then |
 |---|---|
@@ -950,7 +950,7 @@ logging API and its other backends, such as the console, work as before.
 | **Levels** | Info and above. A module's own level applies first, so a debug record needs both its module at debug and `CONFIG_TRACEGALE_LOGS_LEVEL=4` |
 | **Leaving modules out** | `CONFIG_TRACEGALE_LOGS_EXCLUDE`. They still reach the console. At run time, use Zephyr's `CONFIG_LOG_RUNTIME_FILTERING` on the backend `tracegale_logs` |
 | **Buffer full** | The oldest go, and the server shows how many were lost |
-| **Restart** | Records waiting in RAM are lost, including the ones before a crash. The crash report itself is kept |
+| **Restart** | Records waiting are kept through a crash, a watchdog or a software reset, in RAM that a reset leaves alone, and sent after it under the boot they came from. A power cut loses them, and so does a chip or bootloader that clears RAM at a reset; the buffer then starts empty. `CONFIG_TRACEGALE_LOGS_KEEP=n` turns this off |
 | **Text** | Cut at `CONFIG_TRACEGALE_LOGS_LINE_MAX`, and any byte that isn't printable ASCII becomes `?`. A hex dump sends only its length |
 | **Time** | The device's uptime when the backend got the record. The server works out the time of day |
 | **Repeats** | Each record has a number, so one sent twice is stored once |
@@ -960,21 +960,24 @@ logging API and its other backends, such as the console, work as before.
 |---|---|---|
 | `CONFIG_TRACEGALE_LOGS` | on, when the application has `CONFIG_LOG=y` | Sending logs |
 | `CONFIG_TRACEGALE_LOGS_LEVEL` | 3, info | 1 error, 2 warning, 3 info, 4 debug |
-| `CONFIG_TRACEGALE_LOGS_BUFFER_SIZE` | 2048 | Bytes of RAM for records waiting to be sent. Each takes its text plus about 24 bytes |
+| `CONFIG_TRACEGALE_LOGS_BUFFER_SIZE` | 2048 | Bytes of RAM for records waiting to be sent. Each takes its text and its module's name, plus about 24 bytes |
 | `CONFIG_TRACEGALE_LOGS_LINE_MAX` | 128 | Longest text of a record, up to 255 |
 | `CONFIG_TRACEGALE_LOGS_MESSAGES_PER_CHECK_IN` | 8 | Most log messages at each check-in |
+| `CONFIG_TRACEGALE_LOGS_KEEP` | on | Keep records waiting through a restart |
 | `CONFIG_TRACEGALE_LOGS_EXCLUDE` | empty | Log modules not to send, separated by spaces or commas |
+
 ### What logs cost
 
 On `nrf52840dk/nrf52840` with `samples/connect`:
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 2,312 bytes | 2,090 bytes |
-| v4.4 | 2,364 bytes | 2,090 bytes |
-| v3.7 | 2,404 bytes | 2,090 bytes |
+| v4.5 | 2,712 bytes | 2,109 bytes |
+| v4.4 | 2,768 bytes | 2,109 bytes |
+| v3.7 | 2,812 bytes | 2,109 bytes |
 
-The RAM is the 2,048-byte buffer, `CONFIG_TRACEGALE_LOGS_BUFFER_SIZE`, and 42 bytes of state.
+The RAM is the 2,048-byte buffer, `CONFIG_TRACEGALE_LOGS_BUFFER_SIZE`, and 61 bytes of state. Keeping records through a
+restart costs about 400 bytes of flash; `CONFIG_TRACEGALE_LOGS_KEEP=n` saves them.
 
 With `CONFIG_LOG_MODE_IMMEDIATE`, text is formatted where the record was logged, which can be an interrupt. Allow
 `CONFIG_TRACEGALE_LOGS_LINE_MAX` plus about 100 bytes on that stack.
@@ -1053,7 +1056,6 @@ On v4.5, measured before metrics and logs:
 | Part | Share | About |
 |---|---|---|
 | Mbed TLS: X.509, ECDSA, ECDH, AES-GCM, SHA-256 and the TLS 1.2 handshake | 61% | 71 KB |
-| Zephyr's HTTP client | 9% | 10 KB |
 | Tracegale's own code, including crash reports and the shell | 9% | 10 KB |
 | DNS resolver | 7% | 8 KB |
 | Network code: TLS sockets and TCP paths the sample didn't use | 7% | 8 KB |
@@ -1084,7 +1086,7 @@ On v4.5, measured before metrics and logs:
 | `CONFIG_TRACEGALE_SHELL=n` | 3,128 bytes | 0 |
 | A smaller `CONFIG_TRACEGALE_CRASH_RAM_SIZE` | 0 | The same amount |
 
-Planned, each to be measured first: sharing the application's own MQTT connection, trimming Mbed TLS further, a smaller HTTP client,
+Planned, each to be measured first: sharing the application's own MQTT connection, trimming Mbed TLS further,
 optional DNS, and TLS in more modems. Pre-shared keys would save about 38 KB, but nginx can't accept them, so certificates stay.
 
 ### Stack and small chips

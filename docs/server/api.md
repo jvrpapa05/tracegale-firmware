@@ -996,7 +996,9 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acm
       "offered": 2,
       "installed": 8,
       "failed": 0,
-      "state": "running"
+      "state": "running",
+      "pause_after_failures": 5,
+      "failure_paused_at": null
     }
   ]
 }
@@ -1060,7 +1062,9 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
       "offered": 2,
       "installed": 8,
       "failed": 0,
-      "state": "running"
+      "state": "running",
+      "pause_after_failures": 5,
+      "failure_paused_at": null
     }
   ]
 }
@@ -1072,13 +1076,13 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 
 `POST /api/v1/rollouts`
 
-An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort.
+An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.
 
 **Needs:** Operator, or a deploy token.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pumps" \
-  -d '{"release_id": 7, "cohort": "beta", "percent": 10, "replace": false}'
+  -d '{"release_id": 7, "cohort": "beta", "percent": 10, "pause_after_failures": 5, "replace": false}'
 ```
 
 <details>
@@ -1101,7 +1105,9 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
     "offered": 2,
     "installed": 8,
     "failed": 0,
-    "state": "running"
+    "state": "running",
+    "pause_after_failures": 5,
+    "failure_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1145,7 +1151,9 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>?project=acm
     "offered": 2,
     "installed": 8,
     "failed": 0,
-    "state": "running"
+    "state": "running",
+    "pause_after_failures": 5,
+    "failure_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96,
@@ -1206,7 +1214,9 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/percent?pro
     "offered": 2,
     "installed": 8,
     "failed": 0,
-    "state": "running"
+    "state": "running",
+    "pause_after_failures": 5,
+    "failure_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1250,7 +1260,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/pau
     "offered": 2,
     "installed": 8,
     "failed": 0,
-    "state": "paused"
+    "state": "paused",
+    "pause_after_failures": 5,
+    "failure_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1294,7 +1306,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/res
     "offered": 2,
     "installed": 8,
     "failed": 0,
-    "state": "running"
+    "state": "running",
+    "pause_after_failures": 5,
+    "failure_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1340,7 +1354,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/abo
     "offered": 2,
     "installed": 8,
     "failed": 0,
-    "state": "ended"
+    "state": "ended",
+    "pause_after_failures": 5,
+    "failure_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96

@@ -147,6 +147,13 @@ A newer rollout of the same hardware to the same cohort is at 100%. A device is 
 
 ![Ending a rollout, and what that does.](images/rollout-abort.png)
 
+### When devices fail it
+
+**Pause when this many devices fail**, on the form that starts a rollout, pauses it by itself once that many devices have failed
+it for good: the bootloader refused the image, or it failed three times. The form suggests 5; 0 never pauses it. A rollout that
+paused itself says so in red at the top of its page, and in the audit log. Look at the failed devices first. **Resume rollout**
+allows as many more failures before it pauses again.
+
 ### When every device has it
 
 Once every device a rollout reaches runs its version, it's marked **Complete**, and moves under **Complete** on **Updates**.

@@ -44,6 +44,22 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.17 to 1.0.0-rc.18
+
+**Firmware:**
+
+- Over HTTPS, Tracegale no longer uses Zephyr's HTTP client, and no longer turns it on. If your application uses it
+  itself, add `CONFIG_HTTP_CLIENT=y` to its own configuration.
+- Downloads over HTTPS now keep 4 requests in flight, as they do over MQTT. If a proxy between devices and the server can't
+  take pipelined requests, set `CONFIG_TRACEGALE_OTA_WINDOW=1`. nginx, as Tracegale's server ships, takes them.
+- Log records waiting on the device are now kept through a restart, in RAM a reset leaves alone. To turn it off, set
+  `CONFIG_TRACEGALE_LOGS_KEEP=n`.
+
+**Server:** nothing to change. The database moves to version 19. The MQTT broker now starts after the server and reads a
+revocation list the server writes, so its first start after the upgrade waits for the server. A rollout started from the
+web view now pauses itself after 5 devices fail its update; change that number on the form, and 0 never pauses it. The API
+and the deploy action keep 0 unless you ask.
+
 ## From 1.0.0-rc.16 to 1.0.0-rc.17
 
 **Firmware:** nothing to change or check.

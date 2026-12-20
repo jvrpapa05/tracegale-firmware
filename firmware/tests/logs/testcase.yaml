@@ -19,6 +19,13 @@ tests:
       - qemu_cortex_m3
     integration_platforms:
       - native_sim
+  tracegale.logs.nokeep:
+    extra_args:
+      - EXTRA_CONF_FILE=nokeep.conf;exclude.conf
+    platform_allow:
+      - native_sim
+    integration_platforms:
+      - native_sim
   tracegale.logs.small:
     extra_args:
       - EXTRA_CONF_FILE=small.conf;exclude.conf

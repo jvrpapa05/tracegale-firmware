@@ -10,7 +10,7 @@ Tracegale has no code for particular boards. A board works if Zephyr gives it fo
 - [ ] A random number generator
 - [ ] Enough memory
 
-> It's tested on emulators, and built on every change for boards from Nordic, STMicroelectronics, NXP and Espressif. Outside teams run it on their own nRF52840, ESP32-S2 and Teensy 4.1 products.
+> It's tested on emulators, and built on every change for boards from Nordic, STMicroelectronics, NXP and Espressif. Outside teams run it on their own products, over Wi-Fi and cellular links.
 
 ## 1. Networking
 

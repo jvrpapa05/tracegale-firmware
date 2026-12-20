@@ -268,16 +268,35 @@ def run_qemu(elf):
             print("PASS the device reports the build ID that its ELF file has")
 
             assert status["crash waiting"] == "0 bytes", status
+            # With logging in the build, the records waiting when it crashes are kept through the restart.
+            # Log lines redraw the shell's prompt, so the command's own summary line is what's waited for.
+            try:
+                has_logs = "records waiting" in device.command("tracegale logs", "dropped")
+            except AssertionError:
+                has_logs = False
             device.output = ""
             device.proc.stdin.write(b"tracegale test fault\n")
             device.expect("crashing with an undefined instruction")
-            device.expect("Booting Zephyr", 30)
+            if has_logs:
+                # printk, the boot banner too, goes through the log then, and may not show before the shell's prompt.
+                device.expect("restarting", 30)
+                device.output = ""
+            else:
+                device.expect("Booting Zephyr", 30)
             device.expect("uart:~$", 30)
             # The emulated UART drops what arrives straight after a reset.
             time.sleep(1)
             device.command("")
             status = device.status()
             assert status["crash waiting"] != "0 bytes", status
+            if has_logs:
+                device.command("tracegale logs", "dropped")
+                end = time.time() + 15
+                while "FATAL ERROR" not in device.output and time.time() < end:
+                    device.pump(0.5)
+                kept = device.output
+                assert "FATAL ERROR" in kept, kept
+                print("PASS the log records from just before the crash are still waiting after the restart")
             provision(device, port, creds, host="10.0.2.2")
             status = device.wait_status(lambda s: s["crashes sent"] == "1", 60, kick=True)
             assert status["crash waiting"] == "0 bytes", status

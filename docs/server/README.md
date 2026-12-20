@@ -231,14 +231,15 @@ The broker is Eclipse Mosquitto, in a container of its own:
 | **Storage** | None: no retained messages or sessions |
 | **The server's side** | A Unix socket that only the two share. If the broker is down, the server keeps trying, and HTTPS isn't affected |
 
-A revoked device can still connect to the broker, but the server answers everything it sends with an error.
+| **Revoked devices** | Refused at the handshake. The server writes a revocation list for the broker within about 15 seconds, and pushes the device off if it's connected |
 
 ## Revoke a device
 <!-- icon: lucide/ban -->
 <!-- summary: Refuse a device from its next message. -->
 
 Open the device's **Settings** and choose **Revoke device…**, or use `POST /api/v1/devices/<id>/revoke`. It takes effect at the device's
-next message, and can't be undone. Revoked devices are listed under **Revoked**.
+next message, and can't be undone. Over MQTT the broker also refuses its certificate, within about 15 seconds. Revoked devices are
+listed under **Revoked**.
 
 > [!WARNING]
 > **If a device's key may have leaked,** such as when it was lost or opened up, revoke it. Then add it again as a new device, with new

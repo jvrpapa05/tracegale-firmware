@@ -4,6 +4,21 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.18 (2026-12-20)
+
+What to do to move from rc.17: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- A rollout [pauses itself](docs/firmware/known-limits.md) once a set number of devices have failed its update: 5 by default
+  on the web form, never unless asked through the API (`pause_after_failures`) or the deploy action (`pause-after-failures`).
+- Log records waiting on the device are kept through a crash, a watchdog or a software reset, so the lines just before a
+  crash reach the server after the restart, under the boot they came from. They stay in RAM that a reset leaves alone;
+  `CONFIG_TRACEGALE_LOGS_KEEP=n` turns it off. Each record now holds its module's name, a few more bytes of the buffer.
+- The server's web view has a new look: a dark teal sidebar, ivory cards, new fonts and icons. Nothing moved.
+- Server: the MQTT broker refuses a revoked device at the handshake, and pushes it off if it's connected.
+- Downloads over HTTPS keep 4 requests in flight, as over MQTT, and HTTPS builds are about 9.5 KB smaller: Tracegale
+  reads and writes HTTP/1.1 itself rather than with Zephyr's HTTP client. An application that uses that client must now
+  turn on `CONFIG_HTTP_CLIENT` itself.
+
 ## 1.0.0-rc.17 (2026-12-20)
 
 What to do to move from rc.16: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

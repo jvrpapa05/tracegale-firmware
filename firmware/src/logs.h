@@ -37,7 +37,7 @@ struct tg_logs_record {
 	uint32_t seq;
 	uint64_t uptime_ms;
 	uint8_t level;
-	const char *module;
+	char module[33];
 	char text[CONFIG_TRACEGALE_LOGS_LINE_MAX + 1];
 };
 
@@ -49,5 +49,11 @@ void tg_logs_add(uint8_t level, const char *module, const char *text, size_t len
 
 /** Forgets every waiting record and starts again, for tests. */
 void tg_logs_reset(void);
+
+/** Does what start-up does with records a reset left, for tests. */
+void tg_logs_restart(void);
+
+/** Spoils the kept buffer's seal, as a reset that cleared RAM would, for tests. */
+void tg_logs_corrupt(void);
 
 #endif /* TG_LOGS_H_ */

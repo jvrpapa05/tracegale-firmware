@@ -1017,10 +1017,17 @@ static int download_windowed(const struct tg_transport *transport, uint8_t *buf,
 {
 	struct in_flight flight[WINDOW_MAX];
 	/* How many may be in flight: the whole window, but one after a rewind, growing again with each piece that comes in
-	 * order, so a link that keeps reordering still makes progress.
+	 * order, so a link that keeps reordering still makes progress, and one at the start of an image.
 	 */
 	size_t limit = MIN(CONFIG_TRACEGALE_OTA_WINDOW, WINDOW_MAX);
 	size_t count = 0;
+
+	/* From the start, the first piece holds the image's header, which may end the update (a downgrade, the wrong
+	 * hardware): ask for it alone, so that costs one piece, and let the window grow from there.
+	 */
+	if (offset == 0) {
+		limit = 1;
+	}
 	uint32_t next = offset;
 	uint32_t asked = 0;
 	uint32_t stalls = 0;

@@ -302,4 +302,71 @@ ZTEST(logs, test_excluded_modules_stay_on_the_device)
 	zassert_true(kept, "a module whose name is only part of an excluded one was left out");
 }
 
+/* The message that carried a record of this test's with this text, or -1. */
+static int message_of(const char *text)
+{
+	for (int m = 0; m < srv.messages; m++) {
+		for (int i = 0; i < srv.msg[m].count; i++) {
+			if (strcmp(srv.msg[m].rec[i].module, "test") == 0 && strcmp(srv.msg[m].rec[i].text, text) == 0) {
+				return m;
+			}
+		}
+	}
+	return -1;
+}
+
+ZTEST(logs, test_records_survive_a_restart)
+{
+	uint32_t earlier_boot;
+	int before, last, after;
+
+	/* A check-in first, so this boot has its ID. */
+	LOG_INF("Boot ID");
+	check_in();
+	zassert_true(srv.messages >= 1);
+	earlier_boot = srv.msg[0].boot;
+
+	LOG_INF("Pump started");
+	LOG_ERR("Last words before the reset");
+	flush();
+	tg_logs_restart();
+	LOG_INF("Up again");
+	check_in();
+
+	before = message_of("Pump started");
+	last = message_of("Last words before the reset");
+	after = message_of("Up again");
+	if (IS_ENABLED(CONFIG_TRACEGALE_LOGS_KEEP)) {
+		/* The boot before's records first, under its ID, then this boot's under a new one. */
+		zassert_true(before >= 0 && last >= 0 && after > last);
+		zassert_equal(srv.msg[before].boot, earlier_boot);
+		zassert_equal(srv.msg[last].boot, earlier_boot);
+		zassert_not_equal(srv.msg[after].boot, earlier_boot);
+		zassert_not_equal(srv.msg[after].boot, 0);
+	} else {
+		zassert_equal(before, -1);
+		zassert_equal(last, -1);
+		zassert_true(after >= 0);
+	}
+
+	/* Sent once only. */
+	check_in();
+	zassert_equal(message_of("Last words before the reset"), -1);
+}
+
+ZTEST(logs, test_a_spoiled_buffer_starts_empty)
+{
+	LOG_WRN("Lost with the RAM");
+	flush();
+	tg_logs_corrupt();
+	tg_logs_restart();
+	check_in();
+	zassert_equal(message_of("Lost with the RAM"), -1);
+
+	/* Logging goes on as before. */
+	LOG_INF("Kept");
+	check_in();
+	zassert_true(message_of("Kept") >= 0);
+}
+
 ZTEST_SUITE(logs, NULL, NULL, fake_before, NULL, NULL);

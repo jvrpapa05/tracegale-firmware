@@ -39,6 +39,10 @@ inputs:
     description: How much of the cohort, from 1 to 100.
     required: false
     default: '100'
+  pause-after-failures:
+    description: Pause the rollout once this many devices have failed its update; 0 never pauses it. Needs server 1.0.0-rc.18 or later.
+    required: false
+    default: '0'
   note:
     description: Shown with the release on the server.
     required: false
@@ -79,11 +83,12 @@ runs:
         TG_HARDWARE: ${{ inputs.hardware }}
         TG_COHORT: ${{ inputs.cohort }}
         TG_PERCENT: ${{ inputs.percent }}
+        TG_PAUSE: ${{ inputs.pause-after-failures }}
         TG_NOTE: ${{ inputs.note }}
         TG_REPLACE: ${{ inputs.replace }}
         TG_KEEP: ${{ inputs.keep }}
       run: |
-        args=(deploy --image "$TG_IMAGE" --hardware "$TG_HARDWARE" --percent "$TG_PERCENT" --note "${TG_NOTE:0:200}" --keep "$TG_KEEP")
+        args=(deploy --image "$TG_IMAGE" --hardware "$TG_HARDWARE" --percent "$TG_PERCENT" --pause-after-failures "${TG_PAUSE:-0}" --note "${TG_NOTE:0:200}" --keep "$TG_KEEP")
         if [ -n "$TG_COHORT" ]; then args+=(--cohort "$TG_COHORT"); fi
         if [ -n "$TG_ELF" ]; then args+=(--elf "$TG_ELF"); fi
         if [ "$TG_REPLACE" != "true" ]; then args+=(--keep-others); fi

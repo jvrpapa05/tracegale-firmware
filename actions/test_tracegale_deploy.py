@@ -154,6 +154,13 @@ class Deploy(unittest.TestCase):
         started = [c for c in api.calls if c[1] == "/api/v1/rollouts"]
         self.assertEqual(started[0][2]["replace"], False)
         self.assertEqual(started[0][2]["percent"], 20)
+        self.assertNotIn("pause_after_failures", started[0][2])
+
+    def test_pause_after_failures_is_sent_when_asked(self):
+        api = FakeApi([release(3)])
+        self.deploy(api, "--cohort", "bench", "--pause-after-failures", "3")
+        started = [c for c in api.calls if c[1] == "/api/v1/rollouts"]
+        self.assertEqual(started[0][2]["pause_after_failures"], 3)
 
     def test_without_a_cohort_it_only_uploads(self):
         api = FakeApi([release(3)])

@@ -137,6 +137,8 @@ def deploy(api, args):
         raise Failed(f"can't read the image {args.image}: {e.strerror}. Upload zephyr.signed.bin from the build's zephyr folder") from None
     if not 1 <= args.percent <= 100:
         raise Failed("percent is from 1 to 100")
+    if not 0 <= args.pause_after_failures <= 1000000:
+        raise Failed("pause-after-failures is from 0 to 1000000")
     if args.elf:
         # First, so a crash from the new build can be decoded as soon as it arrives, and a failure here starts nothing.
         upload_elf(api, args.elf)
@@ -161,7 +163,11 @@ def deploy(api, args):
                     print(f"Rollout {o['id']} of this release to {cohort} is already {o['state']}: left as it is")
                     break
         if rollout is None:
-            body = json.dumps({"release_id": release["id"], "cohort": cohort, "percent": args.percent, "replace": not args.keep_others})
+            rollout_request = {"release_id": release["id"], "cohort": cohort, "percent": args.percent, "replace": not args.keep_others}
+            if args.pause_after_failures:
+                # Only when asked, so the default works with servers older than the setting.
+                rollout_request["pause_after_failures"] = args.pause_after_failures
+            body = json.dumps(rollout_request)
             _, out = api.call("POST", "/api/v1/rollouts", body.encode(), "application/json")
             rollout = out["rollout"]
             print(f"Rollout {rollout['id']}: {args.percent}% of {cohort or 'every device'}, "
@@ -247,6 +253,7 @@ def main(argv=None):
     d.add_argument("--hardware", required=True, help="the hardware name the devices report, CONFIG_TRACEGALE_HARDWARE")
     d.add_argument("--cohort", help="roll it out to this cohort. Leave out to upload only")
     d.add_argument("--percent", type=int, default=100, help="of the cohort, 100 by default")
+    d.add_argument("--pause-after-failures", type=int, default=0, help="pause the rollout once this many devices fail; 0, the default, never")
     d.add_argument("--note", default="", help="shown with the release, such as the commit")
     d.add_argument("--elf", help="also upload the build's ELF file, build/<app>/zephyr/zephyr.elf, so its crash reports are decoded")
     d.add_argument("--keep-others", action="store_true", help="leave earlier rollouts to the cohort running, rather than ending them")

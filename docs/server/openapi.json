@@ -1885,7 +1885,9 @@
            "offered": 2,
            "installed": 8,
            "failed": 0,
-           "state": "running"
+           "state": "running",
+           "pause_after_failures": 5,
+           "failure_paused_at": null
           }
          ]
         }
@@ -2007,7 +2009,9 @@
            "offered": 2,
            "installed": 8,
            "failed": 0,
-           "state": "running"
+           "state": "running",
+           "pause_after_failures": 5,
+           "failure_paused_at": null
           }
          ]
         }
@@ -2026,7 +2030,7 @@
     "summary": "Start a rollout",
     "operationId": "startARollout",
     "x-role": "operator",
-    "description": "An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort.",
+    "description": "An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.",
     "x-token": "deploy",
     "parameters": [
      {
@@ -2051,6 +2055,13 @@
          },
          "replace": {
           "type": "boolean"
+         },
+         "pause_after_failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "default": 0,
+          "description": "Pause the rollout once this many devices have failed its update for good: the bootloader refused the image, or it failed three times. Resuming it allows as many more. 0, the default, never pauses it."
          }
         }
        },
@@ -2058,6 +2069,7 @@
         "release_id": 7,
         "cohort": "beta",
         "percent": 10,
+        "pause_after_failures": 5,
         "replace": false
        }
       }
@@ -2098,7 +2110,9 @@
           "offered": 2,
           "installed": 8,
           "failed": 0,
-          "state": "running"
+          "state": "running",
+          "pause_after_failures": 5,
+          "failure_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2195,7 +2209,9 @@
           "offered": 2,
           "installed": 8,
           "failed": 0,
-          "state": "running"
+          "state": "running",
+          "pause_after_failures": 5,
+          "failure_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96,
@@ -2311,7 +2327,9 @@
           "offered": 2,
           "installed": 8,
           "failed": 0,
-          "state": "running"
+          "state": "running",
+          "pause_after_failures": 5,
+          "failure_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2402,7 +2420,9 @@
           "offered": 2,
           "installed": 8,
           "failed": 0,
-          "state": "paused"
+          "state": "paused",
+          "pause_after_failures": 5,
+          "failure_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2493,7 +2513,9 @@
           "offered": 2,
           "installed": 8,
           "failed": 0,
-          "state": "running"
+          "state": "running",
+          "pause_after_failures": 5,
+          "failure_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2585,7 +2607,9 @@
           "offered": 2,
           "installed": 8,
           "failed": 0,
-          "state": "ended"
+          "state": "ended",
+          "pause_after_failures": 5,
+          "failure_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -4914,6 +4938,18 @@
      "complete": {
       "type": "boolean",
       "description": "Every device the rollout reaches runs its version. It still offers the release to a device that joins its cohort or comes back online."
+     },
+     "pause_after_failures": {
+      "type": "integer",
+      "description": "How many devices may fail its update for good before it pauses itself, counted from when it started or was last resumed. 0 means it never pauses itself."
+     },
+     "failure_paused_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When it paused itself because devices failed. Null unless it is paused for that reason."
      }
     },
     "example": {
@@ -4936,7 +4972,9 @@
      "overtaken": false,
      "reaching": 12,
      "on_version": 12,
-     "complete": true
+     "complete": true,
+     "pause_after_failures": 5,
+     "failure_paused_at": null
     },
     "required": [
      "id",

@@ -535,6 +535,8 @@ Both bindings:
 - The response body is the reply message, with status 200. A message error is an `ERROR` message, also with status 200.
 - Any other status comes from the HTTP layer, such as a proxy or an overloaded server, and is retried with backoff.
 - A device keeps the connection open for its current work, then closes it.
+- During a download, a device may send several requests before it reads their replies (HTTP/1.1 pipelining). The server, and
+  any proxy, must answer them in order, as HTTP/1.1 requires. A reply has a `Content-Length` or is chunked.
 
 ### MQTT
 
@@ -544,5 +546,5 @@ Both bindings:
   because the server trusts the identity in a topic only because of those rules.
 - A device's identity is its certificate's subject common name, and it connects with that as its client ID, with a clean
   session. The broker must take the identity from the certificate, not from what the client says.
-- The reply to a message published on `up` is the next `PUBLISH` on `down`, with the same message ID inside. A device has one
-  message outstanding at a time, as over HTTPS.
+- The reply to a message published on `up` is a `PUBLISH` on `down`, with the same message ID inside. A device has one
+  message outstanding at a time, except during a download, which may have several; their replies may come in any order.

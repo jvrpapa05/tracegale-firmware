@@ -328,9 +328,10 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
   check_family rak5010/nrf52840 -DEXTRA_CONF_FILE=overlay-cellular.conf -DCONFIG_TRACEGALE_TRANSPORT_MQTT=y
 
   # The end-to-end run on RISC-V, with Tracegale's default stack: a TLS handshake, then a real crash through a restart.
-  # Zephyr's qemu_riscv32 board has a network device only from v4.5.
+  # Zephyr's qemu_riscv32 board has a network device only from v4.5. Logging is on here, unlike the 64 KB Arm run, so the
+  # log records from just before the crash are checked to be still waiting after the restart.
   west build -p always --no-sysbuild -b qemu_riscv32 -d "$out/e2e-qemu-riscv" "$repo/firmware/samples/connect" -- \
-    -DEXTRA_CONF_FILE=overlay-qemu-riscv.conf
+    -DEXTRA_CONF_FILE=overlay-qemu-riscv.conf -DCONFIG_LOG=y
   python3 "$repo/firmware/tests/e2e/run_e2e.py" --qemu "$out/e2e-qemu-riscv/zephyr/zephyr.elf"
 
   # Real updates through the real MCUboot, on an emulated board whose flash is a file: an update interrupted by a power

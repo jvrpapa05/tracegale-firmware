@@ -8,8 +8,7 @@ every release; the [release notes](../../CHANGELOG.md) say what changed.
 ## Tested on real hardware, but not all of it
 
 The automated tests run on Zephyr's simulator and on emulated Arm and RISC-V boards, with the real MCUboot. Outside teams
-have run Tracegale on an nRF52840 with a cellular modem and an ESP32-S2 on Wi-Fi, with an update on each, and a Teensy 4.1
-on LTE. Not yet tried on real hardware:
+have run Tracegale on their own products, over Wi-Fi and cellular links, with updates. Not yet tried on real hardware:
 
 - An update that's rolled back, a power cut during an update, or an image signed with the wrong key. All three pass on an
   emulated board.
@@ -29,7 +28,8 @@ on LTE. Not yet tried on real hardware:
   the decoder doesn't have yet; the crash still arrives, undecoded. On Zephyr v3.7, backtraces show only a frame or two.
 - **A crash dump holds the crashing thread's stack,** which can hold secrets; there's no way yet to leave memory out.
 - **Several crashes while offline:** only the first and the newest are kept.
-- **Logs** waiting on the device are lost at a restart, including those just before a crash.
+- **Logs** waiting on the device are kept through a crash or reset, but not through a power cut, or on a chip or bootloader
+  that clears RAM at a reset.
 - **Keys are kept in plain flash** unless the chip encrypts it. One device's key exposes only that device.
 - **Without a transport,** nothing is kept: crash capture, metrics and logs need a link.
 - **Only the application's image is updated.** A separate network core isn't. MCUboot's direct-XIP, RAM-load and single-slot
@@ -42,8 +42,9 @@ on LTE. Not yet tried on real hardware:
 ## Updates
 
 - **A bad release is fixed with a newer one.** Devices refuse older versions, and ending a rollout brings nothing back.
-- **Nothing stops a failing rollout by itself.** Its page shows the failures; pause or end it. Each device protects itself by
-  rolling back.
+- **A failing rollout pauses itself, but isn't ended or undone.** It pauses after as many failed devices as you set when you
+  started it, 5 unless you change it; the API and the CI action never pause by themselves unless asked. Each device protects
+  itself by rolling back.
 - **Rollback protection is in software:** Tracegale refuses a lower version before writing it. MCUboot's hardware counters are
   the application's to set up.
 
@@ -55,8 +56,8 @@ on LTE. Not yet tried on real hardware:
 - **Alerts:** the overview marks a full disk or a missed backup, and every measurement is there for Prometheus, but Tracegale
   sends no email or message itself.
 - **Backups stay on the server's own disk.** Copy them somewhere else; [Back up](../server/README.md#back-up) says how.
-- **A revoked device can still connect to the MQTT broker,** though the server refuses everything it sends, until the
-  broker's keepalive ends the connection.
+- **A device added by hand before 1.0.0-rc.18 isn't on the MQTT broker's revocation list** when it's revoked: its certificate
+  wasn't kept. The server still refuses everything it sends. Devices added since, enrolled devices and enrollment keys are.
 - **Device certificates can't be rotated remotely.** If a device's key leaks, revoke the device and provision it again.
 - **Symbol files have no total limit.** Delete those of builds no device runs any more.
 - **Metrics:** a counter can be counted twice when a reply is lost, and fleet figures go in the hour a report arrived.

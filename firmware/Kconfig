@@ -30,7 +30,6 @@ config TRACEGALE_TRANSPORT_HTTPS
 	bool "HTTPS"
 	depends on NETWORKING && (NET_TCP || TRACEGALE_MODEM_SOCKETS)
 	select NET_SOCKETS
-	select HTTP_CLIENT
 	select NET_SOCKETS_SOCKOPT_TLS if !TRACEGALE_MODEM_SOCKETS
 	imply DNS_RESOLVER
 	help
@@ -455,6 +454,15 @@ config TRACEGALE_LOGS_MESSAGES_PER_CHECK_IN
 	  pause still get to the rest of its check-in, such as an update; what's left goes at the next one. Records logged
 	  during a check-in, including Tracegale's own, also go at the next one.
 
+config TRACEGALE_LOGS_KEEP
+	bool "Keep waiting records through a restart"
+	default y
+	select CRC
+	help
+	  Keeps the buffer in RAM that a reset leaves alone, so records not yet sent, including the last ones before a
+	  crash, a watchdog or a software reset, are sent after the restart, under the earlier boot. They're lost at a power
+	  cut, and on chips or bootloaders that clear RAM at a reset; then the buffer just starts empty.
+
 config TRACEGALE_LOGS_EXCLUDE
 	string "Log modules not to send"
 	default ""
@@ -627,8 +635,8 @@ config TRACEGALE_OTA_WINDOW
 	range 1 8
 	help
 	  A download asks for this many pieces before it waits for a reply, so it isn't held to one round trip per piece,
-	  which is what sets its rate on a slow link. It needs a link that can send without waiting: Tracegale's MQTT
-	  bindings, or a custom transport with send() and receive(). Over HTTPS, pieces are asked for one at a time. Replies
+	  which is what sets its rate on a slow link. It needs a link that can send without waiting: Tracegale's HTTPS
+	  binding, which pipelines its requests, its MQTT bindings, or a custom transport with send() and receive(). Replies
 	  are read one at a time into the one message buffer, so this costs Tracegale no RAM. The gain depends on the network
 	  stack taking in several replies, about 1 KB each, at once: with a smaller receive window they wait at the sender,
 	  which still works, with less gain. 1 asks for one piece at a time.

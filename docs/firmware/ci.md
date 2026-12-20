@@ -117,6 +117,7 @@ A commented-out job at the end shows where your bench tests go, with `actions/st
 | `hardware` | Required | The hardware name the devices report: `CONFIG_TRACEGALE_HARDWARE`, the board target unless you set it |
 | `cohort` | | The cohort to roll it out to. Empty uploads only |
 | `percent` | | How much of the cohort, `100` by default |
+| `pause-after-failures` | | Pause the rollout once this many devices fail its update; `0`, the default, never |
 | `note` | | Shown with the release; the repository and commit by default |
 | `replace` | | `true` by default: earlier rollouts of the same hardware to the cohort end, so the devices get only the newest build |
 | `keep` | | `5` by default: the token's newest 5 releases for the hardware stay, and older ones no rollout uses are deleted, so CI doesn't fill the project's image quota. `0` keeps all |
