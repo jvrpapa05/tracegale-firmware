@@ -52,3 +52,15 @@ int tg_cred_erase(void)
 	tg_cred_release();
 	return 0;
 }
+
+int tg_cred_install_claim(const uint8_t cred[TRACEGALE_CREDENTIAL_COUNT][CONFIG_TRACEGALE_CRED_MAX_SIZE],
+			  const uint16_t len[TRACEGALE_CREDENTIAL_COUNT])
+{
+	/* Zephyr's TLS credentials are only references to the store's memory, so the claim takes the device's tag for a moment. */
+	return tg_cred_install(cred, len);
+}
+
+int tg_cred_sec_tag(void)
+{
+	return CONFIG_TRACEGALE_SEC_TAG;
+}

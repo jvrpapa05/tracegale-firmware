@@ -22,8 +22,8 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
 ## Devices
 
 - **Links:** Ethernet, Wi-Fi and cellular. Thread, IEEE 802.15.4, Bluetooth and serial aren't supported.
-- **The nRF91 series can't enroll:** its modem can't take new credentials while connected. Give each device its credentials
-  when it's made instead.
+- **nRF91 enrollment isn't yet run on a real modem:** it's built for the nRF9151 DK and tested against a stand-in modem. Each
+  change to the modem's credentials takes LTE offline for a moment, which costs a new attach.
 - **Crash decoding** covers Arm Cortex-M, RISC-V and Xtensa (the ESP32, ESP32-S2 and ESP32-S3). On Xtensa it's tested on
   emulated ESP32 and ESP32-S3 chips with Zephyr v4.5; Espressif's emulator has no ESP32-S2, whose dumps have the same layout,
   and Zephyr v4.4 and v3.7 write the same layout but aren't run. An inlined

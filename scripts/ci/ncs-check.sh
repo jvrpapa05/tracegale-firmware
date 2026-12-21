@@ -138,6 +138,16 @@ if grep -q '^CONFIG_NET_SOCKETS_SOCKOPT_TLS=y' "$config"; then
   echo "$modem: Zephyr's TLS sockets are on, although the modem does TLS" >&2
   exit 1
 fi
+# Enrollment with the modem: it makes the device's key pair itself, so the build needs no elliptic curve code of its own.
+west build -p always --sysbuild -b "$modem" -d "$out/modem-enroll" "$sample" -- -DEXTRA_CONF_FILE=overlay-nrf-modem.conf \
+  -DCONFIG_TRACEGALE_ENROLL=y -DCONFIG_TRACEGALE_SERVER_HOST=\"fleet.example.com\" -DCONFIG_TRACEGALE_SERVER_CA=\"MAA=\" \
+  -DCONFIG_TRACEGALE_ENROLL_CERT=\"MAA=\" "${custom_meta[@]}" "-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$signing_key\""
+config="$out/modem-enroll/connect/zephyr/.config"
+expect_on "$config" "$modem enroll" TRACEGALE_ENROLL TRACEGALE_CRED_NRF_MODEM
+if grep -q '^CONFIG_MBEDTLS_ECP_C=y' "$config"; then
+  echo "$modem: enrollment brought in Mbed TLS's elliptic curves, although the modem makes the key" >&2
+  exit 1
+fi
 
 # What the one line costs on the modem, over HTTPS and over MQTT, against the same application without Tracegale.
 # Before the SDK v3.4, its modem library needs the partition manager's pm_config.h, which only a sysbuild build makes; those

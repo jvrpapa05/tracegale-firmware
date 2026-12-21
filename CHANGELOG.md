@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.23 (2026-12-21)
+
+What to do to move from rc.22: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Enrollment on the nRF91 series.** The modem makes the device's key pair itself (`AT%KEYGEN`), so its private key never
+  leaves the modem, and the build needs no elliptic curve code; the enrollment key's claim goes in a second security tag,
+  `CONFIG_TRACEGALE_CLAIM_SEC_TAG`, emptied once the device has its certificate. It costs 5,224 bytes of flash and 896 bytes
+  of RAM on the nRF9151 DK. Built with the nRF Connect SDK and tested against a stand-in modem; not yet run on a real one.
+- **The nRF91 series goes offline by itself to change credentials.** The modem takes them only while LTE is off, so
+  Tracegale takes it offline for a moment (`AT+CFUN=4`) when something must change, then back to the mode it was in;
+  provisioning by hand no longer needs the AT shell steps. An application that manages LTE itself defines
+  `tracegale_modem_offline()` to do it its own way.
+
 ## 1.0.0-rc.22 (2026-12-21)
 
 What to do to move from rc.21: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

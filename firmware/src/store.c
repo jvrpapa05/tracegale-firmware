@@ -76,7 +76,11 @@ static bool complete(const struct values *v)
 #if defined(CONFIG_TRACEGALE_TLS)
 static int tls_install(void)
 {
+#if defined(CONFIG_TRACEGALE_ENROLL)
+	int rc = claim ? tg_cred_install_claim(active.cred, active.cred_len) : tg_cred_install(active.cred, active.cred_len);
+#else
 	int rc = tg_cred_install(active.cred, active.cred_len);
+#endif
 
 	if (rc == 0) {
 		/* Where a modem now holds the key, neither copy here needs it, and both lose it before anything is saved. */
@@ -472,6 +476,12 @@ static int check_changed(void)
 	size_t cert_key_len, key_key_len;
 
 	for (int i = 0; i < TRACEGALE_CREDENTIAL_COUNT; i++) {
+#if defined(CONFIG_TRACEGALE_CRED_NRF_MODEM)
+		/* Enrollment gives a marker for the key the modem made, which isn't DER. */
+		if (i == TRACEGALE_CREDENTIAL_DEVICE_KEY && tg_cred_key_is_marker(pending.cred[i], pending.cred_len[i])) {
+			continue;
+		}
+#endif
 		if ((changed & BIT(i)) && pending.cred_len[i] > 0 && tg_der_whole(pending.cred[i], pending.cred_len[i]) != 0) {
 			LOG_ERR("The %s isn't one whole DER element: a piece is missing or was entered twice", cred_names[i]);
 			return -TRACEGALE_ERR_BAD_ARGUMENT;

@@ -264,7 +264,7 @@ config TRACEGALE_ENROLL_CERT
 
 config TRACEGALE_ENROLL
 	bool "Enroll with the server on first boot"
-	depends on TRACEGALE_CORE && SETTINGS && !TRACEGALE_CRED_NRF_MODEM
+	depends on TRACEGALE_CORE && SETTINGS
 	select BASE64
 	imply HWINFO
 	# PSA Crypto: in the nRF Connect SDK from v3.0 on Nordic's chips that brings its security library too, and before that
@@ -278,8 +278,16 @@ config TRACEGALE_ENROLL
 	help
 	  A device with an enrollment key's build file and its token makes its own key pair, which never leaves it, and asks the
 	  server for its certificate, so nothing is copied per device. The web app's Enrollment keys page makes the build file and
-	  the token. Needs settings storage, to keep the device's key and certificate. Not yet for the nRF91 series' modem, which
-	  can't take new credentials while connected. See docs/firmware/README.md, "Enrollment".
+	  the token. Needs settings storage, to keep the device's key and certificate. With the nRF91 series' modem, the modem makes
+	  the key pair and keeps it; see tracegale_modem_offline(). See docs/firmware/README.md, "Enrollment".
+
+config TRACEGALE_CLAIM_SEC_TAG
+	int "Modem security tag for an enrollment key's claim credentials"
+	default 1414987777
+	depends on TRACEGALE_ENROLL && TRACEGALE_CRED_NRF_MODEM
+	help
+	  Where the nRF91 series' modem keeps the claim credentials for the enrollment connection, beside the device's own key in
+	  CONFIG_TRACEGALE_SEC_TAG. Emptied once the device has its certificate. Must differ from the tags your application uses.
 
 config TRACEGALE_ENROLL_TOKEN
 	string "Enrollment token, built in"

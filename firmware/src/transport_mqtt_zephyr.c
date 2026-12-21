@@ -21,6 +21,7 @@
 #include <tracegale/tracegale.h>
 
 #include "compat.h"
+#include "cred.h"
 #include "identity.h"
 #include "store.h"
 #include "transport.h"
@@ -163,9 +164,12 @@ static void drop(void)
 /* Starts a TLS connection to one address, and sends CONNECT. @return 0, or a negative tracegale_error. */
 static int connect_to(const struct zsock_addrinfo *addr, const char *host, int *detail)
 {
-	static const sec_tag_t tags[] = {CONFIG_TRACEGALE_SEC_TAG};
+	/* MQTT keeps a pointer to the list, so it outlives this call. The claim's tag while the device enrolls. */
+	static sec_tag_t tags[1];
 	struct mqtt_sec_config *tls = &client.transport.tls.config;
 	int rc;
+
+	tags[0] = tg_cred_sec_tag();
 
 	mqtt_client_init(&client);
 	memcpy(&broker, addr->ai_addr, MIN(addr->ai_addrlen, sizeof(broker)));

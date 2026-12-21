@@ -281,15 +281,28 @@ SDK v2.6 and older aren't supported: their Zephyr is older than v3.7.
 Its modem does TCP and TLS itself, through Nordic's modem library (`CONFIG_NRF_MODEM_LIB`), and keeps the credentials, at
 `CONFIG_TRACEGALE_SEC_TAG`. Tracegale adds no TLS library. `samples/connect/overlay-nrf-modem.conf` shows what such an application has.
 
-**Give it credentials with the link off.** The modem refuses new ones while it's connected, and `tracegale commit` fails with
-error 11. With the SDK's AT shell (`CONFIG_AT_SHELL`):
+**It can [enroll](#enrollment)**, as other devices do. The modem makes the device's key pair itself (`AT%KEYGEN`), so the private
+key never leaves it, and the device needs no elliptic curve code of its own.
 
-1. Run `at AT+CFUN=4`.
-2. Provision, ending with `tracegale commit`.
-3. Run `at AT+CFUN=1`.
+**LTE goes offline for a moment for each change.** The modem refuses new credentials while LTE is on, so Tracegale sends
+`AT+CFUN=4`, makes the change, then returns the modem to the mode it was in. It happens only when something changes: twice when a
+device enrolls (to make its key and write the claim, then to write its certificate), and when it's provisioned or erased by hand.
 
-- **Erase** deletes them from the modem too, and also needs the link off.
-- **The private key stays only in the modem.** If the modem loses it, the device must be provisioned again, and its log says so.
+- **Managing LTE yourself?** Define `tracegale_modem_offline(bool offline)`, and Tracegale calls it instead. For example, with
+  LTE link control:
+
+  ```c
+  int tracegale_modem_offline(bool offline)
+  {
+          return offline ? lte_lc_offline() : lte_lc_normal();
+  }
+  ```
+
+- **Two security tags:** the device's credentials at `CONFIG_TRACEGALE_SEC_TAG`, and while it enrolls, the enrollment key's claim
+  at `CONFIG_TRACEGALE_CLAIM_SEC_TAG`, emptied once it has its certificate. Both must differ from your application's.
+- **Erase** deletes them from the modem too.
+- **The private key stays only in the modem.** If the modem loses it, the device must be provisioned or enrolled again, and its
+  log says so.
 - **Restarts write nothing,** given settings storage: Tracegale keeps a hash of what it wrote. Without it, it writes at every boot.
 - **Turn off Zephyr's network stack** (`CONFIG_NET_NATIVE=n`), as the overlay does. It saves about 56 KB of flash.
 
@@ -412,9 +425,10 @@ from Zephyr's `hwinfo` driver, in hexadecimal. A board without one makes a rando
 - P-256 key generation: PSA Crypto from Zephyr v4.0 and on the nRF Connect SDK, Mbed TLS's elliptic curves on v3.7. Tracegale's own
   TLS brings them. With a custom transport, `CONFIG_TRACEGALE_ENROLL` does.
 - `CONFIG_TRACEGALE_MAX_MESSAGE` of at least `CONFIG_TRACEGALE_CRED_MAX_SIZE` + 64, the default with enrollment.
-- Not an nRF91 modem, which can't take new credentials while it's connected. [Provision those by hand](#provisioning-by-hand).
+- On the nRF91 series, nothing more: the modem makes the key. See [the nRF91 series](#the-nrf91-series).
 
-It costs 4,588 bytes of flash and 152 bytes of RAM on `nrf52840dk` with Zephyr v4.5. Without updates, the message buffer also grows
+It costs 4,588 bytes of flash and 152 bytes of RAM on `nrf52840dk` with Zephyr v4.5, and 5,224 bytes of flash and 896 bytes of
+RAM on `nrf9151dk` with the nRF Connect SDK v3.4.2. Without updates, the message buffer also grows
 from 512 to 640 bytes.
 
 > [!WARNING]
@@ -426,7 +440,7 @@ from 512 to 640 bytes.
 <!-- icon: lucide/terminal -->
 <!-- summary: Give one device its server and credentials through the shell, or from code. -->
 
-For a few devices, or a modem that can't [enroll](#enrollment).
+For a few devices, or a transport that can't [enroll](#enrollment).
 
 ### Through the shell
 

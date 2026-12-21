@@ -44,6 +44,19 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.22 to 1.0.0-rc.23
+
+**Firmware:**
+
+- **On the nRF91 series:** Tracegale now takes LTE offline for a moment by itself whenever it must change the modem's
+  credentials, and brings it back. Devices already provisioned don't notice: nothing changes on them, so nothing is written. If
+  your application manages LTE itself and mustn't have it switched under it, define `tracegale_modem_offline()` (see
+  [the nRF91 series](README.md#the-nrf91-series)). Enrollment now works there too; it uses security tag 1414987777
+  (`CONFIG_TRACEGALE_CLAIM_SEC_TAG`) while a device enrolls, so change that if your application uses it.
+- Other chips: nothing to change.
+
+**Server:** nothing to change; the database stays at version 19.
+
 ## From 1.0.0-rc.21 to 1.0.0-rc.22
 
 **Firmware:**

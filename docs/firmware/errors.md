@@ -17,7 +17,7 @@ numbers are stable. `detail` adds the system's error number, an HTTP status or t
 | 8 | `BAD_REPLY` | The reply broke the specification, or had the wrong ID | Internal reason | Decode it with `tools/wire/tracegale_wire.py`, and report a bug |
 | 9 | `SERVER` | The server replied with an `ERROR` message | The server's code | See "Error codes" in `docs/protocol/README.md` |
 | 10 | `TOO_LARGE` | A value or message doesn't fit | None | `CONFIG_TRACEGALE_CRED_MAX_SIZE` or `CONFIG_TRACEGALE_MAX_MESSAGE` |
-| 11 | `STORAGE` | Credentials couldn't be stored or used | None | Settings storage, and `CONFIG_TLS_MAX_CREDENTIALS_NUMBER`. On the nRF91 series, the modem refuses new credentials, and refuses to erase them, while its link is up |
+| 11 | `STORAGE` | Credentials couldn't be stored or used | None | Settings storage, and `CONFIG_TLS_MAX_CREDENTIALS_NUMBER`. On the nRF91 series, the modem couldn't be taken offline, or still refused; the log says which |
 | 12 | `BAD_ARGUMENT` | A provisioning value is invalid | None | The value given |
 | 13 | `REFUSED` | Over MQTT, the broker refused the connection or the subscription | The broker's CONNACK code, or 128 for a refused subscription | Code 5 is a certificate the broker doesn't accept: one that isn't from the device CA, or has been revoked. 128 means the broker's access rules don't allow the device's own topics, which is a server setup fault |
 | 14 | `IDENTITY` | Over MQTT, the device's certificate names no identity | None | The certificate's common name must be the device's ID, as the server issues it. Only letters, digits, `-` and `_`, up to 39 characters |

@@ -101,8 +101,8 @@ if(CONFIG_TRACEGALE)
   if(NOT CONFIG_TRACEGALE_ENROLL AND NOT "${CONFIG_TRACEGALE_ENROLL_CERT}" STREQUAL "")
     message(WARNING
       "Tracegale: this build has an enrollment key's build file, but can't enroll. Enrollment needs settings storage "
-      "(CONFIG_SETTINGS with a backend), to keep the device's key and certificate, and isn't yet available with the nRF91 "
-      "series' modem. Provision such devices with the web app's Add a device commands.")
+      "(CONFIG_SETTINGS with a backend), to keep the device's key and certificate. Provision such devices with the web "
+      "app's Add a device commands.")
   endif()
   if(CONFIG_TRACEGALE_ENROLL AND ("${CONFIG_TRACEGALE_SERVER_HOST}" STREQUAL "" OR "${CONFIG_TRACEGALE_SERVER_CA}" STREQUAL ""
      OR "${CONFIG_TRACEGALE_ENROLL_CERT}" STREQUAL ""))

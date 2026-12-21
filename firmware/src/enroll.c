@@ -28,10 +28,14 @@
 #include "transport.h"
 #include "wire.h"
 
-/* PSA Crypto where the build has it: Zephyr from v4.0, and the nRF Connect SDK. Otherwise Mbed TLS's own elliptic curves,
- * which Zephyr v3.7's TLS already uses.
+/* With the nRF91 series' modem, the modem makes the device's key pair, and the claim's public key is in its certificate, so
+ * there's no elliptic curve code here. Otherwise PSA Crypto where the build has it: Zephyr from v4.0, and the nRF Connect SDK;
+ * or Mbed TLS's own elliptic curves, which Zephyr v3.7's TLS already uses.
  */
-#if defined(CONFIG_PSA_CRYPTO) || defined(CONFIG_MBEDTLS_PSA_CRYPTO_C) || defined(CONFIG_NRF_SECURITY) ||                         \
+#if defined(CONFIG_TRACEGALE_CRED_NRF_MODEM)
+#define TG_ENROLL_MODEM 1
+#include "cred.h"
+#elif defined(CONFIG_PSA_CRYPTO) || defined(CONFIG_MBEDTLS_PSA_CRYPTO_C) || defined(CONFIG_NRF_SECURITY) ||                         \
 	defined(CONFIG_BUILD_WITH_TFM)
 #define TG_ENROLL_PSA 1
 #include <psa/crypto.h>
@@ -60,11 +64,42 @@ static struct {
 	bool have_key;
 	uint8_t token[SCALAR_LEN];
 	uint8_t key[SCALAR_LEN];
+#if defined(TG_ENROLL_MODEM)
+	/* The public key of the pair the modem made, which stays the same across attempts, like key otherwise. */
+	bool have_point;
+	uint8_t point[POINT_LEN];
+#endif
 	char serial[65];
 } st;
 
 static K_MUTEX_DEFINE(lock);
 
+#if defined(TG_ENROLL_MODEM)
+/* The claim certificate's public key, which is the token's, decoded in the message buffer before the message is written. */
+static int claim_public_key(uint8_t *cert, size_t cap, uint8_t q[POINT_LEN])
+{
+	const uint8_t *key;
+	size_t len = 0, key_len = 0;
+
+	if (base64_decode(cert, cap, &len, CONFIG_TRACEGALE_ENROLL_CERT, strlen(CONFIG_TRACEGALE_ENROLL_CERT)) != 0 ||
+	    tg_der_cert_public_key(cert, len, &key, &key_len) != 0 || key_len != POINT_LEN) {
+		return -EINVAL;
+	}
+	memcpy(q, key, POINT_LEN);
+	return 0;
+}
+
+/* A P-256 private key: from 1 to the curve's order less one, big-endian. */
+static bool scalar_valid(const uint8_t d[SCALAR_LEN])
+{
+	static const uint8_t order[SCALAR_LEN] = {0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff,
+						  0xff, 0xff, 0xff, 0xff, 0xff, 0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17,
+						  0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51};
+	static const uint8_t zero[SCALAR_LEN];
+
+	return memcmp(d, zero, SCALAR_LEN) != 0 && memcmp(d, order, SCALAR_LEN) < 0;
+}
+#else
 #if !defined(TG_ENROLL_PSA)
 static int random_bytes(void *ctx, unsigned char *buf, size_t len)
 {
@@ -138,6 +173,7 @@ static int keypair(uint8_t d[SCALAR_LEN], uint8_t q[POINT_LEN], bool generate)
 	return rc == 0 && n == POINT_LEN ? 0 : -EIO;
 #endif
 }
+#endif /* TG_ENROLL_MODEM */
 
 /* The key in PKCS#8, as the server's own keys are, with its public half so commit can check it against the certificate. */
 static void pkcs8(const uint8_t d[SCALAR_LEN], const uint8_t q[POINT_LEN], uint8_t out[PKCS8_LEN])
@@ -184,6 +220,10 @@ static int on_setting(const char *key, size_t len, settings_read_cb read_cb, voi
 		st.have_token = read_cb(cb_arg, st.token, SCALAR_LEN) == SCALAR_LEN;
 	} else if (strcmp(key, "key") == 0 && len == SCALAR_LEN) {
 		st.have_key = read_cb(cb_arg, st.key, SCALAR_LEN) == SCALAR_LEN;
+#if defined(TG_ENROLL_MODEM)
+	} else if (strcmp(key, "point") == 0 && len == POINT_LEN) {
+		st.have_point = read_cb(cb_arg, st.point, POINT_LEN) == POINT_LEN;
+#endif
 	} else if (strcmp(key, "serial") == 0 && len < sizeof(st.serial)) {
 		(void)read_cb(cb_arg, st.serial, len);
 	}
@@ -251,7 +291,12 @@ int tracegale_enroll(const char *token)
 	uint8_t value[SCALAR_LEN];
 	uint8_t q[POINT_LEN];
 
+#if defined(TG_ENROLL_MODEM)
+	ARG_UNUSED(q);
+	if (parse_token(token, value) != 0 || !scalar_valid(value)) {
+#else
 	if (parse_token(token, value) != 0 || keypair(value, q, false) != 0) {
+#endif
 		memset(value, 0, sizeof(value));
 		return -TRACEGALE_ERR_BAD_ARGUMENT;
 	}
@@ -302,6 +347,11 @@ void tg_enroll_forget(void)
 	(void)settings_delete("tracegale/enroll/key");
 	memset(st.key, 0, sizeof(st.key));
 	st.have_key = false;
+#if defined(TG_ENROLL_MODEM)
+	/* The next enrollment has the modem make a new pair. */
+	(void)settings_delete("tracegale/enroll/point");
+	st.have_point = false;
+#endif
 	/* A built-in token stays, so the device enrolls again, with a new key, which waits for approval. */
 	st.have_token = sizeof(CONFIG_TRACEGALE_ENROLL_TOKEN) > 1 && parse_token(CONFIG_TRACEGALE_ENROLL_TOKEN, st.token) == 0;
 	k_mutex_unlock(&lock);
@@ -314,7 +364,12 @@ static int use_certificate(const struct tg_message *reply, const uint8_t q[POINT
 	size_t id_len, cert_len, key_len;
 	const uint8_t *cert, *cert_key;
 	char named[TG_IDENTITY_MAX + 1];
+#if defined(TG_ENROLL_MODEM)
+	/* Not a key: a marker for the one the modem holds, beside which the certificate is written. */
+	uint8_t key[TG_CRED_KEY_MARK_LEN];
+#else
 	uint8_t key[PKCS8_LEN];
+#endif
 
 	if (!tg_read_text(reply, 0, &id, &id_len) || !tg_read_bytes(reply, 1, &cert, &cert_len) || cert_len > CONFIG_TRACEGALE_CRED_MAX_SIZE) {
 		*detail = 1;
@@ -329,7 +384,11 @@ static int use_certificate(const struct tg_message *reply, const uint8_t q[POINT
 		*detail = 3;
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
+#if defined(TG_ENROLL_MODEM)
+	tg_cred_generated_key(q, key);
+#else
 	pkcs8(st.key, q, key);
+#endif
 	int rc = tracegale_provision_server(CONFIG_TRACEGALE_SERVER_HOST, 0);
 
 	if (rc == 0) {
@@ -353,6 +412,7 @@ static int use_certificate(const struct tg_message *reply, const uint8_t q[POINT
 	/* The key is now stored as the device's credential, and the token isn't needed any more. */
 	(void)settings_delete("tracegale/enroll/token");
 	(void)settings_delete("tracegale/enroll/key");
+	(void)settings_delete("tracegale/enroll/point");
 	return 0;
 }
 
@@ -370,6 +430,29 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 		k_mutex_unlock(&lock);
 		return -TRACEGALE_ERR_NOT_PROVISIONED;
 	}
+#if defined(TG_ENROLL_MODEM)
+	ARG_UNUSED(scalar);
+	/* The claim certificate's key: the token, with the certificate's public key. */
+	if (claim_public_key(buf, cap, q) != 0) {
+		k_mutex_unlock(&lock);
+		LOG_ERR("CONFIG_TRACEGALE_ENROLL_CERT isn't valid: use the build file from the web app");
+		return -TRACEGALE_ERR_BAD_ARGUMENT;
+	}
+	pkcs8(st.token, q, claim_key);
+	rc = 0;
+	/* Making the key and writing the claim each need the modem offline: held across both, it goes offline once. */
+	tg_cred_hold_offline(true);
+	if (rc == 0 && !st.have_point) {
+		rc = tg_cred_keygen(st.point);
+		if (rc == 0) {
+			rc = settings_save_one("tracegale/enroll/point", st.point, POINT_LEN);
+			st.have_point = rc == 0;
+		}
+	}
+	if (rc == 0) {
+		memcpy(q, st.point, POINT_LEN);
+	}
+#else
 	/* The claim certificate's key, from the token. */
 	memcpy(scalar, st.token, SCALAR_LEN);
 	rc = keypair(scalar, q, false);
@@ -388,7 +471,11 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 		rc = keypair(st.key, q, false);
 	}
 	memset(scalar, 0, sizeof(scalar));
+#endif
 	if (rc != 0) {
+#if defined(TG_ENROLL_MODEM)
+		tg_cred_hold_offline(false);
+#endif
 		k_mutex_unlock(&lock);
 		memset(claim_key, 0, sizeof(claim_key));
 		LOG_ERR("Can't make or keep the device's key pair: %d", rc);
@@ -398,6 +485,10 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 	rc = tg_store_use_claim(CONFIG_TRACEGALE_SERVER_HOST, CONFIG_TRACEGALE_SERVER_PORT, CONFIG_TRACEGALE_SERVER_CA,
 				CONFIG_TRACEGALE_ENROLL_CERT, claim_key, sizeof(claim_key));
 	memset(claim_key, 0, sizeof(claim_key));
+#if defined(TG_ENROLL_MODEM)
+	/* Back online. If LTE isn't up again yet the connection below fails, and the device tries again as soon as it is. */
+	tg_cred_hold_offline(false);
+#endif
 	if (rc == -TRACEGALE_ERR_BAD_ARGUMENT) {
 		LOG_ERR("CONFIG_TRACEGALE_SERVER_CA or CONFIG_TRACEGALE_ENROLL_CERT isn't valid: use the build file from the web app");
 	}

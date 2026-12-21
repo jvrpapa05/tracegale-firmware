@@ -221,6 +221,20 @@ int tracegale_enroll(const char *token);
 int tracegale_set_serial(const char *serial);
 
 /**
+ * @brief nRF91 series only: take the modem offline for a moment, or bring it back, so Tracegale can change its credentials.
+ *
+ * The modem changes credentials only while LTE is off. Tracegale calls this with true just before it writes them, when LTE is
+ * on, and with false once it's done: twice in a device's life when it enrolls (to make its key, then to store its
+ * certificate), and when it's provisioned or erased by hand while connected. Tracegale's own version sends AT+CFUN=4, then
+ * the functional mode the modem was in before. An application that manages LTE itself, such as through LTE link control, can
+ * define this function to do it its own way.
+ *
+ * @param offline true to go offline, false to return to the mode the modem was in.
+ * @return 0, or a negative errno. On an error going offline, Tracegale writes nothing, and tries again at its next attempt.
+ */
+int tracegale_modem_offline(bool offline);
+
+/**
  * @brief The hardware's reset cause bits, as Zephyr's hwinfo_get_reset_cause() gives them (RESET_PIN, RESET_WATCHDOG and so on).
  *
  * Tracegale reads them early in boot and, with CONFIG_TRACEGALE_RESET_REASON_CLEAR, clears the hardware's, so an application

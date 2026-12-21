@@ -13,6 +13,7 @@
 #include <tracegale/tracegale.h>
 
 #include "compat.h"
+#include "cred.h"
 #include "store.h"
 #include "tls_socket.h"
 
@@ -21,7 +22,8 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 /* Tries one address. @return 0, or a negative tracegale_error. */
 static int connect_to(int *out, const struct zsock_addrinfo *addr, const char *host, int *detail)
 {
-	static const sec_tag_t tags[] = {CONFIG_TRACEGALE_SEC_TAG};
+	/* The claim's tag while the device enrolls, otherwise its own. */
+	sec_tag_t tags[1] = {tg_cred_sec_tag()};
 	int verify = TG_TLS_PEER_VERIFY_REQUIRED;
 	int on = 1;
 	int sock = zsock_socket(addr->ai_family, TG_SOCK_STREAM, TG_PROTO_TLS);

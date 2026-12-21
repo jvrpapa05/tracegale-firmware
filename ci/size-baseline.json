@@ -1,43 +1,43 @@
 {
   "ncs-v2.9.3/nrf9151dk/nrf9151/ns/https": {
-    "ram": 18733,
-    "rom": 33084
+    "ram": 18748,
+    "rom": 33604
   },
   "ncs-v2.9.3/nrf9151dk/nrf9151/ns/mqtt": {
-    "ram": 18357,
-    "rom": 33660
+    "ram": 18372,
+    "rom": 34180
   },
   "ncs-v2.9.3/nrf9151dk/nrf9151/ns/mqtt-zephyr": {
-    "ram": 18658,
-    "rom": 36820
+    "ram": 18677,
+    "rom": 37348
   },
   "ncs-v3.3.5/nrf9151dk/nrf9151/ns/https": {
-    "ram": 19277,
-    "rom": 34348
+    "ram": 19292,
+    "rom": 34868
   },
   "ncs-v3.3.5/nrf9151dk/nrf9151/ns/mqtt": {
-    "ram": 18901,
-    "rom": 34924
+    "ram": 18916,
+    "rom": 35444
   },
   "ncs-v3.3.5/nrf9151dk/nrf9151/ns/mqtt-zephyr": {
-    "ram": 19206,
-    "rom": 38336
+    "ram": 19225,
+    "rom": 38864
   },
   "ncs-v3.4.2/nrf9151dk/nrf9151/ns/https": {
-    "ram": 19273,
-    "rom": 34524
+    "ram": 19288,
+    "rom": 35040
   },
   "ncs-v3.4.2/nrf9151dk/nrf9151/ns/mqtt": {
-    "ram": 18897,
-    "rom": 35080
+    "ram": 18912,
+    "rom": 35596
   },
   "ncs-v3.4.2/nrf9151dk/nrf9151/ns/mqtt-zephyr": {
-    "ram": 19202,
-    "rom": 38444
+    "ram": 19221,
+    "rom": 38964
   },
   "v3.7.2/nrf52840dk/nrf52840/connect": {
     "ram": 30438,
-    "rom": 113076
+    "rom": 113084
   },
   "v3.7.2/nrf52840dk/nrf52840/logs": {
     "ram": 2109,
@@ -49,11 +49,11 @@
   },
   "v3.7.2/nrf52840dk/nrf52840/mqtt": {
     "ram": 30062,
-    "rom": 113652
+    "rom": 113660
   },
   "v3.7.2/nrf52840dk/nrf52840/mqtt-zephyr": {
-    "ram": 30355,
-    "rom": 116792
+    "ram": 30359,
+    "rom": 116800
   },
   "v3.7.2/nrf52840dk/nrf52840/ota": {
     "ram": 753,
@@ -69,7 +69,7 @@
   },
   "v4.4.2/nrf52840dk/nrf52840/connect": {
     "ram": 33140,
-    "rom": 111816
+    "rom": 111824
   },
   "v4.4.2/nrf52840dk/nrf52840/logs": {
     "ram": 2109,
@@ -81,11 +81,11 @@
   },
   "v4.4.2/nrf52840dk/nrf52840/mqtt": {
     "ram": 32764,
-    "rom": 112376
+    "rom": 112384
   },
   "v4.4.2/nrf52840dk/nrf52840/mqtt-zephyr": {
-    "ram": 33065,
-    "rom": 115692
+    "ram": 33069,
+    "rom": 115704
   },
   "v4.4.2/nrf52840dk/nrf52840/ota": {
     "ram": 761,
@@ -101,7 +101,7 @@
   },
   "v4.5.0/nrf52840dk/nrf52840/connect": {
     "ram": 32852,
-    "rom": 115204
+    "rom": 115212
   },
   "v4.5.0/nrf52840dk/nrf52840/logs": {
     "ram": 2109,
@@ -113,11 +113,11 @@
   },
   "v4.5.0/nrf52840dk/nrf52840/mqtt": {
     "ram": 32476,
-    "rom": 115764
+    "rom": 115772
   },
   "v4.5.0/nrf52840dk/nrf52840/mqtt-zephyr": {
-    "ram": 32777,
-    "rom": 119088
+    "ram": 32781,
+    "rom": 119100
   },
   "v4.5.0/nrf52840dk/nrf52840/ota": {
     "ram": 761,

@@ -89,13 +89,9 @@ The device then uses port **8883** in place of 8443. MQTT takes about 9 KB less 
 <details>
 <summary>What's different in the nRF Connect SDK?</summary>
 
-Nothing on most chips: the same line works, updates included. On the **nRF91 series**, the modem keeps the credentials and refuses new ones while it's connected. With the SDK's AT shell:
+Nothing on most chips: the same line works, updates and enrollment included. On the **nRF91 series**, the modem keeps the credentials and makes the device's key itself. It takes new credentials only while LTE is off, so Tracegale takes LTE offline for a moment for each change, then brings it back. An application that manages LTE itself can define `tracegale_modem_offline()` to do that its own way.
 
-1. Run `at AT+CFUN=4`.
-2. Give the device its credentials, ending with `tracegale commit`.
-3. Run `at AT+CFUN=1`.
-
-`tracegale erase` needs the link off too. The `connect` sample's `overlay-nrf-modem.conf` shows the lines an application needs.
+The `connect` sample's `overlay-nrf-modem.conf` shows the lines an application needs.
 
 </details>
 
