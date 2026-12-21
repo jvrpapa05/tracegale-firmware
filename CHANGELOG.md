@@ -4,6 +4,23 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.22 (2026-12-21)
+
+What to do to move from rc.21: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Crash reports on Xtensa ESP32 chips** (the ESP32, ESP32-S2 and ESP32-S3): on by default, and the server decodes them into
+  a full backtrace with every register. Xtensa keeps a caller's registers in register windows, which a coredump doesn't
+  hold, so the decoder walks the stack the way Zephyr's own console backtrace does and uses GDB only to name each address;
+  the decoder image is unchanged. Tested end to end on emulated ESP32 and ESP32-S3 chips: a crash at the shell, kept
+  through the restart, decoded.
+- **Fixed: Tracegale on the ESP32, ESP32-S2 and ESP32-S3 faulted at boot.** The build ID's note was the first thing in the
+  read-only data, which made the whole section a note, and Espressif's image tool left it out of the image. The ESP32-C3
+  and C6 weren't affected. The firmware checks now build both chips and fail if it happens again.
+- **LTE Cat 1 bis, on the nRF93M1 DK**: Tracegale builds for it with Zephyr v4.5's own cellular driver, PPP over the module's
+  UART, so TLS, enrollment and the device's key stay on the board's nRF54L15. The firmware checks build it, with and without
+  enrollment. Not yet run on a live network.
+- A check-in in a device's Logs tab names its number as its check-in ID, rather than "message".
+
 ## 1.0.0-rc.21 (2026-12-20)
 
 What to do to move from rc.20: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

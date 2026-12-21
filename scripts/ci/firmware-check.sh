@@ -103,6 +103,16 @@ check_family() {
       return 1
     }
   done
+  # Espressif's image tool copies only ordinary sections: one the linker made a NOTE leaves its data out, and the image
+  # faults at its first read. Tracegale's build ID note once did that to all read-only data on the Xtensa chips.
+  case "$board" in
+    esp32*)
+      if readelf -SW "$dir/zephyr/zephyr.elf" | grep -E '\.flash\.rodata +NOTE' >/dev/null; then
+        echo "$board: the read-only data became a NOTE section, which the image tool leaves out" >&2
+        return 1
+      fi
+      ;;
+  esac
   echo "Family check passed for $board."
 }
 
@@ -323,9 +333,19 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
   check_family frdm_k64f
   # Espressif, RISC-V, Wi-Fi. Built without the vendor's radio binaries, so CI downloads none. Such an image doesn't run.
   check_family esp32c3_devkitm -DCONFIG_WIFI=y -DCONFIG_BUILD_ONLY_NO_BLOBS=y
+  # Espressif, Xtensa, Wi-Fi: the original ESP32 and the ESP32-S3, then a real crash on each in Espressif's QEMU, kept
+  # through the restart and decoded by the server's decoder.
+  check_family esp32_devkitc/esp32/procpu -DCONFIG_WIFI=y -DCONFIG_BUILD_ONLY_NO_BLOBS=y
+  check_family esp32s3_devkitc/esp32s3/procpu -DCONFIG_WIFI=y -DCONFIG_BUILD_ONLY_NO_BLOBS=y
+  "$repo/scripts/ci/xtensa-crash-check.sh" "$out/xtensa-crash"
   # Cellular, through Zephyr's generic modem driver and PPP, on a board whose own devicetree describes its modem, and over
   # MQTT, so the binding builds with a real vendor toolchain and libraries too. The overlay names no board or modem.
   check_family rak5010/nrf52840 -DEXTRA_CONF_FILE=overlay-cellular.conf -DCONFIG_TRACEGALE_TRANSPORT_MQTT=y
+  # LTE Cat 1 bis: a module driven over UART, PPP over CMUX through the same generic driver, with TLS and the device's key on
+  # the host MCU. Also with enrollment, from a stand-in build file, since keeping the key on the host is why it's done this way.
+  check_family nrf93m1dk/nrf54l15/cpuapp -DEXTRA_CONF_FILE=overlay-cellular.conf
+  check_family nrf93m1dk/nrf54l15/cpuapp -DEXTRA_CONF_FILE=overlay-cellular.conf -DCONFIG_TRACEGALE_ENROLL=y \
+    -DCONFIG_TRACEGALE_SERVER_HOST=\"fleet.example.com\" -DCONFIG_TRACEGALE_SERVER_CA=\"MAA=\" -DCONFIG_TRACEGALE_ENROLL_CERT=\"MAA=\"
 
   # The end-to-end run on RISC-V, with Tracegale's default stack: a TLS handshake, then a real crash through a restart.
   # Zephyr's qemu_riscv32 board has a network device only from v4.5. Logging is on here, unlike the 64 KB Arm run, so the

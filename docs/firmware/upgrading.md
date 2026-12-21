@@ -44,6 +44,18 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.21 to 1.0.0-rc.22
+
+**Firmware:**
+
+- **On the ESP32, ESP32-S2 and ESP32-S3 (Xtensa), rebuild.** Earlier releases faulted at boot on these chips. Crash reports
+  are now on by default there, as on Arm and RISC-V, and need a symbol file for each build, as elsewhere. To keep them off,
+  set `CONFIG_TRACEGALE_CRASH=n`.
+- Other chips: nothing to change.
+
+**Server:** nothing to change; the database stays at version 19. Crashes from Xtensa chips that arrived earlier and weren't
+decoded stay that way; new ones decode.
+
 ## From 1.0.0-rc.20 to 1.0.0-rc.21
 
 **Firmware:** nothing to change; this release adds the protocol's specification and changes no code.

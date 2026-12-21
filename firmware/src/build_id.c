@@ -12,6 +12,11 @@
 
 #define NT_GNU_BUILD_ID 3
 
+#if defined(CONFIG_SOC_FAMILY_ESPRESSIF_ESP32) && defined(CONFIG_TRACEGALE_BUILD_ID)
+/* Ordinary data placed before the note, so that the section holding it stays one an image tool copies. See build_id_rodata.ld. */
+__attribute__((used, section(".rodata.tg_build_id_first"))) static const uint32_t tg_build_id_first;
+#endif
+
 extern const uint8_t __tg_build_id_start[];
 extern const uint8_t __tg_build_id_end[];
 

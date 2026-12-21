@@ -252,8 +252,8 @@ Tracegale uses whatever carries the application's sockets, with no code for any 
 | Link | Built and tested with |
 |---|---|
 | **Ethernet** | End-to-end tests on emulated boards, over an emulated controller |
-| **Wi-Fi** | The ESP32-C3, with Zephyr's own driver |
-| **Cellular** | Zephyr's modem driver (`CONFIG_MODEM_CELLULAR`) and PPP. `samples/connect/overlay-cellular.conf` has the lines to add. Set your SIM's access point with `CONFIG_MODEM_CELLULAR_APN` |
+| **Wi-Fi** | The ESP32, ESP32-S3 and ESP32-C3, with Zephyr's own driver |
+| **Cellular** | Zephyr's modem driver (`CONFIG_MODEM_CELLULAR`) and PPP. `samples/connect/overlay-cellular.conf` has the lines to add. Set your SIM's access point with `CONFIG_MODEM_CELLULAR_APN`. Built for an LTE-M module and for an LTE Cat 1 bis module on the nRF93M1 DK, where TLS, enrollment and the device's key stay on the board's own processor |
 
 A link can come up slowly: see [When the network comes and goes](#when-the-network-comes-and-goes).
 
@@ -488,8 +488,7 @@ Only emulators may set `CONFIG_TRACEGALE_INSECURE_RANDOM_FOR_TESTS=y`. On the nR
 <!-- icon: lucide/bug -->
 <!-- summary: How a crash is kept, sent and decoded, and its limits. -->
 
-On by default on Arm Cortex-M and RISC-V, which includes the ESP32-C3 and C6. Off on Xtensa, the core of most ESP32 chips, because
-the server can't decode those yet.
+On by default on Arm Cortex-M, RISC-V (which includes the ESP32-C3 and C6) and Xtensa (the ESP32, ESP32-S2 and ESP32-S3).
 
 > [!IMPORTANT]
 > **Upload `zephyr.elf` for every build you ship.** The server needs it to decode a crash. Crashes that arrive first wait for it.

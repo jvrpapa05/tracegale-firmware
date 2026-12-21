@@ -477,14 +477,13 @@ endif # TRACEGALE_LOGS
 
 config TRACEGALE_CRASH
 	bool "Report crashes"
-	default y if CPU_CORTEX_M || RISCV
+	default y if CPU_CORTEX_M || RISCV || XTENSA
 	depends on ARCH_SUPPORTS_COREDUMP
 	select DEBUG_COREDUMP
 	help
 	  Keeps a coredump when the device crashes, restarts, and sends the dump to the server, which decodes it into a
-	  backtrace. On by default on Arm Cortex-M and RISC-V, where it's tested and the server decodes it. Elsewhere, such
-	  as Xtensa on most ESP32 chips, it's off: the server would keep the dump, but its debugger can't decode a backtrace
-	  for that architecture. See docs/firmware/README.md.
+	  backtrace. On by default on Arm Cortex-M, RISC-V and Xtensa (the ESP32, ESP32-S2 and ESP32-S3), where it's
+	  tested and the server decodes it. See docs/firmware/README.md.
 
 if TRACEGALE_CRASH
 

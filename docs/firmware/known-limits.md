@@ -24,8 +24,11 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
 - **Links:** Ethernet, Wi-Fi and cellular. Thread, IEEE 802.15.4, Bluetooth and serial aren't supported.
 - **The nRF91 series can't enroll:** its modem can't take new credentials while connected. Give each device its credentials
   when it's made instead.
-- **Crash decoding** covers Arm Cortex-M and RISC-V. Xtensa (the original ESP32 and the ESP32-S3) needs Espressif's GDB, which
-  the decoder doesn't have yet; the crash still arrives, undecoded. On Zephyr v3.7, backtraces show only a frame or two.
+- **Crash decoding** covers Arm Cortex-M, RISC-V and Xtensa (the ESP32, ESP32-S2 and ESP32-S3). On Xtensa it's tested on
+  emulated ESP32 and ESP32-S3 chips with Zephyr v4.5; Espressif's emulator has no ESP32-S2, whose dumps have the same layout,
+  and Zephyr v4.4 and v3.7 write the same layout but aren't run. An inlined
+  function there shows its name but not the line it was called from. On Zephyr v3.7, Cortex-M and RISC-V backtraces show
+  only a frame or two.
 - **A crash dump holds the crashing thread's stack,** which can hold secrets; there's no way yet to leave memory out.
 - **Several crashes while offline:** only the first and the newest are kept.
 - **Logs** waiting on the device are kept through a crash or reset, but not through a power cut, or on a chip or bootloader

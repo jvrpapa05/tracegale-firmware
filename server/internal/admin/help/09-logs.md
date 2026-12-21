@@ -40,7 +40,7 @@ A device's overview shows its ten latest records. Its **Logs** tab shows more, w
 | Row | Time from |
 |---|---|
 | A record | The device's clock |
-| **Check-in** | The server's clock, when the check-in arrived. It says how long after the one before it came |
+| **Check-in** | The server's clock, when the check-in arrived. It says how long after the one before it came, and its check-in ID: the number the device gave it, which its status and the server's log show too |
 
 **Search this device's logs** finds older records.
 
