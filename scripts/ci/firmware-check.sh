@@ -135,6 +135,12 @@ west build -p always --no-sysbuild -b native_sim -d "$out/e2e" "$repo/firmware/s
 python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e/zephyr/zephyr.exe"
 # In CI mode, the MQTT simulator builds and the QEMU run are left to the local check.
 if [ "$ci" = no ]; then
+# The same run by the application's own loop, with no thread of Tracegale's but the one that connects; and without that one too.
+for blocking in n y; do
+  west build -p always --no-sysbuild -b native_sim -d "$out/e2e-own-loop-$blocking" "$repo/firmware/samples/connect" -- \
+    -DEXTRA_CONF_FILE="$sim_overlay;overlay-own-loop.conf" -DCONFIG_TRACEGALE_CONNECT_BLOCKING=$blocking
+  python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e-own-loop-$blocking/zephyr/zephyr.exe"
+done
 # The same device with the MQTT binding, which the server's end-to-end test runs against the broker in its Docker stack.
 # Both MQTT builds have updates on, with a stand-in for MCUboot as in the unit tests, so the server's test can download a
 # real image through the broker with several requests in flight. Their first slot is empty, so they take older images.
@@ -177,6 +183,12 @@ case "$tag" in
     west build -p always --no-sysbuild -b qemu_cortex_m3 -d "$out/e2e-qemu" "$repo/firmware/samples/connect" -- \
       -DEXTRA_CONF_FILE=overlay-qemu.conf "${qemu_heap[@]}"
     python3 "$repo/firmware/tests/e2e/run_e2e.py" --qemu "$out/e2e-qemu/zephyr/zephyr.elf"
+    # And run by the application's own loop, where the connecting thread's stack fits beside the smaller heap.
+    if [ "${#qemu_heap[@]}" -eq 0 ]; then
+      west build -p always --no-sysbuild -b qemu_cortex_m3 -d "$out/e2e-qemu-own-loop" "$repo/firmware/samples/connect" -- \
+        "-DEXTRA_CONF_FILE=overlay-qemu.conf;overlay-own-loop.conf" -DCONFIG_TRACEGALE_CONNECT_STACK_SIZE=4000 -DCONFIG_MAIN_STACK_SIZE=2048
+      python3 "$repo/firmware/tests/e2e/run_e2e.py" --qemu "$out/e2e-qemu-own-loop/zephyr/zephyr.elf"
+    fi
     ;;
 esac
 fi
@@ -316,6 +328,7 @@ python3 "$repo/scripts/ci/size_report.py" \
   "${update[@]}"
 
 # Builds one image of the update test. The version is the application's VERSION file, so each image gets a copy of the sample.
+# With own_loop set, the application's own loop runs Tracegale.
 # Usage: build_ota_image <name> <minor version> [extra CMake arguments]
 build_ota_image() {
   local name=$1 minor=$2 rig="$repo/firmware/tests/e2e/ota"
@@ -325,7 +338,7 @@ build_ota_image() {
   sed -i "s/^VERSION_MINOR = .*/VERSION_MINOR = $minor/" "$out/ota/src-$name/VERSION"
   # The emulated board's flash isn't where its linker script expects it, which the linker's section check objects to.
   west build -p always --sysbuild -b mps2/an385 -d "$out/ota/$name" "$out/ota/src-$name" -- \
-    -DEXTRA_CONF_FILE="$rig/app.conf" -DEXTRA_DTC_OVERLAY_FILE="$rig/app.overlay" \
+    "-DEXTRA_CONF_FILE=$rig/app.conf${own_loop:+;overlay-own-loop.conf}" -DEXTRA_DTC_OVERLAY_FILE="$rig/app.overlay" \
     -DEXTRA_LDFLAGS=-Wl,--no-check-sections \
     -Dmcuboot_EXTRA_CONF_FILE="$rig/mcuboot.conf" -Dmcuboot_EXTRA_DTC_OVERLAY_FILE="$rig/mcuboot.overlay" \
     -Dmcuboot_EXTRA_LDFLAGS=-Wl,--no-check-sections "${key_arg[@]}" "$@"
@@ -370,9 +383,14 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
   mkdir -p "$out/ota"
   python3 "$imgtool" keygen -k "$out/ota/other-key.pem" -t ecdsa-p256
   python3 "$imgtool" keygen -k "$out/ota/encryption-key.pem" -t ecdsa-p256
-  # The last run encrypts its updates, and MCUboot decrypts them: what runs then isn't the bytes that were downloaded.
+  # The last run encrypts its updates, and MCUboot decrypts them: what runs then isn't the bytes that were downloaded. In the second,
+  # the application's own loop runs Tracegale; in the others, Tracegale's thread does.
   for mode in offset move encrypted; do
     swap=$mode
+    own_loop=""
+    if [ "$mode" = move ]; then
+      own_loop=yes
+    fi
     signed=zephyr.signed.bin
     encrypt=()
     mode_args=()

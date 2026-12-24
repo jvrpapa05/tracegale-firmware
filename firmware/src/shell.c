@@ -78,6 +78,9 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 	shell_print(sh, "last message: %u", s.last_message_id);
 	shell_print(sh, "next attempt: %u s", s.next_attempt_s);
 	shell_print(sh, "stack free: %u", s.stack_free);
+	if (!IS_ENABLED(CONFIG_TRACEGALE_AUTOSTART)) {
+		shell_print(sh, "longest step: %u ms", s.longest_step_ms);
+	}
 	shell_print(sh, "reset reason: %u (%s)", s.reset_reason, name_of(reset_names, ARRAY_SIZE(reset_names), s.reset_reason));
 
 	const uint8_t *id;
@@ -329,18 +332,17 @@ static int cmd_connect(const struct shell *sh, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
-#if !defined(CONFIG_TRACEGALE_AUTOSTART)
-	shell_error(sh, "this build has no Tracegale thread (CONFIG_TRACEGALE_AUTOSTART=n), so this does nothing: the "
-			"application checks in with tracegale_check_in()%s",
-		    IS_ENABLED(HAS_CHECKIN) ? ", and tracegale checkin makes one attempt on the shell's thread" : "");
-	return -ENOTSUP;
-#else
+	if (!tg_core_engine_runs()) {
+		shell_error(sh, "this build has no Tracegale thread (CONFIG_TRACEGALE_AUTOSTART=n), and the application doesn't "
+				"call tracegale_run_engine(), so this does nothing: it checks in with tracegale_check_in()%s",
+			    IS_ENABLED(HAS_CHECKIN) ? ", and tracegale checkin makes one attempt on the shell's thread" : "");
+		return -ENOTSUP;
+	}
 	if (link_refused(sh)) {
 		return -ENETDOWN;
 	}
 	tracegale_connect_now();
 	return 0;
-#endif
 }
 
 #if defined(HAS_CHECKIN)

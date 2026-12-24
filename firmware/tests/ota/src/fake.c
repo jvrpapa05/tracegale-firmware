@@ -288,10 +288,31 @@ void tracegale_update_restart(enum tracegale_restart_reason reason)
 	}
 }
 
+#if defined(CONFIG_TEST_IN_STEPS)
+/* The simulator's clock stands still while code runs, and moves while its flash is busy, for as long as real flash would be. */
+#define LONGEST_STEP_US (2 * CONFIG_FLASH_SIMULATOR_MIN_ERASE_TIME_US + 40000)
+
+static uint32_t longest_seen;
+bool (*between_steps)(void);
+
+int checkin(void)
+{
+	uint32_t longest;
+	int rc = tg_core_attempt_in_steps(&longest, between_steps);
+
+	if (longest > longest_seen) {
+		longest_seen = longest;
+		TC_PRINT("The longest step so far: %u us\n", longest);
+	}
+	zassert_true(longest <= LONGEST_STEP_US, "a step took %u us", longest);
+	return rc;
+}
+#else
 int checkin(void)
 {
 	return tg_core_attempt();
 }
+#endif
 
 enum tracegale_update_state update_state(void)
 {
@@ -518,6 +539,7 @@ void device_restart(void)
 {
 	bootloader();
 	/* RAM starts again. */
+	queued = 0;
 	tracegale_update_pause(false);
 	tg_ota_test_forget_pieces();
 	tg_ota_boot();

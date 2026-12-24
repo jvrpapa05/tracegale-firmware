@@ -9,12 +9,42 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/** Makes one attempt: connect, HELLO, wait for the reply, close. @return 0, or a negative tracegale_error. */
+/** Makes one check-in, whether it's due or not, and waits for it: for tests. @return 0, or a negative tracegale_error. */
 int tg_core_attempt(void);
+
+/** The same, one step at a time as tracegale_run_engine() takes them, for tests: gives how long the longest step took, and calls
+ *  between(), if there's one, after each. If that returns false, the attempt stops there as if the power was cut. */
+int tg_core_attempt_in_steps(uint32_t *longest_us, bool (*between)(void));
+
+/** Whether anything runs the engine, so that a check-in asked for is made: Tracegale's thread, or an application that has called
+ *  tracegale_run_engine(). */
+bool tg_core_engine_runs(void);
+
+/** Whether the context that runs the engine now may wait for the network inside a link's call: Tracegale's own thread and
+ *  tracegale_check_in(), but not tracegale_run_engine(). */
+bool tg_core_may_wait(void);
+
+/** Bracket a change to what a connection uses: the credentials or the server. An attempt under way ends first, and none starts
+ *  before the end. */
+void tg_core_exclusive_begin(void);
+void tg_core_exclusive_end(void);
+
+/** Keeps several messages on their way at once, or one again: only a tg_transport used as a link needs to be told. */
+#if defined(TG_LINK_V1)
+void tg_link_pipeline(bool on);
+#else
+static inline void tg_link_pipeline(bool on)
+{
+	(void)on;
+}
+#endif
 
 /** Wakes Tracegale's thread after provisioning: it attempts at once if the link is up. Unlike tracegale_connect_now(), it
  *  never attempts while the application says the link is down. */
 void tg_core_wake(void);
+
+/** Asks whoever runs the engine to run it now: Tracegale's thread, and the application's wake handler. From any context. */
+void tg_core_notify(void);
 
 /** tracegale_error's name, as docs/firmware/errors.md lists them, for a positive or negative code. */
 const char *tg_error_name(int error);

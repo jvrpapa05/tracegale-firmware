@@ -138,7 +138,9 @@ struct tracegale_status {
 	/** The reset reason reported to the server. See docs/protocol/README.md. */
 	uint32_t reset_reason;
 	/** Least free stack the Tracegale thread has had, in bytes; without it, that the threads which called
-	 *  tracegale_check_in() had after an attempt. Needs CONFIG_INIT_STACKS, or it reads 0.
+	 *  tracegale_check_in() or tracegale_run_engine() had after an attempt. Needs CONFIG_INIT_STACKS, or it reads 0. So it
+	 *  does without Tracegale's thread where Zephyr can't measure the stack of the thread that's running, as v4.4 on some
+	 *  chips: "kernel thread stacks" in the shell can.
 	 */
 	uint32_t stack_free;
 	/** Size of a stored crash not yet sent, in bytes, or 0. */
@@ -169,6 +171,8 @@ struct tracegale_status {
 	uint32_t checkins_answered;
 	/** Work below this tracegale_priority waits, from tracegale_mute(), or 0 when nothing is muted. */
 	int muted_below;
+	/** The longest that a call of tracegale_run_engine() has taken since boot, in milliseconds. */
+	uint32_t longest_step_ms;
 };
 
 /**
@@ -196,12 +200,16 @@ int tracegale_provision_credential(enum tracegale_credential type, const uint8_t
  * Credentials set since the last commit are checked first: each must be one whole DER element, and the key must belong to
  * the device certificate. A piece entered twice or left out is refused here, with a logged reason, and nothing changes.
  *
+ * An attempt under way ends first, which counts as no failure, and the next one starts at once if the link is up. This may wait
+ * for a connection that's just being opened.
+ *
  * @return 0, or a negative tracegale_error: TRACEGALE_ERR_BAD_ARGUMENT for credentials that fail those checks.
  */
 int tracegale_provision_commit(void);
 
 /**
- * @brief Forget the server and credentials, including any stored copies.
+ * @brief Forget the server and credentials, including any stored copies. An attempt under way ends first, as for
+ * tracegale_provision_commit().
  *
  * @return 0, or a negative tracegale_error.
  */
@@ -282,12 +290,14 @@ void tracegale_connect_now(void);
  * schedule back. It sends what's waiting, as a scheduled check-in does.
  *
  * With CONFIG_TRACEGALE_AUTOSTART, Tracegale's thread makes the attempt, and this waits for it up to @p timeout. Without it,
- * the attempt runs on the calling thread and @p timeout isn't used: each message is bounded by CONFIG_TRACEGALE_TIMEOUT_MS.
- * Never call it from Tracegale's own thread, such as from tracegale_update_restart().
+ * the attempt runs on the calling thread, each message bounded by CONFIG_TRACEGALE_TIMEOUT_MS, and @p timeout is only for waiting
+ * on an attempt that another thread's call is making. Never call it from inside Tracegale, such as from
+ * tracegale_update_restart().
  *
  * @return 0 if the attempt worked; -TRACEGALE_ERR_NOT_PROVISIONED at once if there's nothing to attempt with;
  *         -TRACEGALE_ERR_TIMEOUT if it hadn't finished in time; or the attempt's negative tracegale_error, as in
- *         tracegale_status.last_error.
+ *         tracegale_status.last_error. TRACEGALE_ERR_SEND also if the device was erased or provisioned meanwhile, which ends
+ *         an attempt.
  */
 int tracegale_check_in(k_timeout_t timeout);
 
@@ -319,7 +329,7 @@ void tracegale_mute(int priority);
 #define TRACEGALE_ENGINE_IDLE UINT32_MAX
 
 /**
- * @brief Do what Tracegale has due, and say when to call again.
+ * @brief Do the next step of what Tracegale has due, and say when to call again.
  *
  * Call it from your own loop, with CONFIG_TRACEGALE_AUTOSTART=n, then wait for as long as it returns or until your wake handler
  * is called, whichever is first:
@@ -330,10 +340,16 @@ void tracegale_mute(int priority);
  * @endcode
  *
  * It keeps the schedule that Tracegale's own thread keeps: a check-in at start-up and every CONFIG_TRACEGALE_CHECKIN_INTERVAL_S,
- * sooner after tracegale_connect_now(), backing off after failures, and nothing while the link is down. It makes at most one
- * attempt per call. In this release an attempt runs inside the call, which returns when it ends: usually seconds, and minutes
- * while an update downloads (CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN limits that). Call it from one thread; with
- * CONFIG_TRACEGALE_AUTOSTART, Tracegale's own thread calls it, and another caller gets TRACEGALE_ENGINE_IDLE.
+ * sooner after tracegale_connect_now(), backing off after failures, and nothing while the link is down. An attempt takes many
+ * calls, a few milliseconds apart while it waits for the network, and the application goes on between them.
+ *
+ * No call waits for the network. The longest ones erase a page of flash during an update, save a setting, or make the device's
+ * key when it enrolls; tracegale_status.longest_step_ms has the longest since boot. Connecting takes longer, so a small thread
+ * does it, unless CONFIG_TRACEGALE_CONNECT_BLOCKING is on. A connection of the application's own holds the call up for as long as
+ * its functions take: see tg_link in tracegale/transport.h for one that doesn't.
+ *
+ * Call it from one thread. With CONFIG_TRACEGALE_AUTOSTART, Tracegale's own thread does the work, and this returns
+ * TRACEGALE_ENGINE_IDLE, as it does while another thread's tracegale_check_in() is under way; the wake handler is called after.
  *
  * @return Milliseconds until it should be called again: 0 for at once, or TRACEGALE_ENGINE_IDLE when nothing is due until the
  * wake handler is called.

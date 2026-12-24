@@ -24,6 +24,7 @@ mkdir -p "$work"
 targets=(
   "wire:$repo/firmware/src/wire.c"
   "mqtt:$repo/firmware/src/transport_mqtt.c"
+  "https:$repo/firmware/src/transport_https.c"
   "identity:$repo/firmware/src/identity.c $repo/firmware/src/der.c"
 )
 # These files are plain C with no operating system, so that a port to another platform can use them as they are. Only Tracegale's own

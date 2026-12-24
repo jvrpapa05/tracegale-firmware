@@ -269,87 +269,108 @@ static void write_kind(struct tg_writer *w, uint32_t key, uint8_t kind, uint32_t
 	}
 }
 
-int tg_metrics_send(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-		    int *detail)
-{
-	struct tg_metrics_system system;
+/* The report under way. It takes more than one message when the application has many metrics. */
+static struct {
 	struct base now;
 	uint32_t period;
-	bool first = true;
+	uint32_t id;
+	bool first;
 	bool more;
-	int rc;
+} report;
 
-	measure(&system, &now);
-	period = now.uptime_s - base.uptime_s;
-	do {
-		size_t fixed = ENVELOPE_SIZE + 1 + tg_uint_size(period) + 2 * ARRAY_HEAD_SIZE;
-		uint32_t count[2];
-		struct tg_writer w;
-		uint32_t id;
-		bool give_up;
+/* Writes the report's next message, the first with what the firmware measured. @return a tg_step, or a negative tracegale_error. */
+static int write_message(struct tg_session *session, const struct tg_metrics_system *system)
+{
+	size_t fixed = ENVELOPE_SIZE + 1 + tg_uint_size(report.period) + 2 * ARRAY_HEAD_SIZE;
+	uint32_t count[2];
+	struct tg_writer w;
 
-		if (first) {
-			fixed += 2;
-			for (size_t i = 0; i < system.count; i++) {
-				fixed += 1 + tg_uint_size(system.value[i]);
-			}
+	if (system != NULL) {
+		fixed += 2;
+		for (size_t i = 0; i < system->count; i++) {
+			fixed += 1 + tg_uint_size(system->value[i]);
 		}
-		more = pick(cap > fixed ? cap - fixed : 0, count);
-		if (!first && count[TRACEGALE_METRIC_GAUGE] + count[TRACEGALE_METRIC_COUNTER] == 0) {
-			/* Can't happen with a buffer of the smallest size allowed, where any one metric fits. */
-			rc = 0;
-			break;
+	}
+	report.more = pick(session->cap > fixed ? session->cap - fixed : 0, count);
+	if (system == NULL && count[TRACEGALE_METRIC_GAUGE] + count[TRACEGALE_METRIC_COUNTER] == 0) {
+		/* Can't happen with a buffer of the smallest size allowed, where any one metric fits. */
+		return TG_STEP_DONE;
+	}
+	report.id = session->new_id();
+	tg_write_begin(&w, session->buf, session->cap, TG_METRICS, report.id,
+		       1 + (system != NULL ? 1 : 0) + (count[TRACEGALE_METRIC_GAUGE] > 0 ? 1 : 0) +
+			       (count[TRACEGALE_METRIC_COUNTER] > 0 ? 1 : 0));
+	tg_write_uint(&w, 0, report.period);
+	if (system != NULL) {
+		tg_write_map(&w, 1, system->count);
+		for (size_t i = 0; i < system->count; i++) {
+			tg_write_uint(&w, system->key[i], system->value[i]);
 		}
-		id = next_id();
-		tg_write_begin(&w, buf, cap, TG_METRICS, id,
-			       1 + (first ? 1 : 0) + (count[TRACEGALE_METRIC_GAUGE] > 0 ? 1 : 0) +
-				       (count[TRACEGALE_METRIC_COUNTER] > 0 ? 1 : 0));
-		tg_write_uint(&w, 0, period);
-		if (first) {
-			tg_write_map(&w, 1, system.count);
-			for (size_t i = 0; i < system.count; i++) {
-				tg_write_uint(&w, system.key[i], system.value[i]);
-			}
-		}
-		write_kind(&w, 2, TRACEGALE_METRIC_GAUGE, count[TRACEGALE_METRIC_GAUGE]);
-		write_kind(&w, 3, TRACEGALE_METRIC_COUNTER, count[TRACEGALE_METRIC_COUNTER]);
-		if (w.overflow) {
-			settle(false);
-			*detail = 0;
-			rc = -TRACEGALE_ERR_TOO_LARGE;
-			break;
-		}
-		rc = tg_exchange_ack(transport, buf, cap, w.len, id, detail);
-		/* A busy server gets the values again later. Any other refusal would be the same next time, so they're dropped,
-		 * which also keeps a server that doesn't know METRICS from being sent ever larger reports.
+	}
+	write_kind(&w, 2, TRACEGALE_METRIC_GAUGE, count[TRACEGALE_METRIC_GAUGE]);
+	write_kind(&w, 3, TRACEGALE_METRIC_COUNTER, count[TRACEGALE_METRIC_COUNTER]);
+	if (w.overflow) {
+		settle(false);
+		return -TRACEGALE_ERR_TOO_LARGE;
+	}
+	session->len = w.len;
+	return TG_STEP_SEND;
+}
+
+/* What became of a message. @return 0 to go on with the report, or a negative tracegale_error. */
+static int message_ended(int rc, int detail)
+{
+	/* A busy server gets the values again later. Any other refusal would be the same next time, so they're dropped, which
+	 * also keeps a server that doesn't know METRICS from being sent ever larger reports.
+	 */
+	bool give_up = rc == 0 || (rc == -TRACEGALE_ERR_SERVER && !tg_refusal_is_temporary(detail));
+
+	settle(give_up);
+	if (give_up && report.first) {
+		/* The period starts again here even if a later message of this report is lost. What that message held is then
+		 * reported with a period that's too short, once.
 		 */
-		give_up = rc == 0 || (rc == -TRACEGALE_ERR_SERVER && !tg_refusal_is_temporary(*detail));
-		settle(give_up);
-		if (give_up && first) {
-			/* The period starts again here even if a later message of this report is lost. What that message
-			 * held is then reported with a period that's too short, once.
-			 */
-			base = now;
+		base = report.now;
+	}
+	if (rc == 0) {
+		reports_sent += report.first ? 1 : 0;
+	}
+	report.first = false;
+	return rc;
+}
+
+static int metrics_step(struct tg_session *session, enum tg_event event)
+{
+	int next;
+
+	if (event == TG_EVENT_START) {
+		struct tg_metrics_system system;
+
+		measure(&system, &report.now);
+		report.period = report.now.uptime_s - base.uptime_s;
+		report.first = true;
+		next = write_message(session, &system);
+	} else {
+		int rc = event == TG_EVENT_REPLY ? tg_read_ack(session, report.id) : session->rc;
+
+		next = message_ended(rc, session->detail);
+		if (next == TG_STEP_DONE && report.more) {
+			next = write_message(session, NULL);
 		}
-		if (rc == 0) {
-			reports_sent += first ? 1 : 0;
-		}
-		first = false;
-	} while (rc == 0 && more);
+	}
+	if (next == TG_STEP_SEND) {
+		return next;
+	}
+	/* The report is over, and each metric may go in the next one. */
 	STRUCT_SECTION_FOREACH(tracegale_metric, metric) {
 		k_spinlock_key_t key = k_spin_lock(&lock);
 
 		metric->flags &= ~FLAG_DONE;
 		k_spin_unlock(&lock, key);
 	}
-	return rc;
-}
-
-static int metrics_service(struct tg_session *session, int *detail)
-{
-	return tg_metrics_send(session->transport, session->buf, session->cap, session->new_id, detail);
+	return next;
 }
 
 /* Before an update, which can take long and ends in a restart. */
 TG_SERVICE_DEFINE(20, metrics, .name = "Metrics", .priority = TRACEGALE_PRIORITY_LOW,
-		  .flags = TG_SERVICE_REFUSAL_OK | TG_SERVICE_REPORT, .run = metrics_service, .checked_in = tg_metrics_checkin);
+		  .flags = TG_SERVICE_REFUSAL_OK | TG_SERVICE_REPORT, .step = metrics_step, .checked_in = tg_metrics_checkin);

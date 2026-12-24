@@ -5,6 +5,10 @@
  * Services: each feature that talks to the server on the check-in's connection (crashes, metrics, logs, updates) is one
  * tg_service, defined in its own file with TG_SERVICE_DEFINE(). The core sends HELLO, then runs the services in order, so a
  * new feature needs no change to the core.
+ *
+ * A service runs in steps, so that tracegale_run_engine() can give the application its turn between them. A step never waits: it
+ * writes a message and has the core send it, and is called again with the reply. What a service must remember between its
+ * steps, it keeps in variables of its own.
  */
 
 #ifndef TG_SERVICE_H_
@@ -16,20 +20,73 @@
 #include <zephyr/sys/iterable_sections.h>
 #include <zephyr/sys/util.h>
 
+#include "sha256.h"
 #include "transport.h"
+
+/* Why a service's step() is called. */
+enum tg_event {
+	/* Its turn begins, on an open connection. */
+	TG_EVENT_START,
+	/* It returned TG_STEP_AGAIN, or TG_STEP_PUSH and the message has gone, or TG_STEP_REOPEN and the connection is open. */
+	TG_EVENT_NEXT,
+	/* The reply is in session->buf, session->len bytes of it. */
+	TG_EVENT_REPLY,
+	/* There won't be one: session->rc and session->detail say why. Or the attempt ends early, which can happen in the middle of
+	 * a service's own work too, with -ECANCELED in detail. The connection is of no more use, except to a service that returns
+	 * TG_STEP_REOPEN. The step puts the service's own state in order, and returns the error.
+	 */
+	TG_EVENT_LOST,
+};
+
+/* What a step returns: one of these, or a negative tracegale_error, which ends the service, with the server's or link's code in
+ * session->detail. The core records and logs it.
+ */
+enum tg_step {
+	/* The service has nothing more to do. */
+	TG_STEP_DONE = 0,
+	/* Send the message, session->len bytes at session->tx, and call step() with its reply. */
+	TG_STEP_SEND,
+	/* Send the message, and call step() again without waiting for the reply. Only where session->pipeline is true. */
+	TG_STEP_PUSH,
+	/* Call step() with the next reply to anything sent with TG_STEP_PUSH. */
+	TG_STEP_RECEIVE,
+	/* More to do that needs no message, such as hashing: call step() again, after the application's turn. */
+	TG_STEP_AGAIN,
+	/* Connect again, and then call step(). */
+	TG_STEP_REOPEN,
+};
 
 /* The check-in's connection, lent to each service in turn. */
 struct tg_session {
-	const struct tg_transport *transport;
+	/* For the message and its reply, which replaces it. */
 	uint8_t *buf;
 	size_t cap;
+	/* The message to send, in buf unless a step says otherwise, and its length. After a reply, len is the reply's. */
+	const uint8_t *tx;
+	size_t len;
+	/* How a message ended, for TG_EVENT_LOST, and the code that goes with an error a step returns. */
+	int rc;
+	int detail;
 	/* Gives the next message ID. */
 	uint32_t (*new_id)(void);
 	/* What the server has waiting, from the check-in's ACK. */
 	uint32_t pending;
-	/* Cleared by a service that tried to reopen the connection and failed: nothing more is sent, and close() isn't called. */
-	bool open;
+	/* Whether several messages can be on their way at once: TG_STEP_PUSH. */
+	bool pipeline;
 };
+
+/*
+ * A hash of more than one step can take has its state at the end of the message buffer, which nobody else uses while the
+ * service returns TG_STEP_AGAIN. The rest of the buffer is scratch space, *scratch bytes of it, for what's being hashed.
+ */
+static inline struct tg_sha256 *tg_session_hash(struct tg_session *session, size_t *scratch)
+{
+	uintptr_t at = (uintptr_t)session->buf + session->cap - sizeof(struct tg_sha256);
+
+	at = ROUND_DOWN(at, __alignof__(struct tg_sha256));
+	*scratch = at - (uintptr_t)session->buf;
+	return (struct tg_sha256 *)at;
+}
 
 enum tg_service_flag {
 	/* A refusal by the server, an ERROR reply, doesn't fail the check-in. Metrics and logs: a report the server refuses must
@@ -52,13 +109,15 @@ struct tg_service {
 	uint8_t priority;
 	/* tg_service_flag bits. */
 	uint8_t flags;
-	/* Runs its messages on the open connection. Returns 0 or a negative tracegale_error, with the transport's or server's
-	 * code in *detail; the core records and logs a failure. Optional: NULL for a service with hooks only.
+	/* Does the next part of the service's work, without waiting for anything. Returns a tg_step or a negative
+	 * tracegale_error. Optional: NULL for a service with hooks only.
 	 */
-	int (*run)(struct tg_session *session, int *detail);
+	int (*step)(struct tg_session *session, enum tg_event event);
 	/* Optional. Called when the server has answered the check-in, ms after the attempt started, even while muted. */
 	void (*checked_in)(uint32_t ms);
-	/* Optional. Called after every attempt that connected, once the connection is closed, even while muted. */
+	/* Optional. Called after every attempt that connected, once the connection is closed, even while muted. Not after one that
+	 * was ended early, because the device was erased or provisioned again.
+	 */
 	void (*closed)(void);
 };
 
@@ -75,8 +134,5 @@ void tg_core_note_error(int error, int detail);
 
 /* For services: records the code of the server's ERROR reply. */
 void tg_core_server_error(uint32_t code);
-
-/* For services: logs a failure to open the connection, with hints. */
-void tg_core_log_open_failure(int rc, int detail);
 
 #endif /* TG_SERVICE_H_ */

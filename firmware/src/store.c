@@ -55,8 +55,6 @@ static bool claim;
 /* The credentials entered since the last commit, which commit checks. A stored key may be a modem's marker, not DER. */
 static uint8_t changed;
 static K_MUTEX_DEFINE(lock);
-/* Held across each connection attempt, so credentials can't change while TLS is reading them. */
-static K_MUTEX_DEFINE(attempt_lock);
 
 __maybe_unused static const char *const cred_names[TRACEGALE_CREDENTIAL_COUNT] = {"ca", "cert", "key"};
 
@@ -264,16 +262,6 @@ bool tracegale_provisioned(void)
 {
 	tg_store_load();
 	return tg_store_ready();
-}
-
-void tg_store_attempt_begin(void)
-{
-	k_mutex_lock(&attempt_lock, K_FOREVER);
-}
-
-void tg_store_attempt_end(void)
-{
-	k_mutex_unlock(&attempt_lock);
 }
 
 bool tg_store_ready(void)
@@ -525,11 +513,10 @@ static void check_port(uint16_t port)
 	}
 }
 
-int tracegale_provision_commit(void)
+int tg_store_commit(void)
 {
 	int rc;
 
-	k_mutex_lock(&attempt_lock, K_FOREVER);
 	k_mutex_lock(&lock, K_FOREVER);
 	rc = check_changed();
 	if (rc == 0) {
@@ -544,7 +531,17 @@ int tracegale_provision_commit(void)
 		rc = -TRACEGALE_ERR_STORAGE;
 	}
 	k_mutex_unlock(&lock);
-	k_mutex_unlock(&attempt_lock);
+	return rc;
+}
+
+int tracegale_provision_commit(void)
+{
+	/* TLS keeps pointers into the credentials while a connection is open, so none is when they change. */
+	tg_core_exclusive_begin();
+
+	int rc = tg_store_commit();
+
+	tg_core_exclusive_end();
 	if (rc == 0) {
 		tg_core_wake();
 	}
@@ -555,15 +552,15 @@ int tracegale_provision_erase(void)
 {
 	int rc;
 
-	k_mutex_lock(&attempt_lock, K_FOREVER);
+	tg_core_exclusive_begin();
 	k_mutex_lock(&lock, K_FOREVER);
 	ready = false;
 	rc = tls_erase();
 	/* A link that keeps credentials of its own, such as a modem's file system, removes them too. */
-	const struct tg_transport *transport = tg_transport_get();
+	const struct tg_link *link = tg_link_get();
 
-	if (transport->erase != NULL) {
-		int erased = transport->erase();
+	if (link->erase != NULL) {
+		int erased = link->erase();
 
 		if (erased != 0 && rc == 0) {
 			rc = erased;
@@ -579,6 +576,6 @@ int tracegale_provision_erase(void)
 		rc = -TRACEGALE_ERR_STORAGE;
 	}
 	k_mutex_unlock(&lock);
-	k_mutex_unlock(&attempt_lock);
+	tg_core_exclusive_end();
 	return rc;
 }

@@ -25,7 +25,6 @@
 #include "enroll.h"
 #include "identity.h"
 #include "store.h"
-#include "transport.h"
 #include "wire.h"
 
 /* With the nRF91 series' modem, the modem makes the device's key pair, and the claim's public key is in its certificate, so
@@ -64,10 +63,10 @@ static struct {
 	bool have_key;
 	uint8_t token[SCALAR_LEN];
 	uint8_t key[SCALAR_LEN];
-#if defined(TG_ENROLL_MODEM)
-	/* The public key of the pair the modem made, which stays the same across attempts, like key otherwise. */
-	bool have_point;
+	/* The device's public key. A modem that made the pair keeps the private one, so this is stored, in key's place. */
 	uint8_t point[POINT_LEN];
+#if defined(TG_ENROLL_MODEM)
+	bool have_point;
 #endif
 	char serial[65];
 } st;
@@ -358,8 +357,9 @@ void tg_enroll_forget(void)
 }
 
 /* The device's answer to ENROLLED: check the certificate is for its own key and names the ID, then provision with it. */
-static int use_certificate(const struct tg_message *reply, const uint8_t q[POINT_LEN], int *detail)
+static int use_certificate(const struct tg_message *reply, int *detail)
 {
+	const uint8_t *q = st.point;
 	const char *id;
 	size_t id_len, cert_len, key_len;
 	const uint8_t *cert, *cert_key;
@@ -402,12 +402,14 @@ static int use_certificate(const struct tg_message *reply, const uint8_t q[POINT
 	}
 	memset(key, 0, sizeof(key));
 	if (rc == 0) {
-		rc = tracegale_provision_commit();
+		rc = tg_store_commit();
 	}
 	if (rc != 0) {
 		*detail = 4;
 		return rc;
 	}
+	/* The first check-in follows at once. */
+	tg_core_wake();
 	LOG_INF("Enrolled as %s, serial %s", named, st.serial);
 	/* The key is now stored as the device's credential, and the token isn't needed any more. */
 	(void)settings_delete("tracegale/enroll/token");
@@ -416,13 +418,9 @@ static int use_certificate(const struct tg_message *reply, const uint8_t q[POINT
 	return 0;
 }
 
-int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint32_t *server_error, int *detail)
+int tg_enroll_prepare(uint8_t *buf, size_t cap, int *detail)
 {
-	const struct tg_transport *transport = tg_transport_get();
-	uint8_t claim_key[PKCS8_LEN], q[POINT_LEN], scalar[SCALAR_LEN];
-	size_t reply_len = 0;
-	struct tg_message reply;
-	struct tg_writer w;
+	uint8_t claim_key[PKCS8_LEN];
 	int rc;
 
 	k_mutex_lock(&lock, K_FOREVER);
@@ -431,52 +429,54 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 		return -TRACEGALE_ERR_NOT_PROVISIONED;
 	}
 #if defined(TG_ENROLL_MODEM)
-	ARG_UNUSED(scalar);
+	uint8_t claim_point[POINT_LEN];
+
 	/* The claim certificate's key: the token, with the certificate's public key. */
-	if (claim_public_key(buf, cap, q) != 0) {
+	if (claim_public_key(buf, cap, claim_point) != 0) {
 		k_mutex_unlock(&lock);
 		LOG_ERR("CONFIG_TRACEGALE_ENROLL_CERT isn't valid: use the build file from the web app");
 		return -TRACEGALE_ERR_BAD_ARGUMENT;
 	}
-	pkcs8(st.token, q, claim_key);
+	pkcs8(st.token, claim_point, claim_key);
 	rc = 0;
 	/* Making the key and writing the claim each need the modem offline: held across both, it goes offline once. */
 	tg_cred_hold_offline(true);
-	if (rc == 0 && !st.have_point) {
+	if (!st.have_point) {
 		rc = tg_cred_keygen(st.point);
 		if (rc == 0) {
 			rc = settings_save_one("tracegale/enroll/point", st.point, POINT_LEN);
 			st.have_point = rc == 0;
 		}
 	}
-	if (rc == 0) {
-		memcpy(q, st.point, POINT_LEN);
-	}
 #else
+	uint8_t scalar[SCALAR_LEN];
+
+	ARG_UNUSED(buf);
+	ARG_UNUSED(cap);
 	/* The claim certificate's key, from the token. */
 	memcpy(scalar, st.token, SCALAR_LEN);
-	rc = keypair(scalar, q, false);
+	rc = keypair(scalar, st.point, false);
 	if (rc == 0) {
-		pkcs8(scalar, q, claim_key);
+		pkcs8(scalar, st.point, claim_key);
 	}
 	/* The device's own key, made once and kept, so asking again after a lost reply, or a restart, is the same request. */
 	if (rc == 0 && !st.have_key) {
-		rc = keypair(st.key, q, true);
+		rc = keypair(st.key, st.point, true);
 		if (rc == 0) {
 			rc = settings_save_one("tracegale/enroll/key", st.key, SCALAR_LEN);
 			st.have_key = rc == 0;
 		}
 	}
 	if (rc == 0) {
-		rc = keypair(st.key, q, false);
+		rc = keypair(st.key, st.point, false);
 	}
 	memset(scalar, 0, sizeof(scalar));
 #endif
+	k_mutex_unlock(&lock);
 	if (rc != 0) {
 #if defined(TG_ENROLL_MODEM)
 		tg_cred_hold_offline(false);
 #endif
-		k_mutex_unlock(&lock);
 		memset(claim_key, 0, sizeof(claim_key));
 		LOG_ERR("Can't make or keep the device's key pair: %d", rc);
 		*detail = rc;
@@ -492,27 +492,38 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 	if (rc == -TRACEGALE_ERR_BAD_ARGUMENT) {
 		LOG_ERR("CONFIG_TRACEGALE_SERVER_CA or CONFIG_TRACEGALE_ENROLL_CERT isn't valid: use the build file from the web app");
 	}
-	if (rc == 0) {
-		rc = transport->open(detail);
-		if (rc == 0) {
-			tg_write_begin(&w, buf, cap, TG_ENROLL, id, 3);
-			tg_write_text(&w, 0, st.serial);
-			tg_write_text(&w, 1, CONFIG_TRACEGALE_HARDWARE);
-			tg_write_bytes(&w, 2, q, POINT_LEN);
-			rc = w.overflow ? -TRACEGALE_ERR_TOO_LARGE : transport->exchange(buf, w.len, buf, cap, &reply_len, detail);
-			transport->close();
-		}
-	}
-	if (rc == 0 && (tg_read_message(buf, reply_len, &reply) != 0 || reply.id != id)) {
+	return rc;
+}
+
+int tg_enroll_request(uint8_t *buf, size_t cap, uint32_t id, size_t *len)
+{
+	struct tg_writer w;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	tg_write_begin(&w, buf, cap, TG_ENROLL, id, 3);
+	tg_write_text(&w, 0, st.serial);
+	tg_write_text(&w, 1, CONFIG_TRACEGALE_HARDWARE);
+	tg_write_bytes(&w, 2, st.point, POINT_LEN);
+	k_mutex_unlock(&lock);
+	*len = w.len;
+	return w.overflow ? -TRACEGALE_ERR_TOO_LARGE : 0;
+}
+
+int tg_enroll_finish(int rc, const uint8_t *buf, size_t len, uint32_t id, uint32_t *retry_s, uint32_t *server_error, int *detail)
+{
+	struct tg_message reply;
+
+	*retry_s = 0;
+	*server_error = 0;
+	if (rc == 0 && (tg_read_message(buf, len, &reply) != 0 || reply.id != id)) {
 		rc = -TRACEGALE_ERR_BAD_REPLY;
 	}
 	if (rc == 0 && reply.type == TG_ERROR) {
-		uint32_t code = 0, retry = 0;
+		uint32_t code = 0;
 
 		(void)tg_read_uint(&reply, 0, &code);
-		(void)tg_read_uint(&reply, 1, &retry);
+		(void)tg_read_uint(&reply, 1, retry_s);
 		*server_error = code;
-		*retry_s = retry;
 		*detail = (int)code;
 		rc = code == TG_WIRE_ERR_PENDING_APPROVAL ? -TRACEGALE_ERR_WAITING_FOR_APPROVAL : -TRACEGALE_ERR_SERVER;
 	} else if (rc == 0 && reply.type != TG_ENROLLED) {
@@ -520,8 +531,9 @@ int tg_enroll_run(uint8_t *buf, size_t cap, uint32_t id, uint32_t *retry_s, uint
 	}
 	tg_store_drop_claim();
 	if (rc == 0) {
-		rc = use_certificate(&reply, q, detail);
+		k_mutex_lock(&lock, K_FOREVER);
+		rc = use_certificate(&reply, detail);
+		k_mutex_unlock(&lock);
 	}
-	k_mutex_unlock(&lock);
 	return rc;
 }

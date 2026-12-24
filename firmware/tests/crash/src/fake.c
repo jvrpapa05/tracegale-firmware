@@ -13,6 +13,7 @@
 
 #include <tracegale/tracegale.h>
 
+#include "run_service.h"
 #include "crash.h"
 #include "fake.h"
 #include "sha256.h"
@@ -162,7 +163,7 @@ static uint8_t buffer[CONFIG_TRACEGALE_MAX_MESSAGE];
 int send_crash(void)
 {
 	int detail = 0;
-	int rc = tg_crash_send(&fake, buffer, sizeof(buffer), next_id, &detail);
+	int rc = run_service("Crash", &fake, buffer, sizeof(buffer), next_id, &detail);
 
 	return rc == -TRACEGALE_ERR_SERVER ? -1000 - detail : rc;
 }

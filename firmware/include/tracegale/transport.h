@@ -8,8 +8,9 @@
  * @brief For a connection Tracegale doesn't provide: CONFIG_TRACEGALE_TRANSPORT_CUSTOM.
  *
  * Use it for a link Tracegale has no binding for, such as a cellular modem that runs TLS and MQTT itself on AT commands. The
- * application provides tg_transport_get(). This header is the whole contract: it stays stable between releases, and nothing
- * else in Tracegale's source is needed.
+ * application provides tg_transport_get(), whose calls may wait, or tg_link_get(), whose calls don't: for an application whose
+ * own loop calls tracegale_run_engine(). This header is the whole contract: it stays stable between releases, and nothing else in
+ * Tracegale's source is needed.
  *
  * Credentials. Provisioning and enrollment store the server's CA, the device certificate and its private key, in DER form,
  * and open() reads them with tg_store_credential(). A link that keeps credentials of its own, such as a modem's file system,
@@ -22,17 +23,19 @@
  * stack is CONFIG_TRACEGALE_STACK_SIZE: 2048 bytes by default with a custom transport. A driver with line buffers, such as
  * one for AT commands, often needs more; tracegale_get_status() reports what's left in stack_free. Without AUTOSTART, the
  * calls come from the thread that calls tracegale_check_in() or tracegale_run_engine(), whose stack must hold them, and
- * CONFIG_TRACEGALE_STACK_SIZE doesn't exist. During an update the same thread
- * also erases and writes flash and hashes the image, so allow about 1.5 KB more than the transport needs by itself.
+ * CONFIG_TRACEGALE_STACK_SIZE doesn't exist. During an update the same thread also erases and writes flash and hashes the image,
+ * so allow about 1.5 KB more than the transport needs by itself.
  *
  * Buffers. A message and its reply are up to CONFIG_TRACEGALE_MAX_MESSAGE bytes, whose default doubles from 512 to 1024
  * when updates are on (CONFIG_TRACEGALE_OTA). The transport's own buffers must follow it.
  *
- * Lifecycle. All calls come from one thread at a time: Tracegale's own, or the caller of tracegale_check_in() without
- * CONFIG_TRACEGALE_AUTOSTART. Each attempt is:
+ * Lifecycle. All calls come from one thread at a time: Tracegale's own, or the caller of tracegale_check_in() or
+ * tracegale_run_engine() without CONFIG_TRACEGALE_AUTOSTART. Each attempt is:
  *
  *     open() -> exchange() ... exchange() -> close()
  *
+ * - close() can come early, instead of the next exchange(): when the device is erased or provisioned while an attempt is under
+ *   way, that ends it. If tracegale_run_engine() was running it, close() is called by the thread that erases or provisions.
  * - close() follows every open() that returned 0, even when an exchange() failed. It is NOT called after a failed open(),
  *   so open() cleans up after itself when it fails.
  * - exchange() sends one Tracegale message and returns the next reply. The core checks the reply's type and message ID, so a
@@ -66,6 +69,7 @@
 #ifndef TRACEGALE_TRANSPORT_H_
 #define TRACEGALE_TRANSPORT_H_
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -101,8 +105,50 @@ struct tg_transport {
 	int (*receive)(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail);
 };
 
-/** Provided by the application with CONFIG_TRACEGALE_TRANSPORT_CUSTOM. */
+/** Provided by the application with CONFIG_TRACEGALE_TRANSPORT_CUSTOM, unless it provides tg_link_get(). */
 const struct tg_transport *tg_transport_get(void);
+
+/** What a tg_link's calls return while there's nothing to do but wait. Not an error: those are negative. */
+#define TG_LINK_BUSY 1
+
+/**
+ * A connection whose calls never wait, for tracegale_run_engine(): the application's loop gets its turn back after every
+ * call. Provide tg_link_get() instead of tg_transport_get(). A tg_transport keeps working, and its calls then hold up
+ * tracegale_run_engine() for as long as they take. What this file says of credentials, buffers and verifying the server holds
+ * for both.
+ *
+ *     open() until it isn't TG_LINK_BUSY -> send() likewise -> receive() likewise -> ... -> close()
+ *
+ * open(), send() and receive() are called again while they return TG_LINK_BUSY, a few milliseconds apart, from one thread at a
+ * time but not always the same one. Each returns 0 once it's done, or a negative tracegale_error, with the link's own code in
+ * *detail. Tracegale counts the time: when a message or its reply takes longer than CONFIG_TRACEGALE_TIMEOUT_MS, or connecting
+ * longer than two minutes, it calls close().
+ */
+struct tg_link {
+	/** Connects to the provisioned server. After an error the link is closed, and close() isn't called. */
+	int (*open)(int *detail);
+	/** Sends one message. While it returns TG_LINK_BUSY it's called again with the same message. */
+	int (*send)(const uint8_t *tx, size_t tx_len, int *detail);
+	/**
+	 * The next reply, up to rx_cap bytes, once all of it has come. While it returns TG_LINK_BUSY it's called again with the
+	 * same rx, so it may keep the part that has come there. A reply that doesn't fit is TRACEGALE_ERR_TOO_LARGE.
+	 */
+	int (*receive)(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail);
+	/** Disconnects, or stops connecting while open() returns TG_LINK_BUSY. */
+	void (*close)(void);
+	/** Optional, as in tg_transport: removes the credentials the link keeps of its own. */
+	int (*erase)(void);
+	/**
+	 * Optional: waits until receive() may have something, or send() room, up to this many milliseconds. Used only where
+	 * waiting is fine, in tracegale_check_in() and Tracegale's own thread, which without it look every few milliseconds.
+	 */
+	void (*wait)(uint32_t ms);
+	/** Whether several messages can be on their way at once, as with send() and receive() in tg_transport. */
+	bool pipeline;
+};
+
+/** Provided by the application with CONFIG_TRACEGALE_TRANSPORT_CUSTOM, unless it provides tg_transport_get(). */
+const struct tg_link *tg_link_get(void);
 
 /**
  * @brief A credential in use, in DER form: the server's CA, the device certificate, or the device's private key.

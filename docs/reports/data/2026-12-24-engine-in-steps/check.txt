@@ -1,0 +1,82 @@
+From the full check on Zephyr v4.5.0, 2026-12-24: what the devices said of their stack and of the application's own loop, and the tracked sizes.
+
+PASS the application's own loop was held up for 0 ms at the most
+PASS the application's own loop was held up for 20 ms at the most
+PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 1816 bytes
+PASS a crash survives the restart and arrives complete: 654 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 1816 bytes
+PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 328 bytes
+PASS a crash survives the restart and arrives complete: 654 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 328 bytes
+PASS the application's own loop was held up for 0 ms at the most
+Tracegale size for v4.5.0/qemu_cortex_m3: ROM 64 bytes, RAM 0 bytes (baseline: 64 / 0)
+Tracegale size for v4.5.0/qemu_riscv32: ROM 68 bytes, RAM 0 bytes (baseline: 68 / 0)
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/connect: ROM 117332 bytes, RAM 33146 bytes (baseline: 117332 / 33146)
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/mqtt: ROM 118384 bytes, RAM 32831 bytes (baseline: 118384 / 32831)
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/mqtt-zephyr: ROM 121676 bytes, RAM 33092 bytes (baseline: 121676 / 33092)
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/metrics: ROM 2104 bytes, RAM 124 bytes (baseline: 2104 / 124)
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/logs: ROM 2668 bytes, RAM 2125 bytes (baseline: 2668 / 2125)
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/ota: ROM 10716 bytes, RAM 1000 bytes (baseline: 10716 / 1000)
+PASS Zephyr's own TCP stack on RISC-V connects. Stack left: 3772 bytes
+PASS a crash survives the restart and arrives complete: 990 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 3772 bytes
+== The update test: offset, with MCUboot's swap using offset
+ok: the first image checks in, and asks for no update
+ok: an update continued after a power cut at 61752 of 277974 bytes, and 5404 bytes were sent twice
+ok: the new image is still there after a power cut
+ok: an older image is refused after its first block
+ok: the device waited after that, and then didn't download the image that it's running
+ok: 277968 bytes downloaded in 3.0 s on the emulator, and the image is being tested
+ok: an image that can't reach the server was rolled back, and the old image reported it
+ok: after a failed update the device waits before it asks again
+ok: an image signed with another key was downloaded, and MCUboot refused to run it
+ok: a download continued after its connection dropped, and one with a damaged piece was reported and not installed
+Stack free: 1912 bytes
+PASS
+== The update test: move, with MCUboot's swap using move
+ok: the first image checks in, and asks for no update
+ok: an update continued after a power cut at 66732 of 277428 bytes, and 6288 bytes were sent twice
+ok: the new image is still there after a power cut
+ok: an older image is refused after its first block
+ok: the device waited after that, and then didn't download the image that it's running
+ok: 277419 bytes downloaded in 3.2 s on the emulator, and the image is being tested
+ok: an image that can't reach the server was rolled back, and the old image reported it
+ok: after a failed update the device waits before it asks again
+ok: an image signed with another key was downloaded, and MCUboot refused to run it
+ok: a download continued after its connection dropped, and one with a damaged piece was reported and not installed
+Stack free: 1352 bytes
+ok: through the last download, the application's own loop was held up for 10 ms at the most
+PASS
+== The update test: encrypted, with MCUboot's swap using offset
+ok: the first image checks in, and asks for no update
+ok: an update continued after a power cut at 60756 of 278620 bytes, and 4408 bytes were sent twice
+ok: the new image is still there after a power cut
+ok: an older image is refused after its first block
+ok: the device waited after that, and then didn't download the image that it's running
+ok: 278620 bytes downloaded in 1.7 s on the emulator, and the image is being tested
+ok: an image that can't reach the server was rolled back, and the old image reported it
+ok: after a failed update the device waits before it asks again
+ok: an image signed with another key was downloaded, and MCUboot refused to run it
+ok: a download continued after its connection dropped, and one with a damaged piece was reported and not installed
+Stack free: 1912 bytes
+PASS
+PASS
+PASS
+PASS
+PASS
+PASS
+
+The same lines for 1.0.0-rc.26, before:
+
+PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 1768 bytes
+PASS a crash survives the restart and arrives complete: 654 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 1624 bytes
+PASS Zephyr's own TCP stack on RISC-V connects. Stack left: 3724 bytes
+PASS a crash survives the restart and arrives complete: 990 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 3540 bytes
+Tracegale's thread: 1672 bytes of stack free
+Tracegale's thread: 1688 bytes of stack free
+Tracegale's thread: 1632 bytes of stack free
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/connect: ROM 115984 bytes, RAM 32917 bytes
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/logs: ROM 2612 bytes, RAM 2109 bytes
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/metrics: ROM 2040 bytes, RAM 68 bytes
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/mqtt: ROM 116548 bytes, RAM 32541 bytes
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/mqtt-zephyr: ROM 119872 bytes, RAM 32846 bytes
+Tracegale size for v4.5.0/nrf52840dk/nrf52840/ota: ROM 10240 bytes, RAM 761 bytes
+Tracegale size for v4.5.0/qemu_cortex_m3: ROM 64 bytes, RAM 0 bytes
+Tracegale size for v4.5.0/qemu_riscv32: ROM 68 bytes, RAM 0 bytes

@@ -4,6 +4,34 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.27 (2026-12-25)
+
+What to do to move from rc.26: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **`tracegale_run_engine()` no longer holds up your loop.** Each call takes one short step: a message sent, a reply read, a page of
+  flash erased. Nothing in it waits for the network. In rc.25 and rc.26 a whole check-in ran inside the call, and with an update
+  that could be minutes. The longest step, on flash that takes 85 ms to erase a page, was 177 ms in the tests, and `longest step`
+  in `tracegale status` says what it is on your device.
+- **A small thread connects,** since a TLS handshake takes seconds on a small chip. It runs only while connecting, at the lowest
+  priority, and isn't in the build of an application that never calls the engine. `CONFIG_TRACEGALE_CONNECT_BLOCKING=y` does
+  without it.
+- **Running Tracegale from your own loop is now the recommended way,** and the guide starts with it.
+  `samples/connect/overlay-own-loop.conf` shows it.
+- **Connections that never wait.** A connection of your own can provide `tg_link_get()` instead of `tg_transport_get()`, whose calls
+  return at once. `tg_transport` stays, unchanged.
+- **Erasing or provisioning a device takes effect at once.** It ends an attempt that's under way, where it used to wait for its
+  end, which during an update could be minutes.
+- **Less stack, a little more of the rest:** Tracegale's own thread has 1,816 bytes of stack left at its deepest on a 64 KB Cortex-M3,
+  where it had 1,624. The firmware takes 1.3 to 1.6 KB more flash and 229 bytes more RAM over HTTPS, 1.8 to 2 KB and 290 bytes over
+  MQTT, and up to 0.5 KB and 239 bytes more for updates.
+- `tracegale connect` in the shell works in an application that runs the engine itself. It used to refuse without Tracegale's thread.
+- Fixed: after another thread's `tracegale_check_in()`, a loop that called `tracegale_run_engine()` meanwhile was never woken again.
+- Fixed: updates paused, or one given up, just as its download ended. Tracegale could still write the request to install it at the
+  end of the slot, or report the image as damaged once the application had used the slot. Now a power cut, a pause and giving up
+  are each tested after every single step of an update.
+- The reader of the server's HTTP responses is fuzzed too, like the MQTT client. Both are stopped at every point where a reply can
+  pause, and must give the same result.
+
 ## 1.0.0-rc.26 (2026-12-24)
 
 What to do to move from rc.25: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

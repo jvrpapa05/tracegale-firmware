@@ -91,3 +91,47 @@ int tg_tls_open(int *out, int *detail)
 	zsock_freeaddrinfo(found);
 	return rc;
 }
+
+int tg_tls_send(int sock, const void *head, size_t head_len, const void *body, size_t body_len, size_t *sent)
+{
+	while (*sent < head_len + body_len) {
+		bool in_head = *sent < head_len;
+		const uint8_t *from = in_head ? (const uint8_t *)head + *sent : (const uint8_t *)body + (*sent - head_len);
+		ssize_t n = zsock_send(sock, from, in_head ? head_len - *sent : head_len + body_len - *sent, ZSOCK_MSG_DONTWAIT);
+
+		if (n < 0) {
+			int err = errno == EWOULDBLOCK ? EAGAIN : errno;
+
+			if (err != EAGAIN) {
+				*sent = 0;
+			}
+			return -err;
+		}
+		*sent += n;
+	}
+	*sent = 0;
+	return 0;
+}
+
+ssize_t tg_tls_receive(int sock, uint8_t *data, size_t cap)
+{
+	ssize_t got = zsock_recv(sock, data, cap, ZSOCK_MSG_DONTWAIT);
+
+	if (got < 0) {
+		return errno == EWOULDBLOCK ? -EAGAIN : -errno;
+	}
+	return got == 0 ? -ECONNRESET : got;
+}
+
+void tg_tls_wait(int sock, uint32_t ms)
+{
+	struct zsock_pollfd fd = {.fd = sock, .events = ZSOCK_POLLIN};
+
+	(void)zsock_poll(&fd, 1, (int)MIN(ms, INT32_MAX));
+}
+
+int tg_tls_failed(int err, int *detail)
+{
+	*detail = err;
+	return err == -ETIMEDOUT ? -TRACEGALE_ERR_TIMEOUT : -TRACEGALE_ERR_SEND;
+}

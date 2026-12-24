@@ -44,6 +44,19 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.26 to 1.0.0-rc.27
+
+**Firmware**
+
+| If your application | Then |
+|---|---|
+| Uses Tracegale's own thread, or calls `tracegale_check_in()` | Nothing to change. The thread uses about 200 bytes less of its stack |
+| Calls `tracegale_run_engine()` from its own loop | A loop that waits for what the call returns, as in [the guide](README.md#running-it-from-your-own-loop), needs no change. Each call now takes one short step, so a check-in takes many calls. Don't take one call for a whole check-in: `tracegale_check_in()` is that |
+| Calls `tracegale_run_engine()`, and is short of RAM | The calling thread now needs about 2 KB of stack for Tracegale, not 4. A thread that only connects has the rest: `CONFIG_TRACEGALE_CONNECT_STACK_SIZE`. `CONFIG_TRACEGALE_CONNECT_BLOCKING=y` does without it, and connects inside the call, as before |
+| Provides its own connection, with `tg_transport_get()` | Nothing to change. `close()` can now come between two messages: erasing or provisioning a device ends an attempt that's under way, where it used to wait for its end |
+
+**Server:** nothing to change, and the database stays at version 21.
+
 ## From 1.0.0-rc.25 to 1.0.0-rc.26
 
 **Firmware:** nothing to change.

@@ -11,16 +11,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "transport.h"
-
-/**
- * Sends the records waiting, on an open connection, and forgets those the server acknowledged.
- *
- * @return 0, or a negative tracegale_error. -TRACEGALE_ERR_SERVER means the server answered and refused, with its error code
- *         in *detail, and the connection is still good. Anything else means the connection isn't.
- */
-int tg_logs_send(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void), int *detail);
-
 /** What the buffer holds. */
 struct tg_logs_state {
 	uint32_t waiting;

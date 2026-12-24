@@ -88,7 +88,7 @@ BUILD_ASSERT((int)TRACEGALE_UPDATE_UNSUPPORTED_KIND == (int)TG_WIRE_OUTCOME_UNSU
 /*
  * Some networks never deliver a reply above a few kilobytes: the first part arrives, then nothing. When a piece larger than
  * this never comes, pieces are no larger than this, the default message size, from then on until a restart, and the
- * check-in reconnects once to go on (tg_ota_fell_back()). Other networks keep the full size.
+ * check-in reconnects once to go on. Other networks keep the full size.
  */
 #define SMALL_MESSAGE 1024
 /* Only while no full-size piece has come whole since the restart: one connection lost in the middle of a download that
@@ -103,7 +103,6 @@ static size_t small_message = SMALL_MESSAGE;
 #endif
 
 static bool small_pieces;
-static bool fell_back;
 /* A full-size piece came whole since the restart, so the network carries them, and a failure later is something else. */
 static bool large_ok;
 /* The longest wait after failed updates, however many there were. */
@@ -182,6 +181,92 @@ static bool trial_started;
 static uint32_t tenth_logged;
 /* Least free stack seen on the thread that ran the download, or UINT32_MAX. */
 static uint32_t stack_least = UINT32_MAX;
+
+/* What the service is in the middle of, between two of its steps. */
+enum work {
+	/* Asking whether there's an update. */
+	WORK_CHECK,
+	/* Telling the server the recorded outcome, or that an offer is declined. */
+	WORK_RESULT,
+	WORK_DECLINE,
+	/* Looking in the slot for where the download stopped, a page at a time, and erasing the last page with data. */
+	WORK_FIND,
+	WORK_FIND_ERASE,
+	/* Hashing the running image, to tell whether it's the one offered. */
+	WORK_COMPARE,
+	/* Erasing the start of the slot for a new image. */
+	WORK_BEGIN,
+	/* Pieces are asked for, and awaited. */
+	WORK_PIECES,
+	/* Erasing the slot ahead of the piece in the buffer. */
+	WORK_ERASE,
+	/* Hashing what was downloaded, then having MCUboot try it. */
+	WORK_VERIFY,
+	WORK_INSTALL,
+	/* Connecting again, to start over with smaller pieces. */
+	WORK_REOPEN,
+};
+
+#define WINDOW_MAX 8
+
+/* A piece asked for and not answered yet. */
+struct in_flight {
+	uint32_t id;
+	uint32_t at;
+	uint32_t len;
+};
+
+/* The service's own state, from its first step in a check-in to its last. */
+static struct {
+	uint8_t work;
+	/* The check was already repeated, after the rollout changed during the download. */
+	bool repeated;
+	/* The application gave the update up since the service's turn began, and the slot is its own: see may_write(). */
+	bool given_up;
+	/* What ends this update, or declines the offer: a tracegale_update_result, or 0. */
+	uint8_t outcome;
+	/* The offer is for the image in the record. */
+	bool same;
+	struct offer offer;
+	/* The ID of a message that isn't for a piece. */
+	uint32_t id;
+	const struct flash_area *running;
+	const struct flash_area *slot;
+	/* Where the image starts in the slot, and what a write's length must be a multiple of. */
+	size_t start;
+	size_t align;
+	/* What part of a slot is still to be hashed: see hash_step(). */
+	const struct flash_area *hash_of;
+	size_t hash_at;
+	size_t hash_end;
+	/* Pages being erased, one a step, from and to. Nothing is while the end is 0. */
+	size_t erase_at;
+	size_t erase_end;
+	/* The search for where the download stopped: everything in the slot from here on is blank. */
+	size_t blank_from;
+
+	/* The download. The size to ask for, and where the image ended in the slot when it began. */
+	size_t want;
+	uint32_t before;
+	struct in_flight flight[WINDOW_MAX];
+	size_t count;
+	/* How many may be in flight: the whole window, but one after a rewind, growing again with each piece that comes in
+	 * order, so a link that keeps reordering still makes progress, and one at the start of an image.
+	 */
+	size_t limit;
+	size_t window;
+	uint32_t next;
+	uint32_t asked;
+	uint8_t stalls;
+	/* Nothing more is asked for until every piece in flight has come. */
+	bool draining;
+	bool stop;
+	int failure;
+	int failure_detail;
+	/* The piece in the buffer, ready to write, and how much of it was asked for. */
+	size_t usable;
+	uint32_t piece_len;
+} o;
 
 /*
  * Gives the log's thread a moment to write what's waiting, before a restart. Not LOG_PANIC(), which has backends write at
@@ -547,30 +632,22 @@ static size_t slot_start(void)
 #endif
 }
 
-/* Erases every flash page that has a part in this range of the slot. */
-static int erase_pages(const struct flash_area *fa, size_t from, size_t to)
+/* Erases the flash page that this offset in the slot is in, and moves the offset past it. */
+static int erase_page(const struct flash_area *fa, size_t *at)
 {
-	const struct device *dev = flash_area_get_device(fa);
+	struct flash_pages_info page;
+	int rc = flash_get_page_info_by_offs(flash_area_get_device(fa), fa->fa_off + *at, &page);
 
-	while (from < to) {
-		struct flash_pages_info page;
-		int rc = flash_get_page_info_by_offs(dev, fa->fa_off + from, &page);
-
-		if (rc != 0 || page.start_offset < fa->fa_off || page.size == 0) {
-			return -TRACEGALE_ERR_STORAGE;
-		}
-		size_t begin = page.start_offset - fa->fa_off;
-		size_t len = MIN(page.size, fa->fa_size - begin);
-
-		if (flash_area_flatten(fa, begin, len) != 0) {
-			return -TRACEGALE_ERR_STORAGE;
-		}
-		from = begin + len;
-		if (from < to) {
-			/* The CPU may stop during each page's erase. Between pages, the application gets a turn. */
-			give_way();
-		}
+	if (rc != 0 || page.start_offset < fa->fa_off || page.size == 0) {
+		return -TRACEGALE_ERR_STORAGE;
 	}
+	size_t begin = page.start_offset - fa->fa_off;
+	size_t len = MIN(page.size, fa->fa_size - begin);
+
+	if (flash_area_flatten(fa, begin, len) != 0) {
+		return -TRACEGALE_ERR_STORAGE;
+	}
+	*at = begin + len;
 	return 0;
 }
 
@@ -587,38 +664,36 @@ static size_t page_end(const struct flash_area *fa, size_t at)
 	return MIN(page.start_offset - fa->fa_off + page.size, fa->fa_size);
 }
 
-/* Erases more of the slot, so that it's erased at least up to this offset. Caller holds slot_lock. */
+/*
+ * Erases one more page, until the slot is erased at least up to this offset. The CPU may stop during a page's erase, and
+ * between pages the application gets a turn. Caller holds slot_lock.
+ *
+ * @return 0 once it's erased, TG_STEP_AGAIN to be called again, or a negative tracegale_error.
+ */
 static int erase_ahead(const struct flash_area *fa, size_t to)
 {
-	size_t step = CONFIG_TRACEGALE_OTA_ERASE_STEP > 0 ? CONFIG_TRACEGALE_OTA_ERASE_STEP : fa->fa_size;
-	size_t end;
-
 	if (to <= erased_to) {
 		return 0;
 	}
-	end = MIN(MAX(to, (size_t)erased_to + step), fa->fa_size);
-	end = page_end(fa, end - 1);
-	if (erase_pages(fa, erased_to, end) != 0) {
+	if (o.erase_end == 0) {
+		size_t step = CONFIG_TRACEGALE_OTA_ERASE_STEP > 0 ? CONFIG_TRACEGALE_OTA_ERASE_STEP : fa->fa_size;
+
+		o.erase_at = erased_to;
+		o.erase_end = page_end(fa, MIN(MAX(to, (size_t)erased_to + step), fa->fa_size) - 1);
+	}
+	if (erase_page(fa, &o.erase_at) != 0) {
+		o.erase_end = 0;
 		return -TRACEGALE_ERR_STORAGE;
+	}
+	if (o.erase_at < o.erase_end) {
+		return TG_STEP_AGAIN;
 	}
 	/* Stored before anything is written past the old end, so that after a power loss the search for where the
 	 * download stopped begins in erased flash.
 	 */
-	erased_to = end;
+	erased_to = o.erase_end;
+	o.erase_end = 0;
 	return save_erased() == 0 ? 0 : -TRACEGALE_ERR_STORAGE;
-}
-
-/*
- * Erases the end of the slot, where MCUboot's request goes. Not what lies between the image and there: nothing reads it, and
- * on a chip whose CPU stops during an erase, hundreds of pages in a row hold up the application, and the kernel's time with
- * it, for long enough to miss a watchdog (found on an i.MX RT1062, 2026-12-16). Caller holds slot_lock.
- */
-static int erase_trailer(const struct flash_area *fa)
-{
-	size_t from = fa->fa_size > TRAILER_SIZE ? fa->fa_size - TRAILER_SIZE : 0;
-
-	/* Up to erased_to it's erased already, and may hold the image's end. */
-	return erase_pages(fa, MAX(from, (size_t)erased_to), fa->fa_size);
 }
 
 static int is_blank(const struct flash_area *fa, size_t from, size_t to, uint8_t *scratch, size_t cap, bool *blank)
@@ -644,47 +719,6 @@ static int is_blank(const struct flash_area *fa, size_t from, size_t to, uint8_t
 }
 
 /*
- * Finds how much of the image is in the slot, after a restart. The slot was erased before the download began, so
- * everything after the last page with data in it is still blank. That last page may hold a write that a power loss cut
- * short, so it's erased and downloaded again, along with what a single write after it could have touched.
- */
-static int find_offset(const struct flash_area *fa, size_t start, uint8_t *scratch, size_t cap)
-{
-	const struct device *dev = flash_area_get_device(fa);
-	size_t end = start + st.total_len;
-	/* Past what was erased for this download, the slot holds whatever was there before. */
-	size_t pos = MIN(end, erased_to);
-
-	offset = 0;
-	while (pos > 0) {
-		struct flash_pages_info page;
-		bool blank;
-		int rc = flash_get_page_info_by_offs(dev, fa->fa_off + pos - 1, &page);
-
-		if (rc != 0 || page.start_offset < fa->fa_off || page.size == 0) {
-			return -TRACEGALE_ERR_STORAGE;
-		}
-		size_t begin = page.start_offset - fa->fa_off;
-
-		rc = is_blank(fa, begin, MIN(begin + page.size, fa->fa_size), scratch, cap, &blank);
-		if (rc != 0) {
-			return rc;
-		}
-		if (!blank) {
-			rc = erase_pages(fa, begin, MIN(begin + page.size + cap, fa->fa_size));
-			if (rc != 0) {
-				return rc;
-			}
-			offset = begin > start ? begin - start : 0;
-			break;
-		}
-		pos = begin;
-	}
-	offset_known = true;
-	return 0;
-}
-
-/*
  * Whether the slot still starts with what this download wrote there. Another updater, such as MCUmgr, writes the same
  * slot, and a download mustn't continue on top of its image.
  */
@@ -702,23 +736,61 @@ static bool head_intact(const struct flash_area *fa, size_t start, uint8_t *scra
 	return memcmp(digest, head.sha256, sizeof(head.sha256)) == 0;
 }
 
-/* Sends one message and reads the reply. Bad data can only fail this attempt. */
-static int exchange(const struct tg_transport *transport, uint8_t *buf, size_t cap, size_t len, uint32_t id,
-		    struct tg_message *reply, int *detail)
+/*
+ * Whether the slot, and the record of what's in it, are still this service's to change. Between two steps the application can
+ * pause updates, or give this one up and have something else write the slot. So every step that writes asks first, and holds
+ * slot_lock from then until it has written.
+ */
+static bool may_write(void)
 {
-	size_t reply_len = 0;
-	uint32_t code = 0;
-	int rc = transport->exchange(buf, len, buf, cap, &reply_len, detail);
+	return atomic_get(&paused) == 0 && !o.given_up;
+}
 
-	if (rc != 0) {
-		return rc;
+/* Starts a hash of part of a slot, which hash_step() takes. */
+static void hash_start(struct tg_session *session, const struct flash_area *fa, size_t from, size_t len)
+{
+	size_t scratch;
+
+	o.hash_of = fa;
+	o.hash_at = from;
+	o.hash_end = from + len;
+	tg_sha256_init(tg_session_hash(session, &scratch));
+}
+
+/* Hashes a little more. @return 0 once the hash is in digest, TG_STEP_AGAIN, or a negative tracegale_error. */
+static int hash_step(struct tg_session *session, uint8_t digest[TG_SHA256_SIZE])
+{
+	size_t stop = MIN(o.hash_end, o.hash_at + GIVE_WAY_BYTES);
+	size_t scratch;
+	struct tg_sha256 *sha = tg_session_hash(session, &scratch);
+
+	while (o.hash_at < stop) {
+		size_t n = MIN(scratch, stop - o.hash_at);
+
+		if (flash_area_read(o.hash_of, o.hash_at, session->buf, n) != 0) {
+			return -TRACEGALE_ERR_STORAGE;
+		}
+		tg_sha256_update(sha, session->buf, n);
+		o.hash_at += n;
 	}
-	if (tg_read_message(buf, reply_len, reply) != 0 || reply->id != id) {
+	if (o.hash_at < o.hash_end) {
+		return TG_STEP_AGAIN;
+	}
+	tg_sha256_final(sha, digest);
+	return 0;
+}
+
+/* Reads the reply to the message o.id. Bad data can only fail this attempt. */
+static int read_reply(struct tg_session *session, struct tg_message *reply)
+{
+	uint32_t code = 0;
+
+	if (tg_read_message(session->buf, session->len, reply) != 0 || reply->id != o.id) {
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	if (reply->type == TG_ERROR) {
 		(void)tg_read_uint(reply, 0, &code);
-		*detail = code;
+		session->detail = code;
 		return -TRACEGALE_ERR_SERVER;
 	}
 	return 0;
@@ -730,82 +802,118 @@ static bool refused_for_good(int rc, int detail)
 	return rc == -TRACEGALE_ERR_SERVER && detail != TG_WIRE_ERR_RATE_LIMITED && detail != TG_WIRE_ERR_SERVER_BUSY;
 }
 
-static int send_outcome(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t id, uint32_t image_ref,
-			uint8_t outcome, int *detail)
+/* Puts away what the service used in this check-in. @return rc, which ends its turn. */
+static int finish(int rc)
 {
-	struct tg_message reply;
-	struct tg_writer w;
-	int rc;
+	if (o.slot != NULL) {
+		flash_area_close(o.slot);
+		o.slot = NULL;
+	}
+	if (o.running != NULL) {
+		flash_area_close(o.running);
+		o.running = NULL;
+	}
+	return rc;
+}
 
-	tg_write_begin(&w, buf, cap, TG_IMG_RESULT, id, 2);
+static int write_outcome(struct tg_session *session, enum work work, uint32_t image_ref, uint8_t outcome)
+{
+	struct tg_writer w;
+
+	o.work = work;
+	o.id = session->new_id();
+	tg_write_begin(&w, session->buf, session->cap, TG_IMG_RESULT, o.id, 2);
 	tg_write_uint(&w, 0, image_ref);
 	tg_write_uint(&w, 1, outcome);
 	if (w.overflow) {
-		return -TRACEGALE_ERR_TOO_LARGE;
+		return finish(-TRACEGALE_ERR_TOO_LARGE);
 	}
-	LOG_INF("Update %u: reporting outcome %u, message %u", image_ref, outcome, id);
-	rc = exchange(transport, buf, cap, w.len, id, &reply, detail);
+	LOG_INF("Update %u: reporting outcome %u, message %u", image_ref, outcome, o.id);
+	session->len = w.len;
+	return TG_STEP_SEND;
+}
+
+/* Sends the recorded outcome, which is then marked sent. */
+static int send_result(struct tg_session *session)
+{
+	return write_outcome(session, WORK_RESULT, st.image_ref, st.outcome);
+}
+
+/* Answers an offer without touching flash. */
+static int decline(struct tg_session *session, uint8_t outcome)
+{
+	return write_outcome(session, WORK_DECLINE, o.offer.image_ref, outcome);
+}
+
+/* The server's answer to an outcome. */
+static int outcome_answered(struct tg_session *session)
+{
+	struct tg_message reply;
+	int rc = read_reply(session, &reply);
+
 	if (rc == 0 && reply.type != TG_ACK) {
 		rc = -TRACEGALE_ERR_BAD_REPLY;
 	}
-	if (refused_for_good(rc, *detail)) {
+	if (refused_for_good(rc, session->detail)) {
 		/* For example, the rollout was deleted, so nobody is waiting for this. */
-		LOG_WRN("Server didn't take the update's outcome: error %d", *detail);
+		LOG_WRN("Server didn't take the update's outcome: error %d", session->detail);
 		rc = 0;
 	}
-	return rc;
-}
-
-/* Sends the recorded outcome, and marks it sent. */
-static int send_result(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t id, int *detail)
-{
-	int rc = send_outcome(transport, buf, cap, id, st.image_ref, st.outcome, detail);
-
-	if (rc == 0) {
+	if (rc == 0 && o.work == WORK_RESULT) {
 		st.phase = PHASE_NONE;
 		(void)save();
 	}
-	return rc;
+	return finish(rc);
 }
 
-static int check(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t id, struct offer *offer,
-		 bool *offered, int *detail)
+/* Asks whether there's an update. */
+static int write_check(struct tg_session *session)
 {
 	const uint8_t *build_id;
 	size_t build_id_len = tg_build_id(&build_id);
-	const uint8_t *sha256;
-	size_t sha256_len;
-	struct tg_message reply;
 	struct tg_writer w;
-	int rc;
 
-	*offered = false;
-	tg_write_begin(&w, buf, cap, TG_IMG_CHECK, id, 3);
+	o.work = WORK_CHECK;
+	o.id = session->new_id();
+	tg_write_begin(&w, session->buf, session->cap, TG_IMG_CHECK, o.id, 3);
 	tg_write_text(&w, 0, tg_core_fw_version());
 	tg_write_bytes(&w, 1, build_id, build_id_len);
 	tg_write_text(&w, 2, CONFIG_TRACEGALE_HARDWARE);
 	if (w.overflow) {
 		return -TRACEGALE_ERR_TOO_LARGE;
 	}
-	LOG_DBG("Asking for an update, message %u", id);
-	rc = exchange(transport, buf, cap, w.len, id, &reply, detail);
+	LOG_DBG("Asking for an update, message %u", o.id);
+	session->len = w.len;
+	return TG_STEP_SEND;
+}
+
+/* The server's answer to IMG_CHECK. @return 0, with *offered set if there's an offer, now in o.offer; or an error. */
+static int read_offer(struct tg_session *session, bool *offered)
+{
+	const uint8_t *sha256;
+	size_t sha256_len;
+	struct tg_message reply;
+	int rc = read_reply(session, &reply);
+
+	*offered = false;
 	if (rc != 0 || reply.type == TG_ACK) {
 		return rc;
 	}
-	if (reply.type != TG_IMG_OFFER || !tg_read_uint(&reply, 0, &offer->image_ref) ||
-	    !tg_read_uint(&reply, 2, &offer->kind)) {
+	memset(&o.offer, 0, sizeof(o.offer));
+	if (reply.type != TG_IMG_OFFER || !tg_read_uint(&reply, 0, &o.offer.image_ref) ||
+	    !tg_read_uint(&reply, 2, &o.offer.kind)) {
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	*offered = true;
-	if (offer->kind != 0) {
+	if (o.offer.kind != 0) {
 		/* A kind this firmware doesn't know may have other fields. */
 		return 0;
 	}
-	if (!tg_read_uint(&reply, 1, &offer->total_len) || !tg_read_bytes(&reply, 5, &sha256, &sha256_len) ||
-	    sha256_len != sizeof(offer->sha256)) {
+	if (!tg_read_uint(&reply, 1, &o.offer.total_len) || !tg_read_bytes(&reply, 5, &sha256, &sha256_len) ||
+	    sha256_len != sizeof(o.offer.sha256)) {
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
-	memcpy(offer->sha256, sha256, sizeof(offer->sha256));
+	memcpy(o.offer.sha256, sha256, sizeof(o.offer.sha256));
 	return 0;
 }
 
@@ -876,86 +984,132 @@ static void progress(void)
 	tracegale_update_progress(offset, st.total_len);
 }
 
-/*
- * Writes the data of one IMG_DATA that starts where the slot's data ends, and moves the offset past it.
- *
- * @param data the reply's data, inside buf; the start of buf is free to stage the write.
- * @param used gets how many bytes were written: whole write blocks, or what was left of the image, or 0 when too little
- *        arrived to write.
- * @return 0 to go on, 1 to stop (paused, abandoned, or an outcome in *outcome that ends this update), or a negative
- *         tracegale_error.
- */
-static int store_piece(const struct flash_area *slot, const struct flash_area *running, size_t start, size_t align,
-		       uint8_t *buf, const uint8_t *data, size_t n, size_t *used, uint8_t *outcome)
+static int next_piece(struct tg_session *session);
+static int download_ended(struct tg_session *session, int rc);
+
+/* The piece just written: how it changes what's asked for next. used is how many of its bytes are now in the slot. */
+static int piece_done(struct tg_session *session, size_t used)
 {
-	/* Flash is written in whole blocks, so a short reply's odd bytes are asked for again. */
-	size_t usable = offset + n == st.total_len ? n : ROUND_DOWN(n, align);
+	/* What the reply didn't bring wasn't downloaded. */
+	o.asked -= o.piece_len - MIN(o.piece_len, used);
+	if (used == 0 && ++o.stalls >= MAX_STALLS) {
+		o.failure = -TRACEGALE_ERR_BAD_REPLY;
+		o.draining = true;
+		return next_piece(session);
+	}
+	if (used != 0) {
+		o.stalls = 0;
+		o.limit = MIN(o.limit + 1, o.window);
+	}
+	if (used < o.piece_len && offset < st.total_len) {
+		/* Fewer bytes than asked for: the pieces after it would leave a gap. */
+		o.draining = true;
+	}
+	return next_piece(session);
+}
 
-	*used = 0;
-	if (offset == 0 && usable < HEADER_SIZE) {
-		usable = 0;
-	}
-	if (usable == 0) {
-		return 0;
-	}
-	/* The data sits inside the reply. At the start of the buffer there's room to fill the last block. */
-	memmove(buf, data, usable);
-	if (offset == 0) {
-		*outcome = header_check(buf, running);
-		if (*outcome != 0) {
-			return 1;
-		}
-	}
-	size_t padded = ROUND_UP(usable, align);
+/* Nothing more is stored: paused, abandoned, or o.outcome ends this update. What's in flight is still waited for, so that the
+ * connection can be used after it.
+ */
+static int stop(struct tg_session *session)
+{
+	o.work = WORK_PIECES;
+	o.erase_end = 0;
+	o.stop = true;
+	o.draining = true;
+	return next_piece(session);
+}
 
-	memset(&buf[usable], flash_area_erased_val(slot), padded - usable);
+/* Writes the piece in the buffer where the slot's data ends, once the slot is erased that far, and moves the offset past it. */
+static int store_step(struct tg_session *session)
+{
+	size_t padded = ROUND_UP(o.usable, o.align);
+	int rc;
+
 	k_mutex_lock(&slot_lock, K_FOREVER);
-	if (atomic_get(&paused) != 0 || st.phase != PHASE_DOWNLOADING) {
+	if (!may_write() || st.phase != PHASE_DOWNLOADING) {
 		/* Paused or abandoned while this piece was on its way: nothing more is written. */
 		k_mutex_unlock(&slot_lock);
-		return 1;
+		return stop(session);
 	}
-	if (erase_ahead(slot, start + offset + padded) != 0) {
+	rc = erase_ahead(o.slot, o.start + offset + padded);
+	if (rc == TG_STEP_AGAIN) {
+		k_mutex_unlock(&slot_lock);
+		o.work = WORK_ERASE;
+		return TG_STEP_AGAIN;
+	}
+	o.work = WORK_PIECES;
+	if (rc != 0) {
 		k_mutex_unlock(&slot_lock);
 		LOG_ERR("Update %u: can't erase the slot at %u", st.image_ref, erased_to);
-		*outcome = TRACEGALE_UPDATE_STORAGE;
-		return 1;
+		o.outcome = TRACEGALE_UPDATE_STORAGE;
+		return stop(session);
 	}
-	if (flash_area_write(slot, start + offset, buf, padded) != 0) {
+	if (flash_area_write(o.slot, o.start + offset, session->buf, padded) != 0) {
 		k_mutex_unlock(&slot_lock);
-		LOG_ERR("Update %u: can't write flash at %u", st.image_ref, (unsigned int)(start + offset));
-		*outcome = TRACEGALE_UPDATE_STORAGE;
-		return 1;
+		LOG_ERR("Update %u: can't write flash at %u", st.image_ref, (unsigned int)(o.start + offset));
+		o.outcome = TRACEGALE_UPDATE_STORAGE;
+		return stop(session);
 	}
 	if (offset == 0) {
 		uint8_t digest[TG_SHA256_SIZE];
 		struct tg_sha256 ctx;
 
 		tg_sha256_init(&ctx);
-		tg_sha256_update(&ctx, buf, usable);
+		tg_sha256_update(&ctx, session->buf, o.usable);
 		tg_sha256_final(&ctx, digest);
-		head.len = usable;
+		head.len = o.usable;
 		memcpy(head.sha256, digest, sizeof(head.sha256));
 		(void)save_head();
 	}
-	offset += usable;
+	offset += o.usable;
 	k_mutex_unlock(&slot_lock);
-	*used = usable;
 	note_stack();
 	progress();
-	return 0;
+	return piece_done(session, o.usable);
 }
 
-/* Asks for one piece: len bytes at from. @return the message's length in buf, or 0 if it doesn't fit. */
-static size_t write_get(uint8_t *buf, size_t cap, uint32_t id, uint32_t from, uint32_t len)
+/* Takes the data of a piece that starts where the slot's data ends, n bytes inside the buffer, whose start is free to stage the
+ * write.
+ */
+static int store_piece(struct tg_session *session, const uint8_t *data, size_t n)
 {
+	/* Flash is written in whole blocks, so a short reply's odd bytes are asked for again. */
+	o.usable = offset + n == st.total_len ? n : ROUND_DOWN(n, o.align);
+	if (offset == 0 && o.usable < HEADER_SIZE) {
+		o.usable = 0;
+	}
+	if (o.usable == 0) {
+		return piece_done(session, 0);
+	}
+	/* The data sits inside the reply. At the start of the buffer there's room to fill the last block. */
+	memmove(session->buf, data, o.usable);
+	if (offset == 0) {
+		o.outcome = header_check(session->buf, o.running);
+		if (o.outcome != 0) {
+			return stop(session);
+		}
+	}
+	memset(&session->buf[o.usable], flash_area_erased_val(o.slot), ROUND_UP(o.usable, o.align) - o.usable);
+	return store_step(session);
+}
+
+/* Asks for one piece: len bytes at from. @return a tg_step, or a negative tracegale_error. */
+static int write_get(struct tg_session *session, uint32_t from, uint32_t len)
+{
+	uint32_t id = session->new_id();
 	struct tg_writer w;
 
-	tg_write_begin(&w, buf, cap, TG_IMG_GET, id, 3);
+	tg_write_begin(&w, session->buf, session->cap, TG_IMG_GET, id, 3);
 	tg_write_uint(&w, 0, st.image_ref);
 	tg_write_uint(&w, 1, from);
 	tg_write_uint(&w, 2, len);
-	return w.overflow ? 0 : w.len;
+	if (w.overflow) {
+		return -TRACEGALE_ERR_TOO_LARGE;
+	}
+	o.flight[o.count++] = (struct in_flight){.id = id, .at = from, .len = len};
+	session->len = w.len;
+	return o.window > 1 ? TG_STEP_PUSH : TG_STEP_SEND;
 }
 
 /* Reads an IMG_DATA for the piece asked for at `at`, of up to len bytes. @return 0, or -TRACEGALE_ERR_BAD_REPLY. */
@@ -976,477 +1130,543 @@ static bool budget_spent(uint32_t bytes)
 	return CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && bytes >= CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN;
 }
 
-/* One piece at a time: the way for a link that can only wait for each reply, such as HTTPS. */
-static int download_one_by_one(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-			       const struct flash_area *slot, const struct flash_area *running, size_t start, size_t align,
-			       size_t want, uint8_t *outcome, int *detail)
+/* Whether the download goes on: not paused or given up, not complete, and within this check-in's share. */
+static bool wants_more(uint32_t from)
 {
-	uint32_t stalls = 0;
-	uint32_t fetched = 0;
-
-	while (offset < st.total_len && atomic_get(&paused) == 0 && !budget_spent(fetched)) {
-		size_t len = MIN(want, st.total_len - offset);
-		struct tg_message reply;
-		uint32_t id = next_id();
-		const uint8_t *data;
-		size_t n;
-		size_t used;
-		size_t tx_len = write_get(buf, cap, id, offset, len);
-		int rc;
-
-		if (tx_len == 0) {
-			return -TRACEGALE_ERR_TOO_LARGE;
-		}
-		rc = exchange(transport, buf, cap, tx_len, id, &reply, detail);
-		if (rc == 0) {
-			rc = read_data(&reply, offset, len, &data, &n);
-		}
-		if (rc == 0) {
-			rc = store_piece(slot, running, start, align, buf, data, n, &used, outcome);
-		}
-		if (rc != 0) {
-			return rc < 0 ? rc : 0;
-		}
-		if (used == 0) {
-			if (++stalls >= MAX_STALLS) {
-				return -TRACEGALE_ERR_BAD_REPLY;
-			}
-			continue;
-		}
-		stalls = 0;
-		fetched += used;
-	}
-	return 0;
+	return from < st.total_len && may_write() && !budget_spent(o.asked);
 }
 
-#define WINDOW_MAX 8
-
-/* A piece asked for and not answered yet. */
-struct in_flight {
-	uint32_t id;
-	uint32_t at;
-	uint32_t len;
-};
-
 /*
- * Several pieces in flight at once, for a link that can send without waiting, so that a download isn't held to one round
- * trip per piece. Replies may come in any order, as they do through an MQTT broker, but the slot is still written in order,
- * so that a download can be continued from what's in flash: a reply that isn't for the next piece is dropped, the rest in
- * flight are drained, and the window starts again where the slot ends. So is a short reply, which leaves a gap.
+ * The download asks for several pieces before the first reply, on a link that can have several messages on their way, so that it
+ * isn't held to one round trip per piece. Replies may come in any order, as they do through an MQTT broker, but the slot is still
+ * written in order, so that a download can be continued from what's in flash: a reply that isn't for the next piece is
+ * dropped, the rest in flight are drained, and the window starts again where the slot ends. So is a short reply, which leaves
+ * a gap. On any other link, it's the same with a window of one.
  */
-static int download_windowed(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-			     const struct flash_area *slot, const struct flash_area *running, size_t start, size_t align,
-			     size_t want, uint8_t *outcome, int *detail)
+static int next_piece(struct tg_session *session)
 {
-	struct in_flight flight[WINDOW_MAX];
-	/* How many may be in flight: the whole window, but one after a rewind, growing again with each piece that comes in
-	 * order, so a link that keeps reordering still makes progress, and one at the start of an image.
-	 */
-	size_t limit = MIN(CONFIG_TRACEGALE_OTA_WINDOW, WINDOW_MAX);
-	size_t count = 0;
+	if (!o.draining && o.count < o.limit && wants_more(o.next)) {
+		uint32_t len = MIN(o.want, st.total_len - o.next);
+		int next = write_get(session, o.next, len);
 
+		if (next < 0) {
+			return download_ended(session, next);
+		}
+		o.next += len;
+		o.asked += len;
+		return next;
+	}
+	if (o.count > 0) {
+		return TG_STEP_RECEIVE;
+	}
+	if (o.draining && o.failure == 0 && !o.stop && wants_more(offset)) {
+		/* Start again where the slot ends, one piece at a time at first. */
+		o.draining = false;
+		o.next = offset;
+		o.limit = 1;
+		return next_piece(session);
+	}
+	if (o.failure != 0) {
+		session->detail = o.failure_detail;
+	}
+	return download_ended(session, o.failure);
+}
+
+/* A reply to one of the pieces in flight. */
+static int piece_step(struct tg_session *session)
+{
+	struct tg_message reply;
+	struct in_flight piece;
+	const uint8_t *data;
+	size_t n;
+	size_t i;
+
+	if (tg_read_message(session->buf, session->len, &reply) != 0) {
+		return download_ended(session, -TRACEGALE_ERR_BAD_REPLY);
+	}
+	for (i = 0; i < o.count && o.flight[i].id != reply.id; i++) {
+	}
+	if (i == o.count) {
+		return download_ended(session, -TRACEGALE_ERR_BAD_REPLY);
+	}
+	piece = o.flight[i];
+	o.count--;
+	memmove(&o.flight[i], &o.flight[i + 1], (o.count - i) * sizeof(o.flight[0]));
+	if (o.draining) {
+		return next_piece(session);
+	}
+	if (reply.type == TG_ERROR) {
+		uint32_t code = 0;
+
+		(void)tg_read_uint(&reply, 0, &code);
+		o.failure = -TRACEGALE_ERR_SERVER;
+		o.failure_detail = code;
+		o.draining = true;
+		return next_piece(session);
+	}
+	if (piece.at != offset) {
+		/* A later piece came first. */
+		o.draining = true;
+		return next_piece(session);
+	}
+	if (read_data(&reply, piece.at, piece.len, &data, &n) != 0) {
+		o.failure = -TRACEGALE_ERR_BAD_REPLY;
+		o.draining = true;
+		return next_piece(session);
+	}
+	o.piece_len = piece.len;
+	return store_piece(session, data, n);
+}
+
+/* Downloads from where the slot ends, until the image is complete, the application pauses updates, or something fails. */
+static int download_start(struct tg_session *session)
+{
+	size_t small = ROUND_DOWN(small_message - DATA_OVERHEAD, o.align);
+
+	o.work = WORK_PIECES;
+	o.before = offset;
+	o.want = ROUND_DOWN(session->cap - DATA_OVERHEAD, o.align);
+	if (o.want < HEADER_SIZE) {
+		return finish(-TRACEGALE_ERR_TOO_LARGE);
+	}
+	if (small_pieces && small >= HEADER_SIZE && small < o.want) {
+		o.want = small;
+	}
+	o.window = session->pipeline ? MIN(CONFIG_TRACEGALE_OTA_WINDOW, WINDOW_MAX) : 1;
 	/* From the start, the first piece holds the image's header, which may end the update (a downgrade, the wrong
 	 * hardware): ask for it alone, so that costs one piece, and let the window grow from there.
 	 */
-	if (offset == 0) {
-		limit = 1;
-	}
-	uint32_t next = offset;
-	uint32_t asked = 0;
-	uint32_t stalls = 0;
-	bool draining = false;
-	bool stop = false;
-	int failure = 0;
-	int failure_detail = 0;
-
-	for (;;) {
-		while (!draining && count < limit && next < st.total_len &&
-		       atomic_get(&paused) == 0 && !budget_spent(asked)) {
-			uint32_t len = MIN(want, st.total_len - next);
-			uint32_t id = next_id();
-			size_t tx_len = write_get(buf, cap, id, next, len);
-			int rc;
-
-			if (tx_len == 0) {
-				return -TRACEGALE_ERR_TOO_LARGE;
-			}
-			rc = transport->send(buf, tx_len, detail);
-			if (rc != 0) {
-				/* The connection is gone, with whatever was in flight. */
-				return rc;
-			}
-			flight[count++] = (struct in_flight){.id = id, .at = next, .len = len};
-			next += len;
-			asked += len;
-		}
-		if (count == 0) {
-			if (draining && failure == 0 && !stop && offset < st.total_len && atomic_get(&paused) == 0 &&
-			    !budget_spent(asked)) {
-				/* Start again where the slot ends, one piece at a time at first. */
-				draining = false;
-				next = offset;
-				limit = 1;
-				continue;
-			}
-			break;
-		}
-
-		struct tg_message reply;
-		size_t reply_len = 0;
-		size_t i;
-		int rc = transport->receive(buf, cap, &reply_len, detail);
-
-		if (rc != 0) {
-			return rc;
-		}
-		if (tg_read_message(buf, reply_len, &reply) != 0) {
-			return -TRACEGALE_ERR_BAD_REPLY;
-		}
-		for (i = 0; i < count && flight[i].id != reply.id; i++) {
-		}
-		if (i == count) {
-			return -TRACEGALE_ERR_BAD_REPLY;
-		}
-		struct in_flight piece = flight[i];
-
-		memmove(&flight[i], &flight[i + 1], (count - i - 1) * sizeof(flight[0]));
-		count--;
-		if (draining) {
-			continue;
-		}
-		if (reply.type == TG_ERROR) {
-			uint32_t code = 0;
-
-			(void)tg_read_uint(&reply, 0, &code);
-			failure = -TRACEGALE_ERR_SERVER;
-			failure_detail = code;
-			draining = true;
-			continue;
-		}
-		if (piece.at != offset) {
-			/* A later piece came first. */
-			draining = true;
-			continue;
-		}
-
-		const uint8_t *data;
-		size_t n;
-		size_t used = 0;
-
-		rc = read_data(&reply, piece.at, piece.len, &data, &n);
-		if (rc == 0) {
-			rc = store_piece(slot, running, start, align, buf, data, n, &used, outcome);
-		}
-		if (rc != 0) {
-			failure = rc < 0 ? rc : 0;
-			stop = rc > 0;
-			draining = true;
-			continue;
-		}
-		if (used == 0 && ++stalls >= MAX_STALLS) {
-			failure = -TRACEGALE_ERR_BAD_REPLY;
-			draining = true;
-			continue;
-		}
-		if (used != 0) {
-			stalls = 0;
-			limit = MIN(limit + 1, MIN(CONFIG_TRACEGALE_OTA_WINDOW, WINDOW_MAX));
-		}
-		if (used < piece.len && offset < st.total_len) {
-			/* Fewer bytes than asked for: the pieces after it would leave a gap. */
-			draining = true;
-		}
-	}
-	if (failure != 0) {
-		*detail = failure_detail;
-	}
-	return failure;
+	o.limit = offset == 0 ? 1 : o.window;
+	o.count = 0;
+	o.next = offset;
+	o.asked = 0;
+	o.stalls = 0;
+	o.draining = false;
+	o.stop = false;
+	o.failure = 0;
+	o.failure_detail = 0;
+	tg_link_pipeline(o.window > 1);
+	return next_piece(session);
 }
 
-/*
- * Downloads from where the slot ends, until the image is complete, the application pauses updates, or something fails.
- *
- * @return 0 with *outcome 0 when it stopped or finished normally, 0 with an outcome that ends this update, or a negative
- *         tracegale_error for a failure that's worth another try.
- */
-static int download(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-		    const struct flash_area *slot, const struct flash_area *running, size_t start, uint8_t *outcome,
-		    int *detail)
+/* Records how the update in progress ended, and tells the server. */
+static int end_update(struct tg_session *session, uint8_t outcome)
 {
-	size_t align = MAX(flash_area_align(slot), 1U);
-	size_t want = ROUND_DOWN(cap - DATA_OVERHEAD, align);
-	size_t small = ROUND_DOWN(small_message - DATA_OVERHEAD, align);
-	bool can_shrink = small >= HEADER_SIZE && small < want;
-	int rc;
+	if (o.given_up) {
+		/* It ended when the application gave it up, and the server isn't told. */
+		return finish(0);
+	}
+	conclude(outcome);
+	return send_result(session);
+}
 
-	if (want < HEADER_SIZE) {
-		return -TRACEGALE_ERR_TOO_LARGE;
-	}
-	size_t before = offset;
+/* The download is over for now: complete, stopped, ended by o.outcome, or failed with an error that's worth another try. */
+static int download_ended(struct tg_session *session, int rc)
+{
+	size_t small = ROUND_DOWN(small_message - DATA_OVERHEAD, o.align);
+	bool can_shrink = small >= HEADER_SIZE && small < ROUND_DOWN(session->cap - DATA_OVERHEAD, o.align);
 
-	if (small_pieces && can_shrink) {
-		want = small;
-	}
-	if (CONFIG_TRACEGALE_OTA_WINDOW > 1 && transport->send != NULL && transport->receive != NULL) {
-		rc = download_windowed(transport, buf, cap, next_id, slot, running, start, align, want, outcome, detail);
-	} else {
-		rc = download_one_by_one(transport, buf, cap, next_id, slot, running, start, align, want, outcome, detail);
-	}
-	if (offset > before && !small_pieces) {
+	tg_link_pipeline(false);
+	if (offset > o.before && !small_pieces) {
 		large_ok = true;
 	}
-	if ((rc == -TRACEGALE_ERR_TIMEOUT || rc == -TRACEGALE_ERR_SEND) && can_shrink && !small_pieces && !large_ok) {
+	if ((rc == -TRACEGALE_ERR_TIMEOUT || rc == -TRACEGALE_ERR_SEND) && session->detail != -ECANCELED && can_shrink &&
+	    !small_pieces && !large_ok) {
 		LOG_WRN("Update %u: a %u-byte piece never came whole; asking for %u bytes at a time until a restart",
-			st.image_ref, (unsigned int)want, (unsigned int)small);
+			st.image_ref, (unsigned int)o.want, (unsigned int)small);
 		small_pieces = true;
-		fell_back = true;
+		/* On a new connection, since the old one may still be waiting for the rest of the piece. */
+		(void)finish(0);
+		o.work = WORK_REOPEN;
+		return TG_STEP_REOPEN;
 	}
-	if (rc == 0 && offset < st.total_len && CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && atomic_get(&paused) == 0 &&
-	    *outcome == 0 && st.phase == PHASE_DOWNLOADING) {
-		LOG_INF("Update %u: %u of %u bytes. The rest comes at the next check-in", st.image_ref, offset, st.total_len);
+	if (rc == -TRACEGALE_ERR_SERVER && !o.repeated &&
+	    (session->detail == TG_WIRE_ERR_UNKNOWN_IMAGE || session->detail == TG_WIRE_ERR_BAD_OFFSET)) {
+		/* The rollout changed during the download: ask what to do now, once. */
+		o.repeated = true;
+		(void)finish(0);
+		return write_check(session);
 	}
-	return rc;
+	if (rc != 0) {
+		return finish(rc);
+	}
+	if (o.outcome != 0) {
+		return end_update(session, o.outcome);
+	}
+	if (offset < st.total_len) {
+		if (CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN > 0 && atomic_get(&paused) == 0 && st.phase == PHASE_DOWNLOADING) {
+			LOG_INF("Update %u: %u of %u bytes. The rest comes at the next check-in", st.image_ref, offset, st.total_len);
+		}
+		return finish(0);
+	}
+	/* The whole image is in the slot. */
+	o.work = WORK_VERIFY;
+	hash_start(session, o.slot, o.start, st.total_len);
+	return TG_STEP_AGAIN;
 }
 
-/* The whole image is in the slot. @return 0 if MCUboot will try it at the next restart, or the outcome that ends it. */
-static uint8_t install(const struct flash_area *slot, size_t start, uint8_t *scratch, size_t cap)
+/* Hashes the image in the slot, and compares it with what was offered. */
+static int verify_step(struct tg_session *session)
 {
 	uint8_t digest[TG_SHA256_SIZE];
+	int rc;
 
-	if (hash_area(slot, start, st.total_len, scratch, cap, digest) != 0) {
-		return TRACEGALE_UPDATE_STORAGE;
+	if (!may_write()) {
+		/* What's in the slot now may be something else's. If updates are only paused, this starts again later. */
+		return finish(0);
+	}
+	rc = hash_step(session, digest);
+	if (rc == TG_STEP_AGAIN) {
+		return rc;
+	}
+	if (rc != 0) {
+		return end_update(session, TRACEGALE_UPDATE_STORAGE);
 	}
 	if (memcmp(digest, st.sha256, sizeof(digest)) != 0) {
 		LOG_ERR("Update %u: what was downloaded isn't the image that was offered", st.image_ref);
-		return TRACEGALE_UPDATE_DAMAGED;
+		return end_update(session, TRACEGALE_UPDATE_DAMAGED);
 	}
-	k_mutex_lock(&slot_lock, K_FOREVER);
-	if (st.phase != PHASE_DOWNLOADING) {
-		/* Abandoned meanwhile. */
-		k_mutex_unlock(&slot_lock);
-		return 0;
-	}
-	if (erase_trailer(slot) != 0) {
-		k_mutex_unlock(&slot_lock);
-		return TRACEGALE_UPDATE_STORAGE;
-	}
+	/*
+	 * The end of the slot is erased next, where MCUboot's request goes. Not what lies between the image and there: nothing
+	 * reads it, and on a chip whose CPU stops during an erase, hundreds of pages in a row hold up the application, and the
+	 * kernel's time with it, for long enough to miss a watchdog (found on an i.MX RT1062, 2026-12-16). Up to erased_to it's
+	 * erased already, and may hold the image's end.
+	 */
+	o.work = WORK_INSTALL;
+	o.erase_at = MAX(o.slot->fa_size > TRAILER_SIZE ? o.slot->fa_size - TRAILER_SIZE : 0, (size_t)erased_to);
+	return TG_STEP_AGAIN;
+}
+
+/* Has MCUboot try the image at the next restart. Caller holds slot_lock. @return 0, or a negative tracegale_error. */
+static int request_install(void)
+{
 #if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
 	uint8_t header[HEADER_SIZE];
 
-	if (flash_area_read(slot, start, header, sizeof(header)) != 0 ||
-	    (header_encrypted(header) && known_save(slot, start) != 0)) {
-		k_mutex_unlock(&slot_lock);
-		return TRACEGALE_UPDATE_STORAGE;
+	if (flash_area_read(o.slot, o.start, header, sizeof(header)) != 0 ||
+	    (header_encrypted(header) && known_save(o.slot, o.start) != 0)) {
+		return -TRACEGALE_ERR_STORAGE;
 	}
 #endif
 	/* Asked for before it's recorded. If power is lost between the two, tg_ota_boot() still finds the new image
 	 * running. The other order would report a failure for an image that was never tried.
 	 */
 	if (boot_request_upgrade(BOOT_UPGRADE_TEST) != 0) {
-		k_mutex_unlock(&slot_lock);
-		return TRACEGALE_UPDATE_STORAGE;
+		return -TRACEGALE_ERR_STORAGE;
 	}
 	st.phase = PHASE_INSTALLING;
 	(void)save();
+	return 0;
+}
+
+/* Erases the end of the slot, a page at a time, then asks MCUboot to try the image. */
+static int install_step(struct tg_session *session)
+{
+	int rc;
+
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	if (!may_write() || st.phase != PHASE_DOWNLOADING) {
+		/* Paused or abandoned meanwhile. */
+		k_mutex_unlock(&slot_lock);
+		return finish(0);
+	}
+	if (o.erase_at < o.slot->fa_size) {
+		rc = erase_page(o.slot, &o.erase_at) != 0 ? -TRACEGALE_ERR_STORAGE : TG_STEP_AGAIN;
+	} else {
+		rc = request_install();
+	}
 	k_mutex_unlock(&slot_lock);
+	if (rc == TG_STEP_AGAIN) {
+		return rc;
+	}
+	if (rc != 0) {
+		return end_update(session, TRACEGALE_UPDATE_STORAGE);
+	}
 	if (stack_least != UINT32_MAX) {
 		LOG_INF("Update %u: downloaded and intact, with %u bytes of stack left at the least. It's installed at the next "
 			"restart", st.image_ref, stack_least);
 	} else {
 		LOG_INF("Update %u: downloaded and intact. It's installed at the next restart", st.image_ref);
 	}
-	return 0;
+	return finish(0);
 }
 
-/* Answers an offer without touching flash. */
-static int decline(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t id,
-		   const struct offer *offer, uint8_t outcome, int *detail)
+/* Records which image the slot is for. Caller holds slot_lock. @return 0, or a negative errno. */
+static int record_offer(void)
 {
-	return send_outcome(transport, buf, cap, id, offer->image_ref, outcome, detail);
-}
+	int rc;
 
-/* Erases the slot for a new image, and records which image it's for. @return 0, or the outcome that ends it. */
-static uint8_t begin(const struct flash_area *slot, const struct offer *offer, bool same)
-{
-	uint8_t failures = same ? st.failures : 0;
-
-	if (st.phase == PHASE_DOWNLOADING) {
-		/* The record must stop describing the slot before the slot changes. */
-		st.phase = PHASE_NONE;
-		if (save() != 0) {
-			return TRACEGALE_UPDATE_STORAGE;
-		}
-	}
-	LOG_INF("Update %u: %u bytes. Erasing the slot for it", offer->image_ref, offer->total_len);
-	/* Every page, including pages that read as blank, since an erase that was cut short can leave such a page
-	 * unreliable: the first part now, the rest just ahead of the download, so the device isn't held up for long.
-	 */
-	k_mutex_lock(&slot_lock, K_FOREVER);
-	erased_to = 0;
-	head.len = 0;
-	int rc = save_head();
-
-	if (rc == 0) {
-		rc = erase_ahead(slot, 1);
-	}
-	k_mutex_unlock(&slot_lock);
-	if (rc != 0) {
-		LOG_ERR("Update %u: can't erase the slot", offer->image_ref);
-		/* Not stored, since this flash is failing, but it still makes the next try wait. */
-		st.streak = MIN(st.streak + 1, UINT8_MAX);
-		wait_start(false);
-		return TRACEGALE_UPDATE_STORAGE;
-	}
 	st.version = STATE_VERSION;
 	st.phase = PHASE_DOWNLOADING;
 	st.outcome = 0;
-	st.failures = failures;
-	st.image_ref = offer->image_ref;
-	st.total_len = offer->total_len;
-	memcpy(st.sha256, offer->sha256, sizeof(st.sha256));
-	if (save() != 0) {
+	st.failures = o.same ? st.failures : 0;
+	st.image_ref = o.offer.image_ref;
+	st.total_len = o.offer.total_len;
+	memcpy(st.sha256, o.offer.sha256, sizeof(st.sha256));
+	rc = save();
+	if (rc != 0) {
 		st.phase = PHASE_NONE;
-		return TRACEGALE_UPDATE_STORAGE;
-	}
-	offset = 0;
-	offset_known = true;
-	tenth_logged = 0;
-	stack_least = UINT32_MAX;
-	return 0;
-}
-
-static int take(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-		const struct offer *offer, int *detail)
-{
-	bool same = st.version == STATE_VERSION && memcmp(offer->sha256, st.sha256, sizeof(st.sha256)) == 0;
-	bool resume = same && st.phase == PHASE_DOWNLOADING && st.total_len == offer->total_len;
-	const struct flash_area *running = NULL;
-	const struct flash_area *slot = NULL;
-	uint8_t outcome = 0;
-	int rc = 0;
-
-	if (offer->kind != 0) {
-		return decline(transport, buf, cap, next_id(), offer, TRACEGALE_UPDATE_UNSUPPORTED_KIND, detail);
-	}
-	if (same && !resume && st.failures >= CONFIG_TRACEGALE_OTA_MAX_ATTEMPTS) {
-		LOG_WRN("Update %u: this image already failed here, so it's declined", offer->image_ref);
-		return decline(transport, buf, cap, next_id(), offer, st.outcome, detail);
-	}
-	if (flash_area_open(SLOT_RUNNING, &running) != 0 || flash_area_open(SLOT_UPDATE, &slot) != 0) {
-		return decline(transport, buf, cap, next_id(), offer, TRACEGALE_UPDATE_STORAGE, detail);
-	}
-	size_t start = slot_start();
-	size_t room = slot->fa_size > start ? slot->fa_size - start : 0;
-
-	if (offer->total_len < HEADER_SIZE) {
-		rc = decline(transport, buf, cap, next_id(), offer, TRACEGALE_UPDATE_NOT_AN_IMAGE, detail);
-		goto out;
-	}
-	if (offer->total_len > room || ROUND_UP(offer->total_len, MAX(flash_area_align(slot), 1U)) > room) {
-		rc = decline(transport, buf, cap, next_id(), offer, TRACEGALE_UPDATE_TOO_LARGE, detail);
-		goto out;
-	}
-	if (resume) {
-		if (st.image_ref != offer->image_ref) {
-			/* The same image under a new rollout. */
-			st.image_ref = offer->image_ref;
-			(void)save();
-		}
-		if (!offset_known && find_offset(slot, start, buf, cap) != 0) {
-			outcome = TRACEGALE_UPDATE_STORAGE;
-		} else if (!head_intact(slot, start, buf, cap)) {
-			LOG_WRN("Update %u: something else wrote to the slot since, so the download starts over", st.image_ref);
-			outcome = begin(slot, offer, same);
-			if (outcome != 0) {
-				rc = decline(transport, buf, cap, next_id(), offer, outcome, detail);
-				goto out;
-			}
-		} else {
-			LOG_INF("Update %u: continuing at %u of %u bytes", st.image_ref, offset, st.total_len);
-		}
-	} else {
-		if (held()) {
-			LOG_INF("Update %u: waiting a while after the last failed update", offer->image_ref);
-			goto out;
-		}
-		if (running_is(offer->sha256, offer->total_len, buf, cap)) {
-			/* The device decides this, not the server: it's the one that knows what it runs. */
-			rc = decline(transport, buf, cap, next_id(), offer, TRACEGALE_UPDATE_INSTALLED, detail);
-			goto out;
-		}
-		outcome = begin(slot, offer, same);
-		if (outcome != 0) {
-			/* Nothing was recorded, so there's no update to end. */
-			rc = decline(transport, buf, cap, next_id(), offer, outcome, detail);
-			goto out;
-		}
-	}
-	if (outcome == 0) {
-		rc = download(transport, buf, cap, next_id, slot, running, start, &outcome, detail);
-	}
-	if (rc == 0 && outcome == 0 && offset == st.total_len) {
-		outcome = install(slot, start, buf, cap);
-	}
-	if (rc == 0 && outcome != 0) {
-		conclude(outcome);
-		rc = send_result(transport, buf, cap, next_id(), detail);
-	}
-out:
-	if (slot != NULL) {
-		flash_area_close(slot);
-	}
-	if (running != NULL) {
-		flash_area_close(running);
 	}
 	return rc;
 }
 
-int tg_ota_run(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-	       uint32_t pending, int *detail)
+/* The flash is failing, so it can't be stored that this update did, but it still makes the next try wait. Nothing was recorded, so
+ * there's no update to end.
+ */
+static int cannot_erase(struct tg_session *session)
 {
-	if (cap <= DATA_OVERHEAD + HEADER_SIZE) {
-		return 0;
+	LOG_ERR("Update %u: can't erase the slot", o.offer.image_ref);
+	st.streak = MIN(st.streak + 1, UINT8_MAX);
+	wait_start(false);
+	return decline(session, TRACEGALE_UPDATE_STORAGE);
+}
+
+/* Erases the start of the slot for a new image, then records which image it's for, and starts the download. */
+static int begin_step(struct tg_session *session)
+{
+	int rc = -EPERM;
+	bool ours;
+
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	ours = may_write();
+	if (ours) {
+		rc = erase_ahead(o.slot, 1);
+	}
+	if (rc != 0) {
+		k_mutex_unlock(&slot_lock);
+		if (!ours) {
+			/* Paused or given up meanwhile. Nothing is recorded, so it begins again when the server next offers it. */
+			return finish(0);
+		}
+		return rc == TG_STEP_AGAIN ? rc : cannot_erase(session);
+	}
+	rc = record_offer();
+	offset = 0;
+	offset_known = true;
+	tenth_logged = 0;
+	stack_least = UINT32_MAX;
+	k_mutex_unlock(&slot_lock);
+	return rc == 0 ? download_start(session) : decline(session, TRACEGALE_UPDATE_STORAGE);
+}
+
+/* The slot is wanted for a new image. */
+static int begin(struct tg_session *session)
+{
+	int rc = 0;
+
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	if (!may_write()) {
+		k_mutex_unlock(&slot_lock);
+		return finish(0);
+	}
+	if (st.phase == PHASE_DOWNLOADING) {
+		/* The record must stop describing the slot before the slot changes. */
+		st.phase = PHASE_NONE;
+		rc = save();
+	}
+	if (rc != 0) {
+		k_mutex_unlock(&slot_lock);
+		return decline(session, TRACEGALE_UPDATE_STORAGE);
+	}
+	LOG_INF("Update %u: %u bytes. Erasing the slot for it", o.offer.image_ref, o.offer.total_len);
+	/* Every page, including pages that read as blank, since an erase that was cut short can leave such a page
+	 * unreliable: the first part now, the rest just ahead of the download, so the device isn't held up for long.
+	 */
+	erased_to = 0;
+	head.len = 0;
+	o.erase_end = 0;
+	rc = save_head();
+	k_mutex_unlock(&slot_lock);
+	if (rc != 0) {
+		return cannot_erase(session);
+	}
+	o.work = WORK_BEGIN;
+	return begin_step(session);
+}
+
+/* Hashes the running image, and declines an offer of the same one. The device decides this, not the server: it's the one that
+ * knows what it runs.
+ */
+static int compare_step(struct tg_session *session)
+{
+	uint8_t digest[TG_SHA256_SIZE];
+	int rc = hash_step(session, digest);
+
+	if (rc == TG_STEP_AGAIN) {
+		return rc;
+	}
+	if (rc == 0 && memcmp(digest, o.offer.sha256, sizeof(digest)) == 0) {
+		return decline(session, TRACEGALE_UPDATE_INSTALLED);
+	}
+	return begin(session);
+}
+
+static int compare(struct tg_session *session)
+{
+#if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
+	uint8_t header[HEADER_SIZE];
+
+	if (flash_area_read(o.running, 0, header, sizeof(header)) == 0 && header_encrypted(header)) {
+		return running_is_known(o.running, o.offer.sha256, o.offer.total_len) ? decline(session, TRACEGALE_UPDATE_INSTALLED)
+										      : begin(session);
+	}
+#endif
+	if (o.offer.total_len > o.running->fa_size) {
+		return begin(session);
+	}
+	o.work = WORK_COMPARE;
+	hash_start(session, o.running, 0, o.offer.total_len);
+	return compare_step(session);
+}
+
+/* The slot's data ends at offset: the download goes on there, unless something else has written to the slot. */
+static int resume(struct tg_session *session)
+{
+	if (!head_intact(o.slot, o.start, session->buf, session->cap)) {
+		LOG_WRN("Update %u: something else wrote to the slot since, so the download starts over", st.image_ref);
+		return begin(session);
+	}
+	LOG_INF("Update %u: continuing at %u of %u bytes", st.image_ref, offset, st.total_len);
+	return download_start(session);
+}
+
+/*
+ * Finds how much of the image is in the slot, after a restart, a page at a time from the end. The slot was erased before the
+ * download began, so everything after the last page with data in it is still blank. That last page may hold a write that a
+ * power loss cut short, so it's erased and downloaded again, along with what a single write after it could have touched.
+ */
+static int find_step(struct tg_session *session)
+{
+	struct flash_pages_info page;
+	bool blank;
+	int rc = 0;
+
+	k_mutex_lock(&slot_lock, K_FOREVER);
+	if (!may_write() || st.phase != PHASE_DOWNLOADING) {
+		/* Paused or abandoned meanwhile. */
+		k_mutex_unlock(&slot_lock);
+		return finish(0);
+	}
+	if (o.work == WORK_FIND_ERASE) {
+		rc = erase_page(o.slot, &o.erase_at);
+	}
+	k_mutex_unlock(&slot_lock);
+	if (rc != 0) {
+		return end_update(session, TRACEGALE_UPDATE_STORAGE);
+	}
+	if (o.work == WORK_FIND_ERASE && o.erase_at < o.erase_end) {
+		return TG_STEP_AGAIN;
+	}
+	if (o.work == WORK_FIND_ERASE || o.blank_from == 0) {
+		o.erase_end = 0;
+		offset = o.blank_from > o.start ? o.blank_from - o.start : 0;
+		offset_known = true;
+		return resume(session);
+	}
+	if (flash_get_page_info_by_offs(flash_area_get_device(o.slot), o.slot->fa_off + o.blank_from - 1, &page) != 0 ||
+	    page.start_offset < o.slot->fa_off || page.size == 0) {
+		return end_update(session, TRACEGALE_UPDATE_STORAGE);
+	}
+	size_t begins = page.start_offset - o.slot->fa_off;
+
+	if (is_blank(o.slot, begins, MIN(begins + page.size, o.slot->fa_size), session->buf, session->cap, &blank) != 0) {
+		return end_update(session, TRACEGALE_UPDATE_STORAGE);
+	}
+	o.blank_from = begins;
+	if (!blank) {
+		o.erase_at = begins;
+		o.erase_end = MIN(begins + page.size + session->cap, o.slot->fa_size);
+		o.work = WORK_FIND_ERASE;
+	}
+	return TG_STEP_AGAIN;
+}
+
+/* An offer: declines it, continues its download, or begins it. */
+static int take(struct tg_session *session)
+{
+	bool resumes;
+
+	o.outcome = 0;
+	o.same = st.version == STATE_VERSION && memcmp(o.offer.sha256, st.sha256, sizeof(st.sha256)) == 0;
+	resumes = o.same && st.phase == PHASE_DOWNLOADING && st.total_len == o.offer.total_len;
+	if (o.offer.kind != 0) {
+		return decline(session, TRACEGALE_UPDATE_UNSUPPORTED_KIND);
+	}
+	if (o.same && !resumes && st.failures >= CONFIG_TRACEGALE_OTA_MAX_ATTEMPTS) {
+		LOG_WRN("Update %u: this image already failed here, so it's declined", o.offer.image_ref);
+		return decline(session, st.outcome);
+	}
+	if (flash_area_open(SLOT_RUNNING, &o.running) != 0 || flash_area_open(SLOT_UPDATE, &o.slot) != 0) {
+		return decline(session, TRACEGALE_UPDATE_STORAGE);
+	}
+	o.start = slot_start();
+	o.align = MAX(flash_area_align(o.slot), 1U);
+	size_t room = o.slot->fa_size > o.start ? o.slot->fa_size - o.start : 0;
+
+	if (o.offer.total_len < HEADER_SIZE) {
+		return decline(session, TRACEGALE_UPDATE_NOT_AN_IMAGE);
+	}
+	if (o.offer.total_len > room || ROUND_UP(o.offer.total_len, o.align) > room) {
+		return decline(session, TRACEGALE_UPDATE_TOO_LARGE);
+	}
+	if (!resumes) {
+		if (held()) {
+			LOG_INF("Update %u: waiting a while after the last failed update", o.offer.image_ref);
+			return finish(0);
+		}
+		return compare(session);
+	}
+	if (st.image_ref != o.offer.image_ref) {
+		/* The same image under a new rollout. */
+		st.image_ref = o.offer.image_ref;
+		(void)save();
+	}
+	if (offset_known) {
+		return resume(session);
+	}
+	/* Past what was erased for this download, the slot holds whatever was there before. */
+	o.blank_from = MIN(o.start + st.total_len, erased_to);
+	o.work = WORK_FIND;
+	return find_step(session);
+}
+
+/* The server's answer to the question whether there's an update. */
+static int offer_step(struct tg_session *session)
+{
+	bool offered;
+	int rc = read_offer(session, &offered);
+
+	if (refused_for_good(rc, session->detail)) {
+		LOG_WRN("Server refused to say whether there's an update: error %d", session->detail);
+		return TG_STEP_DONE;
+	}
+	return rc != 0 || !offered ? rc : take(session);
+}
+
+/* The service's turn: reports the last update, or asks for one. */
+static int ota_start(struct tg_session *session)
+{
+	/* An attempt can end at any step, so the last one may have left something open. */
+	(void)finish(0);
+	o.erase_end = 0;
+	o.repeated = false;
+	o.given_up = false;
+	if (session->cap <= DATA_OVERHEAD + HEADER_SIZE) {
+		return TG_STEP_DONE;
 	}
 	if (st.phase == PHASE_RESULT) {
 		/* Only this, in this check-in. A failed image is then not downloaded again straight away. */
-		return send_result(transport, buf, cap, next_id(), detail);
+		return send_result(session);
 	}
 	if (st.phase == PHASE_INSTALLING || st.phase == PHASE_TESTING || atomic_get(&paused) != 0 ||
-	    (pending & TG_PENDING_UPDATE) == 0U) {
+	    (session->pending & TG_PENDING_UPDATE) == 0U) {
 		/* An unfinished download stays as it is. It continues when the server offers the same image again. */
-		return 0;
+		return TG_STEP_DONE;
 	}
 	if (st.phase != PHASE_DOWNLOADING && held()) {
-		return 0;
+		return TG_STEP_DONE;
 	}
-	for (int round = 0;; round++) {
-		struct offer offer = {0};
-		bool offered;
-		int rc = check(transport, buf, cap, next_id(), &offer, &offered, detail);
-
-		if (refused_for_good(rc, *detail)) {
-			LOG_WRN("Server refused to say whether there's an update: error %d", *detail);
-			return 0;
-		}
-		if (rc != 0 || !offered) {
-			return rc;
-		}
-		rc = take(transport, buf, cap, next_id, &offer, detail);
-		if (rc == -TRACEGALE_ERR_SERVER && round == 0 &&
-		    (*detail == TG_WIRE_ERR_UNKNOWN_IMAGE || *detail == TG_WIRE_ERR_BAD_OFFSET)) {
-			/* The rollout changed during the download: ask what to do now, once. */
-			continue;
-		}
-		return rc;
-	}
-}
-
-bool tg_ota_fell_back(void)
-{
-	bool was = fell_back;
-
-	fell_back = false;
-	return was;
+	return write_check(session);
 }
 
 #if defined(CONFIG_ZTEST)
@@ -1458,7 +1678,6 @@ void tg_ota_test_small_message(size_t size)
 void tg_ota_test_forget_pieces(void)
 {
 	small_pieces = false;
-	fell_back = false;
 	large_ok = false;
 }
 #endif
@@ -1522,6 +1741,10 @@ void tg_ota_boot(void)
 	uint32_t waited = 0;
 
 	memset(&st, 0, sizeof(st));
+#if defined(CONFIG_ZTEST)
+	/* As a restart leaves it, which only a test's device needs told. */
+	memset(&o, 0, sizeof(o));
+#endif
 	offset_known = false;
 	trial_started = false;
 	(void)settings_load_subtree_direct(STATE_NAME, state_read, NULL);
@@ -1582,12 +1805,16 @@ int tracegale_update_abandon(void)
 	int rc = 0;
 
 	k_mutex_lock(&slot_lock, K_FOREVER);
+	/* Whatever the service is in the middle of, it writes nothing more. */
+	o.given_up = true;
 	if (st.phase == PHASE_INSTALLING) {
 		/* MCUboot was asked to try it. Erasing the slot's last page takes the request back. */
 		if (flash_area_open(SLOT_UPDATE, &slot) != 0) {
 			rc = -TRACEGALE_ERR_STORAGE;
 		} else {
-			rc = erase_pages(slot, slot->fa_size - 1, slot->fa_size);
+			size_t last = slot->fa_size - 1;
+
+			rc = erase_page(slot, &last);
 			flash_area_close(slot);
 		}
 	}
@@ -1615,24 +1842,38 @@ void tg_ota_status(struct tracegale_status *out)
 	}
 }
 
-static int ota_service(struct tg_session *session, int *detail)
+static int ota_step(struct tg_session *session, enum tg_event event)
 {
-	int rc = tg_ota_run(session->transport, session->buf, session->cap, session->new_id, session->pending, detail);
-
-	if (rc != 0 && tg_ota_fell_back()) {
-		/* A large piece never came, and smaller ones are asked for from now on: on a new connection, since the old one may
-		 * still be waiting for the rest of it.
-		 */
-		session->transport->close();
-		rc = session->transport->open(detail);
-		if (rc != 0) {
-			session->open = false;
-			tg_core_log_open_failure(rc, *detail);
-			return rc;
-		}
-		rc = tg_ota_run(session->transport, session->buf, session->cap, session->new_id, session->pending, detail);
+	if (event == TG_EVENT_START) {
+		return ota_start(session);
 	}
-	return rc;
+	if (event == TG_EVENT_LOST) {
+		return o.work == WORK_PIECES ? download_ended(session, session->rc) : finish(session->rc);
+	}
+	switch (o.work) {
+	case WORK_CHECK:
+		return offer_step(session);
+	case WORK_RESULT:
+	case WORK_DECLINE:
+		return outcome_answered(session);
+	case WORK_FIND:
+	case WORK_FIND_ERASE:
+		return find_step(session);
+	case WORK_COMPARE:
+		return compare_step(session);
+	case WORK_BEGIN:
+		return begin_step(session);
+	case WORK_PIECES:
+		return event == TG_EVENT_REPLY ? piece_step(session) : next_piece(session);
+	case WORK_ERASE:
+		return store_step(session);
+	case WORK_VERIFY:
+		return verify_step(session);
+	case WORK_INSTALL:
+		return install_step(session);
+	default:
+		return ota_start(session);
+	}
 }
 
 static void ota_checked_in(uint32_t ms)
@@ -1646,5 +1887,5 @@ static void ota_checked_in(uint32_t ms)
  * check-in is still worth a restart.
  */
 TG_SERVICE_DEFINE(90, ota, .name = "Update", .priority = TRACEGALE_PRIORITY_HIGH,
-		  .flags = TG_SERVICE_AFTER_LOST_REPORT | TG_SERVICE_SHOWS_ID, .run = ota_service, .checked_in = ota_checked_in,
+		  .flags = TG_SERVICE_AFTER_LOST_REPORT | TG_SERVICE_SHOWS_ID, .step = ota_step, .checked_in = ota_checked_in,
 		  .closed = tg_ota_closed);

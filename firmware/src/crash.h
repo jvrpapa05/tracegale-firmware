@@ -13,8 +13,6 @@
 
 #include <zephyr/sys/util.h>
 
-#include "transport.h"
-
 /* Set in the store when the dump didn't fit, so some memory was left out. */
 #define TG_CRASH_FLAG_CUT BIT(0)
 /* Set when Zephyr's output wasn't a dump this code understands. */
@@ -25,17 +23,6 @@ size_t tg_crash_pending(void);
 
 /** Crashes sent since boot. */
 uint32_t tg_crash_sent(void);
-
-/**
- * Sends a stored crash on an open connection, and erases it once the server has all of it.
- *
- * @param buf a buffer for messages, and its size.
- * @param next_id gives each message a new ID.
- * @return 0 if sent or if nothing was stored, or a negative tracegale_error. *detail is a server error code when the
- *         server refused it.
- */
-int tg_crash_send(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-		  int *detail);
 
 /** The build ID recorded with the stored crash. @return its length, or 0. */
 size_t tg_crash_stored_build_id(uint8_t *out, size_t cap);

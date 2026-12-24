@@ -284,9 +284,36 @@ static size_t record_size(const struct record *r, size_t len)
 	return 1 + tg_uint_size(r->seq) + tg_uint64_size(r->uptime_ms) + 1 + text_size(r->mlen) + text_size(len);
 }
 
-/* One message: as many records as fit, from the oldest. @return 0, or as tg_exchange_ack. *more is set if records are left. */
-static int send_one(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void), int *detail,
-		    bool *more)
+/* The message under way. */
+static struct {
+	uint32_t id;
+	/* The records in it, from the oldest, and the number of lost ones it reports. */
+	uint32_t count;
+	uint32_t lost;
+	/* Records are left for another message, of which a check-in sends at most MAX_MESSAGES. */
+	bool more;
+	uint8_t messages;
+} batch;
+
+/* Ends the message under way. The records in it are given up if the server has them, or will never take them. */
+static void batch_ended(int rc, int detail)
+{
+	k_spinlock_key_t key = k_spin_lock(&lock);
+
+	if (rc == 0 || (rc == -TRACEGALE_ERR_SERVER && !tg_refusal_is_temporary(detail))) {
+		for (uint32_t i = 0; i < batch.count; i++) {
+			forget_oldest();
+		}
+		b.dropped -= batch.lost;
+		sent += rc == 0 ? batch.count : 0;
+	}
+	sending = false;
+	seal();
+	k_spin_unlock(&lock, key);
+}
+
+/* Writes one message: as many records as fit, from the oldest. @return a tg_step, or a negative tracegale_error. */
+static int write_batch(struct tg_session *session)
 {
 	struct tg_writer w;
 	k_spinlock_key_t key = k_spin_lock(&lock);
@@ -301,14 +328,11 @@ static int send_one(const struct tg_transport *transport, uint8_t *buf, size_t c
 	uint32_t n = 0;
 	size_t first_len = 0;
 	size_t pos;
-	uint32_t id;
-	int rc;
 
 	sending = waiting > 0;
 	k_spin_unlock(&lock, key);
-	*more = false;
 	if (waiting == 0 && lost == 0) {
-		return 0;
+		return TG_STEP_DONE;
 	}
 
 	/* The records in [first, first + waiting) can't move or go until sending is cleared. */
@@ -317,10 +341,10 @@ static int send_one(const struct tg_transport *transport, uint8_t *buf, size_t c
 		struct record *r = at(pos);
 		size_t size = record_size(r, r->len);
 
-		if (used + size > cap) {
+		if (used + size > session->cap) {
 			if (n == 0) {
 				/* Larger than a whole message, which only a very small buffer allows. Its text is cut to fit. */
-				size_t spare = cap - used - record_size(r, 0);
+				size_t spare = session->cap - used - record_size(r, 0);
 
 				first_len = MIN(r->len, spare > 2 ? spare - 2 : 0);
 				n = 1;
@@ -333,10 +357,12 @@ static int send_one(const struct tg_transport *transport, uint8_t *buf, size_t c
 		pos = after(pos);
 		k_spin_unlock(&lock, key);
 	}
-	*more = n < total;
-
-	id = next_id();
-	tg_write_begin(&w, buf, cap, TG_LOGS, id, lost > 0 ? 4 : 3);
+	batch.count = n;
+	batch.lost = lost;
+	batch.more = n < total;
+	batch.messages++;
+	batch.id = session->new_id();
+	tg_write_begin(&w, session->buf, session->cap, TG_LOGS, batch.id, lost > 0 ? 4 : 3);
 	tg_write_uint(&w, 0, from_boot);
 	tg_write_uint64(&w, 1, now);
 	tg_write_array(&w, 2, n);
@@ -358,36 +384,20 @@ static int send_one(const struct tg_transport *transport, uint8_t *buf, size_t c
 		tg_write_uint(&w, 3, lost);
 	}
 	if (w.overflow) {
-		rc = -TRACEGALE_ERR_TOO_LARGE;
-		*detail = 0;
-	} else {
-		rc = tg_exchange_ack(transport, buf, cap, w.len, id, detail);
+		batch_ended(-TRACEGALE_ERR_TOO_LARGE, 0);
+		return -TRACEGALE_ERR_TOO_LARGE;
 	}
-
-	key = k_spin_lock(&lock);
-	if (rc == 0 || (rc == -TRACEGALE_ERR_SERVER && !tg_refusal_is_temporary(*detail))) {
-		/* The server has them, or will never take them. */
-		for (uint32_t i = 0; i < n; i++) {
-			forget_oldest();
-		}
-		b.dropped -= lost;
-		sent += rc == 0 ? n : 0;
-	}
-	sending = false;
-	seal();
-	k_spin_unlock(&lock, key);
-	return rc;
+	session->len = w.len;
+	return TG_STEP_SEND;
 }
 
-int tg_logs_send(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void), int *detail)
+/* Names the boots the waiting records are from, once each. Not at start-up, where the random generator may not be ready. Records
+ * before the first message share it anyway.
+ */
+static void name_boots(void)
 {
-	bool more = true;
-	int rc = 0;
-
-	k_spinlock_key_t key;
 	uint32_t earlier_boot = 0, this_boot = 0;
 
-	/* Not at start-up, where the random generator may not be ready. Records before the first send share it anyway. */
 	if (b.earlier > 0 && b.earlier_boot == 0) {
 		earlier_boot = sys_rand32_get() | 1U;
 	}
@@ -396,7 +406,9 @@ int tg_logs_send(const struct tg_transport *transport, uint8_t *buf, size_t cap,
 			this_boot = sys_rand32_get() | 1U;
 		} while (this_boot == b.earlier_boot || this_boot == earlier_boot);
 	}
-	key = k_spin_lock(&lock);
+
+	k_spinlock_key_t key = k_spin_lock(&lock);
+
 	if (b.earlier > 0 && b.earlier_boot == 0) {
 		b.earlier_boot = earlier_boot;
 	}
@@ -405,13 +417,23 @@ int tg_logs_send(const struct tg_transport *transport, uint8_t *buf, size_t cap,
 	}
 	seal();
 	k_spin_unlock(&lock, key);
-	/* A limit for each check-in, so a device that logs without pause still gets to its update. Records logged while this
-	 * runs, including Tracegale's own, wait for the next check-in.
-	 */
-	for (int i = 0; i < MAX_MESSAGES && more && rc == 0; i++) {
-		rc = send_one(transport, buf, cap, next_id, detail, &more);
+}
+
+/* A limit for each check-in, so a device that logs without pause still gets to its update. Records logged while this runs,
+ * including Tracegale's own, wait for the next check-in.
+ */
+static int logs_step(struct tg_session *session, enum tg_event event)
+{
+	if (event == TG_EVENT_START) {
+		name_boots();
+		batch.messages = 0;
+		return write_batch(session);
 	}
-	return rc;
+
+	int rc = event == TG_EVENT_REPLY ? tg_read_ack(session, batch.id) : session->rc;
+
+	batch_ended(rc, session->detail);
+	return rc == 0 && batch.more && batch.messages < MAX_MESSAGES ? write_batch(session) : rc;
 }
 
 /* The backend. */
@@ -604,10 +626,5 @@ void tg_logs_corrupt(void)
 }
 #endif
 
-static int logs_service(struct tg_session *session, int *detail)
-{
-	return tg_logs_send(session->transport, session->buf, session->cap, session->new_id, detail);
-}
-
 TG_SERVICE_DEFINE(30, logs, .name = "Logs", .priority = TRACEGALE_PRIORITY_LOW,
-		  .flags = TG_SERVICE_REFUSAL_OK | TG_SERVICE_REPORT, .run = logs_service);
+		  .flags = TG_SERVICE_REFUSAL_OK | TG_SERVICE_REPORT, .step = logs_step);

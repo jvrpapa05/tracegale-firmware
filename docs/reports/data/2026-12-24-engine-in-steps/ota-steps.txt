@@ -1,0 +1,199 @@
+tests/ota with CONFIG_TEST_IN_STEPS, on native_sim with Zephyr v4.5.0. Its flash is simulated to take 85 ms to erase a page and 82 us to write 8 bytes.
+
+*** Booting Zephyr OS build 41d10b597304 ***
+RunID started: 891706cfc34ce3a8a6f6849fa727ce78
+Running TESTSUITE ota
+START - test_a_drop_after_large_pieces_keeps_them
+The longest step so far: 86264 us
+ PASS - test_a_drop_after_large_pieces_keeps_them in 62.189 seconds
+START - test_a_kind_this_firmware_does_not_know
+The longest step so far: 86304 us
+ PASS - test_a_kind_this_firmware_does_not_know in 62.190 seconds
+START - test_a_server_that_sends_nothing
+ PASS - test_a_server_that_sends_nothing in 62.411 seconds
+START - test_a_slot_another_updater_wrote_is_not_continued
+The longest step so far: 170486 us
+ PASS - test_a_slot_another_updater_wrote_is_not_continued in 63.511 seconds
+START - test_a_write_cut_short_across_two_pages_is_erased
+ PASS - test_a_write_cut_short_across_two_pages_is_erased in 62.640 seconds
+START - test_a_write_cut_short_is_erased
+ PASS - test_a_write_cut_short_is_erased in 62.650 seconds
+START - test_abandon_a_partial_download
+ PASS - test_abandon_a_partial_download in 63.301 seconds
+START - test_abandon_an_image_waiting_to_be_installed
+The longest step so far: 171120 us
+ PASS - test_abandon_an_image_waiting_to_be_installed in 62.366 seconds
+START - test_announced_but_nothing_offered
+ PASS - test_announced_but_nothing_offered in 61.174 seconds
+START - test_another_image_replaces_an_unfinished_one
+ PASS - test_another_image_replaces_an_unfinished_one in 63.282 seconds
+START - test_blank_pages_inside_an_image
+ PASS - test_blank_pages_inside_an_image in 62.640 seconds
+START - test_continues_after_a_dropped_connection
+ PASS - test_continues_after_a_dropped_connection in 62.400 seconds
+START - test_continues_after_a_power_loss
+ PASS - test_continues_after_a_power_loss in 62.650 seconds
+START - test_damaged_image_attempt_limit_and_wait
+ PASS - test_damaged_image_attempt_limit_and_wait in 768.263 seconds
+START - test_data_for_another_image_or_place
+ PASS - test_data_for_another_image_or_place in 62.017 seconds
+START - test_encrypted_image_without_the_option
+ PASS - test_encrypted_image_without_the_option in 62.022 seconds
+START - test_image_not_confirmed_is_reverted
+ PASS - test_image_not_confirmed_is_reverted in 405.871 seconds
+START - test_image_that_mcuboot_refuses
+The longest step so far: 177068 us
+ PASS - test_image_that_mcuboot_refuses in 164.420 seconds
+START - test_large_pieces_never_arrive
+ PASS - test_large_pieces_never_arrive in 62.401 seconds
+START - test_not_an_image
+ PASS - test_not_an_image in 163.029 seconds
+START - test_nothing_announced_nothing_asked
+ PASS - test_nothing_announced_nothing_asked in 61.181 seconds
+START - test_offline_during_trial_then_online
+ PASS - test_offline_during_trial_then_online in 123.410 seconds
+START - test_older_image_refused
+ PASS - test_older_image_refused in 164.031 seconds
+START - test_pause
+ PASS - test_pause in 62.411 seconds
+START - test_power_loss_after_the_last_byte
+ PASS - test_power_loss_after_the_last_byte in 62.640 seconds
+START - test_power_loss_before_the_request_is_recorded
+ PASS - test_power_loss_before_the_request_is_recorded in 62.491 seconds
+START - test_progress
+ PASS - test_progress in 62.190 seconds
+START - test_restart_during_the_trial_reverts
+ PASS - test_restart_during_the_trial_reverts in 123.620 seconds
+START - test_result_is_kept_until_the_server_has_it
+ PASS - test_result_is_kept_until_the_server_has_it in 62.072 seconds
+START - test_result_the_server_refuses
+ PASS - test_result_the_server_refuses in 61.180 seconds
+START - test_rollout_changes_during_a_download
+ PASS - test_rollout_changes_during_a_download in 63.291 seconds
+START - test_rollout_stopped_during_a_download
+ PASS - test_rollout_stopped_during_a_download in 62.190 seconds
+START - test_same_image_under_a_new_reference
+ PASS - test_same_image_under_a_new_reference in 62.491 seconds
+START - test_same_version_with_other_contents_is_taken
+ PASS - test_same_version_with_other_contents_is_taken in 62.400 seconds
+START - test_server_errors_when_asked
+ PASS - test_server_errors_when_asked in 61.179 seconds
+START - test_server_keeps_refusing_the_download
+ PASS - test_server_keeps_refusing_the_download in 62.007 seconds
+START - test_short_replies
+ PASS - test_short_replies in 62.405 seconds
+START - test_small_pieces_that_never_arrive_either
+ PASS - test_small_pieces_that_never_arrive_either in 62.006 seconds
+START - test_small_pieces_until_a_restart
+ PASS - test_small_pieces_until_a_restart in 63.445 seconds
+START - test_stopped_inside_a_blank_page
+ PASS - test_stopped_inside_a_blank_page in 62.671 seconds
+START - test_stored_record_that_is_not_ours
+ PASS - test_stored_record_that_is_not_ours in 62.494 seconds
+START - test_stored_values_are_not_called_unknown
+ PASS - test_stored_values_are_not_called_unknown in 61.176 seconds
+START - test_the_running_image_is_not_downloaded
+ PASS - test_the_running_image_is_not_downloaded in 61.221 seconds
+START - test_the_trial_waits_for_a_link_that_is_down_at_boot
+ PASS - test_the_trial_waits_for_a_link_that_is_down_at_boot in 276.730 seconds
+START - test_the_wait_counts_across_restarts
+ PASS - test_the_wait_counts_across_restarts in 168.332 seconds
+START - test_the_wait_does_not_stop_an_unfinished_download
+ PASS - test_the_wait_does_not_stop_an_unfinished_download in 164.651 seconds
+START - test_too_large
+ PASS - test_too_large in 61.179 seconds
+START - test_too_small
+ PASS - test_too_small in 61.180 seconds
+START - test_update_installed_and_confirmed
+ PASS - test_update_installed_and_confirmed in 123.461 seconds
+START - test_what_is_erased_for_an_install
+ PASS - test_what_is_erased_for_an_install in 62.671 seconds
+START - test_window_connection_drops
+ PASS - test_window_connection_drops in 62.760 seconds
+START - test_window_download
+ PASS - test_window_download in 62.400 seconds
+START - test_window_pause
+ PASS - test_window_pause in 62.410 seconds
+START - test_window_replies_out_of_order
+ PASS - test_window_replies_out_of_order in 62.400 seconds
+START - test_window_server_refuses_partway
+ PASS - test_window_server_refuses_partway in 62.400 seconds
+TESTSUITE ota succeeded
+Running TESTSUITE ota_steps
+START - test_given_up_after_every_step
+46 steps
+73 steps, with several requests on their way
+ PASS - test_given_up_after_every_step in 3411.753 seconds
+START - test_paused_after_every_step
+46 steps
+73 steps, with several requests on their way
+ PASS - test_paused_after_every_step in 3254.633 seconds
+START - test_power_cut_after_every_step
+46 steps
+73 steps, with several requests on their way
+ PASS - test_power_cut_after_every_step in 3274.413 seconds
+TESTSUITE ota_steps succeeded
+------ TESTSUITE SUMMARY START ------
+SUITE PASS - 100.00% [ota]: pass = 55, fail = 0, skip = 0, total = 55 duration = 5386.203 seconds
+ - PASS - [ota.test_a_drop_after_large_pieces_keeps_them] duration = 62.189 seconds
+ - PASS - [ota.test_a_kind_this_firmware_does_not_know] duration = 62.190 seconds
+ - PASS - [ota.test_a_server_that_sends_nothing] duration = 62.411 seconds
+ - PASS - [ota.test_a_slot_another_updater_wrote_is_not_continued] duration = 63.511 seconds
+ - PASS - [ota.test_a_write_cut_short_across_two_pages_is_erased] duration = 62.640 seconds
+ - PASS - [ota.test_a_write_cut_short_is_erased] duration = 62.650 seconds
+ - PASS - [ota.test_abandon_a_partial_download] duration = 63.301 seconds
+ - PASS - [ota.test_abandon_an_image_waiting_to_be_installed] duration = 62.366 seconds
+ - PASS - [ota.test_announced_but_nothing_offered] duration = 61.174 seconds
+ - PASS - [ota.test_another_image_replaces_an_unfinished_one] duration = 63.282 seconds
+ - PASS - [ota.test_blank_pages_inside_an_image] duration = 62.640 seconds
+ - PASS - [ota.test_continues_after_a_dropped_connection] duration = 62.400 seconds
+ - PASS - [ota.test_continues_after_a_power_loss] duration = 62.650 seconds
+ - PASS - [ota.test_damaged_image_attempt_limit_and_wait] duration = 768.263 seconds
+ - PASS - [ota.test_data_for_another_image_or_place] duration = 62.017 seconds
+ - PASS - [ota.test_encrypted_image_without_the_option] duration = 62.022 seconds
+ - PASS - [ota.test_image_not_confirmed_is_reverted] duration = 405.871 seconds
+ - PASS - [ota.test_image_that_mcuboot_refuses] duration = 164.420 seconds
+ - PASS - [ota.test_large_pieces_never_arrive] duration = 62.401 seconds
+ - PASS - [ota.test_not_an_image] duration = 163.029 seconds
+ - PASS - [ota.test_nothing_announced_nothing_asked] duration = 61.181 seconds
+ - PASS - [ota.test_offline_during_trial_then_online] duration = 123.410 seconds
+ - PASS - [ota.test_older_image_refused] duration = 164.031 seconds
+ - PASS - [ota.test_pause] duration = 62.411 seconds
+ - PASS - [ota.test_power_loss_after_the_last_byte] duration = 62.640 seconds
+ - PASS - [ota.test_power_loss_before_the_request_is_recorded] duration = 62.491 seconds
+ - PASS - [ota.test_progress] duration = 62.190 seconds
+ - PASS - [ota.test_restart_during_the_trial_reverts] duration = 123.620 seconds
+ - PASS - [ota.test_result_is_kept_until_the_server_has_it] duration = 62.072 seconds
+ - PASS - [ota.test_result_the_server_refuses] duration = 61.180 seconds
+ - PASS - [ota.test_rollout_changes_during_a_download] duration = 63.291 seconds
+ - PASS - [ota.test_rollout_stopped_during_a_download] duration = 62.190 seconds
+ - PASS - [ota.test_same_image_under_a_new_reference] duration = 62.491 seconds
+ - PASS - [ota.test_same_version_with_other_contents_is_taken] duration = 62.400 seconds
+ - PASS - [ota.test_server_errors_when_asked] duration = 61.179 seconds
+ - PASS - [ota.test_server_keeps_refusing_the_download] duration = 62.007 seconds
+ - PASS - [ota.test_short_replies] duration = 62.405 seconds
+ - PASS - [ota.test_small_pieces_that_never_arrive_either] duration = 62.006 seconds
+ - PASS - [ota.test_small_pieces_until_a_restart] duration = 63.445 seconds
+ - PASS - [ota.test_stopped_inside_a_blank_page] duration = 62.671 seconds
+ - PASS - [ota.test_stored_record_that_is_not_ours] duration = 62.494 seconds
+ - PASS - [ota.test_stored_values_are_not_called_unknown] duration = 61.176 seconds
+ - PASS - [ota.test_the_running_image_is_not_downloaded] duration = 61.221 seconds
+ - PASS - [ota.test_the_trial_waits_for_a_link_that_is_down_at_boot] duration = 276.730 seconds
+ - PASS - [ota.test_the_wait_counts_across_restarts] duration = 168.332 seconds
+ - PASS - [ota.test_the_wait_does_not_stop_an_unfinished_download] duration = 164.651 seconds
+ - PASS - [ota.test_too_large] duration = 61.179 seconds
+ - PASS - [ota.test_too_small] duration = 61.180 seconds
+ - PASS - [ota.test_update_installed_and_confirmed] duration = 123.461 seconds
+ - PASS - [ota.test_what_is_erased_for_an_install] duration = 62.671 seconds
+ - PASS - [ota.test_window_connection_drops] duration = 62.760 seconds
+ - PASS - [ota.test_window_download] duration = 62.400 seconds
+ - PASS - [ota.test_window_pause] duration = 62.410 seconds
+ - PASS - [ota.test_window_replies_out_of_order] duration = 62.400 seconds
+ - PASS - [ota.test_window_server_refuses_partway] duration = 62.400 seconds
+SUITE PASS - 100.00% [ota_steps]: pass = 3, fail = 0, skip = 0, total = 3 duration = 9940.799 seconds
+ - PASS - [ota_steps.test_given_up_after_every_step] duration = 3411.753 seconds
+ - PASS - [ota_steps.test_paused_after_every_step] duration = 3254.633 seconds
+ - PASS - [ota_steps.test_power_cut_after_every_step] duration = 3274.413 seconds
+------ TESTSUITE SUMMARY END ------
+RunID: 891706cfc34ce3a8a6f6849fa727ce78
+PROJECT EXECUTION SUCCESSFUL

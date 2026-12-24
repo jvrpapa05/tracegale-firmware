@@ -27,6 +27,17 @@ tests:
       - CONFIG_TRACEGALE_OTA_ERASE_STEP=4096
       - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
       - CONFIG_TRACEGALE_OTA_HOLD_S=100
+  # As an application's own loop runs it, on flash that's as slow as a common chip's: 85 ms to erase a page. And with the power cut,
+  # updates paused, or the slot taken by the application, after each step in turn.
+  tracegale.ota.steps:
+    timeout: 600
+    extra_configs:
+      - CONFIG_TEST_IN_STEPS=y
+      - CONFIG_FLASH_SIMULATOR_SIMULATE_TIMING=y
+      - CONFIG_FLASH_SIMULATOR_MIN_ERASE_TIME_US=85000
+      - CONFIG_FLASH_SIMULATOR_MIN_WRITE_TIME_US=82
+      - CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S=60
+      - CONFIG_TRACEGALE_OTA_HOLD_S=100
   # A mode in which the image starts at the beginning of the slot in every version, with the whole slot erased first.
   tracegale.ota.overwrite:
     extra_configs:

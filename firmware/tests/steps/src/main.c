@@ -1,0 +1,471 @@
+/*
+ * SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The engine on a tg_link, whose calls never wait. The link here takes its time over everything, so an attempt is spread over
+ * many calls of tracegale_run_engine(), and what matters is what happens between them.
+ */
+
+#include <errno.h>
+#include <zephyr/ztest.h>
+
+#include <tracegale/tracegale.h>
+
+#include "fake_creds.h"
+#include "transport.h"
+#include "wire.h"
+
+/* How the link behaves, and what it has seen. */
+static struct {
+	/* How long it takes to connect, to send a message and for the reply to come, in milliseconds; -1 for never. */
+	int open_ms;
+	int send_ms;
+	int reply_ms;
+	int open_rc;
+	int reply_rc;
+
+	int64_t since;
+	bool waiting;
+	bool open;
+	uint8_t message[CONFIG_TRACEGALE_MAX_MESSAGE];
+	size_t len;
+	int opens;
+	int closes;
+	int erases;
+	int waits;
+	int sent[64];
+	/* The thread that made every call so far, but for erase(). */
+	k_tid_t thread;
+} link;
+
+/* Whether something that began at the first call since the last was done takes longer still. */
+static bool still(int ms)
+{
+	if (!link.waiting) {
+		link.waiting = true;
+		link.since = k_uptime_get();
+	}
+	if (ms < 0 || k_uptime_get() < link.since + ms) {
+		return true;
+	}
+	link.waiting = false;
+	return false;
+}
+
+static int slow_open(int *detail)
+{
+	link.thread = k_current_get();
+	zassert_false(link.open, "already open");
+	if (!link.waiting) {
+		link.opens++;
+	}
+	if (still(link.open_ms)) {
+		return TG_LINK_BUSY;
+	}
+	*detail = link.open_rc != 0 ? 77 : 0;
+	link.open = link.open_rc == 0;
+	return link.open_rc;
+}
+
+static int slow_send(const uint8_t *tx, size_t tx_len, int *detail)
+{
+	struct tg_message msg;
+
+	ARG_UNUSED(detail);
+	zassert_true(link.open);
+	if (!link.waiting) {
+		memcpy(link.message, tx, tx_len);
+		link.len = tx_len;
+	}
+	zassert_equal(tx_len, link.len, "the same message until it has gone");
+	zassert_mem_equal(tx, link.message, tx_len);
+	if (still(link.send_ms)) {
+		return TG_LINK_BUSY;
+	}
+	zassert_ok(tg_read_message(tx, tx_len, &msg));
+	link.sent[msg.type]++;
+	return 0;
+}
+
+static int slow_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+{
+	struct tg_message msg;
+	struct tg_writer w;
+
+	zassert_true(link.open);
+	if (still(link.reply_ms)) {
+		return TG_LINK_BUSY;
+	}
+	if (link.reply_rc != 0) {
+		*detail = 78;
+		return link.reply_rc;
+	}
+	zassert_ok(tg_read_message(link.message, link.len, &msg));
+	tg_write_begin(&w, rx, rx_cap, TG_ACK, msg.id, 0);
+	*rx_len = w.len;
+	return 0;
+}
+
+static void slow_close(void)
+{
+	zassert_equal(link.thread, k_current_get(), "closed by another thread than opened it");
+	link.closes++;
+	link.open = false;
+	link.waiting = false;
+}
+
+static int slow_erase(void)
+{
+	zassert_false(link.open, "nothing uses the credentials while they go");
+	zassert_false(link.waiting);
+	link.erases++;
+	return 0;
+}
+
+static void slow_wait(uint32_t ms)
+{
+	zassert_true(ms > 0 && ms <= 500, "%u ms at a time", ms);
+	link.waits++;
+	k_msleep(MIN(ms, 10));
+}
+
+const struct tg_link *tg_link_get(void)
+{
+	static const struct tg_link slow = {.open = slow_open,
+					    .send = slow_send,
+					    .receive = slow_receive,
+					    .close = slow_close,
+					    .erase = slow_erase,
+					    .wait = slow_wait};
+
+	return &slow;
+}
+
+static atomic_t woken;
+
+static void on_wake(void *context)
+{
+	ARG_UNUSED(context);
+	atomic_inc(&woken);
+}
+
+static struct tracegale_status now(void)
+{
+	struct tracegale_status s;
+
+	tracegale_get_status(&s);
+	return s;
+}
+
+/* The application's loop, until nothing is under way. Every call must return at once: the simulator's clock moves only while
+ * something waits. @return how many calls it took.
+ */
+static int run_engine(void)
+{
+	int calls = 0;
+
+	do {
+		int64_t started = k_uptime_get();
+		uint32_t wait = tracegale_run_engine();
+
+		zassert_true(k_uptime_get() - started <= (IS_ENABLED(CONFIG_ARCH_POSIX) ? 0 : 50), "a call waited");
+		calls++;
+		if (now().state == TRACEGALE_STATE_CONNECTING) {
+			zassert_true(wait <= 20, "%u ms between two steps", wait);
+			k_msleep(wait);
+		}
+	} while (now().state == TRACEGALE_STATE_CONNECTING);
+	return calls;
+}
+
+/* One call of the engine, and the wait after it, but no longer than this. */
+static void step_engine(uint32_t most_ms)
+{
+	uint32_t wait = tracegale_run_engine();
+
+	k_msleep(MIN(wait, most_ms));
+}
+
+/* Steps the engine until this is true, which it must become. */
+#define RUN_UNTIL(condition)                                                                                                   \
+	for (int steps = 0; !(condition); steps++) {                                                                            \
+		zassert_true(steps < 5000, "never: " #condition);                                                               \
+		step_engine(20);                                                                                                \
+	}
+
+static void before(void *fixture)
+{
+	ARG_UNUSED(fixture);
+	memset(&link, 0, sizeof(link));
+	link.open_ms = 1500;
+	link.send_ms = 30;
+	link.reply_ms = 200;
+	tracegale_set_wake_handler(on_wake, NULL);
+	FAKE_PROVISION();
+	atomic_clear(&woken);
+}
+
+/* A whole check-in, with its reports, over a slow link, and no call of the engine waits for any of it. */
+ZTEST(steps, test_a_check_in)
+{
+	struct tracegale_status was = now();
+	int64_t started = k_uptime_get();
+	int calls = run_engine();
+
+	zassert_equal(now().successes, was.successes + 1);
+	zassert_equal(link.opens, 1);
+	zassert_equal(link.closes, 1);
+	zassert_equal(link.sent[TG_HELLO], 1);
+	zassert_equal(link.sent[TG_METRICS], 1);
+	zassert_equal(link.waits, 0, "only a context that may wait does");
+	zassert_true(calls > 50, "%d calls", calls);
+	zassert_true(k_uptime_get() - started >= 1500 + 2 * 230, "%lld ms", k_uptime_get() - started);
+	zassert_equal(now().longest_step_ms, 0);
+}
+
+/* tracegale_check_in() runs the same steps, and waits on the link between them rather than looking again and again. */
+ZTEST(steps, test_a_check_in_that_waits)
+{
+	struct tracegale_status was = now();
+
+	zassert_ok(tracegale_check_in(K_FOREVER));
+	zassert_equal(now().successes, was.successes + 1);
+	zassert_equal(link.closes, 1);
+	zassert_true(link.waits > 0);
+}
+
+/* A reply that never comes: given up after CONFIG_TRACEGALE_TIMEOUT_MS, and the link closed. */
+ZTEST(steps, test_no_reply)
+{
+	struct tracegale_status was = now();
+	int64_t started;
+
+	link.reply_ms = -1;
+	RUN_UNTIL(link.sent[TG_HELLO] == 1);
+	started = k_uptime_get();
+	(void)run_engine();
+	zassert_within(k_uptime_get() - started, CONFIG_TRACEGALE_TIMEOUT_MS, 50);
+	zassert_equal(now().successes, was.successes);
+	zassert_equal(now().last_error, TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(now().state, TRACEGALE_STATE_BACKING_OFF);
+	zassert_equal(link.closes, 1);
+	zassert_equal(link.sent[TG_METRICS], 0, "nothing more is sent on it");
+}
+
+/* A message that never goes out is the same. */
+ZTEST(steps, test_no_room_to_send)
+{
+	link.send_ms = -1;
+	(void)run_engine();
+	zassert_equal(now().last_error, TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(link.closes, 1);
+}
+
+/* A link that never finishes connecting is told to stop. */
+ZTEST(steps, test_never_connects)
+{
+	int64_t started = k_uptime_get();
+
+	link.open_ms = -1;
+	(void)run_engine();
+	zassert_within(k_uptime_get() - started, 120000, 200);
+	zassert_equal(now().last_error, TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(link.closes, 1, "closed while it was connecting");
+}
+
+/* One that fails isn't closed: it has cleaned up after itself. */
+ZTEST(steps, test_a_failed_connection)
+{
+	link.open_rc = -TRACEGALE_ERR_TLS;
+	(void)run_engine();
+	zassert_equal(now().last_error, TRACEGALE_ERR_TLS);
+	zassert_equal(now().last_error_detail, 77);
+	zassert_equal(link.closes, 0);
+}
+
+/* The application erases the device from its own loop, with an attempt half way. That ends the attempt first, whatever it was
+ * doing, and doesn't wait for it.
+ */
+static void erase_at(int64_t ms)
+{
+	int64_t started;
+	uint32_t wait;
+
+	before(NULL);
+	(void)tracegale_run_engine();
+	started = k_uptime_get();
+	while (k_uptime_get() - started < ms) {
+		step_engine(5);
+	}
+	zassert_equal(now().state, TRACEGALE_STATE_CONNECTING, "after %lld ms", ms);
+	started = k_uptime_get();
+	zassert_ok(tracegale_provision_erase());
+	zassert_true(k_uptime_get() - started < 50, "it waited");
+	zassert_equal(link.erases, 1);
+	zassert_equal(link.closes, link.opens, "after %lld ms", ms);
+	wait = tracegale_run_engine();
+	zassert_equal(wait, TRACEGALE_ENGINE_IDLE);
+	zassert_equal(now().state, TRACEGALE_STATE_UNPROVISIONED);
+	zassert_equal(link.opens, 1, "nothing more is attempted");
+}
+
+ZTEST(steps, test_erased_at_any_moment)
+{
+	/* While connecting, while HELLO is on its way, while waiting for its reply, and in the metrics after it. */
+	for (int64_t ms = 50; ms < 1500 + 400; ms += 90) {
+		erase_at(ms);
+	}
+}
+
+/* New credentials end the attempt too, and the next one starts at once with them. */
+ZTEST(steps, test_provisioned_again_meanwhile)
+{
+	struct tracegale_status was;
+
+	RUN_UNTIL(link.sent[TG_HELLO] == 1);
+	was = now();
+	FAKE_PROVISION();
+	zassert_equal(link.closes, 1);
+	zassert_true(atomic_get(&woken) > 0);
+	(void)run_engine();
+	zassert_equal(link.opens, 2);
+	zassert_equal(now().successes, was.successes + 1);
+	zassert_equal(now().last_error, was.last_error, "that was no failure");
+}
+
+/* Between the connection closing and the attempt's last step, there's nothing left to end: how it went counts. */
+ZTEST(steps, test_provisioned_just_after_it_closed)
+{
+	struct tracegale_status was = now();
+
+	RUN_UNTIL(link.closes == 1);
+	zassert_equal(now().state, TRACEGALE_STATE_CONNECTING);
+	FAKE_PROVISION();
+	zassert_equal(link.closes, 1);
+	zassert_equal(now().successes, was.successes + 1);
+	zassert_equal(now().state, TRACEGALE_STATE_IDLE);
+	(void)run_engine();
+	zassert_equal(now().successes, was.successes + 2, "and the new credentials are tried at once");
+}
+
+/* What a report held when its attempt was ended is sent by the next one. */
+TRACEGALE_METRIC_COUNTER_DEFINE(doors);
+
+static bool message_holds_three_doors(void)
+{
+	static const uint8_t item[] = {0x65, 'd', 'o', 'o', 'r', 's', 3};
+
+	for (size_t i = 0; i + sizeof(item) <= link.len; i++) {
+		if (memcmp(&link.message[i], item, sizeof(item)) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+ZTEST(steps, test_nothing_is_lost_with_an_attempt)
+{
+	uint32_t sent;
+
+	/* What earlier tests left goes first. */
+	(void)run_engine();
+	sent = now().metrics_sent;
+	TRACEGALE_METRIC_ADD(doors, 3);
+	tracegale_connect_now();
+	memset(link.sent, 0, sizeof(link.sent));
+	RUN_UNTIL(link.sent[TG_METRICS] == 1);
+	zassert_true(message_holds_three_doors());
+	/* Before its acknowledgement: */
+	FAKE_PROVISION();
+	zassert_equal(now().metrics_sent, sent);
+	RUN_UNTIL(link.sent[TG_METRICS] == 2);
+	zassert_true(message_holds_three_doors(), "sent again");
+	(void)run_engine();
+	zassert_equal(now().metrics_sent, sent + 1);
+}
+
+static K_THREAD_STACK_DEFINE(other_stack, 4096);
+static struct k_thread other;
+static int other_rc;
+
+static void other_check_in(void *a, void *b, void *c)
+{
+	ARG_UNUSED(a);
+	ARG_UNUSED(b);
+	ARG_UNUSED(c);
+	other_rc = tracegale_check_in(K_FOREVER);
+}
+
+static void start_other(void)
+{
+	other_rc = 99;
+	k_thread_create(&other, other_stack, K_THREAD_STACK_SIZEOF(other_stack), other_check_in, NULL, NULL, NULL,
+			K_PRIO_PREEMPT(1), 0, K_NO_WAIT);
+}
+
+/* While another thread's tracegale_check_in() has the attempt, the engine leaves it alone, and is woken when it's over. */
+ZTEST(steps, test_the_engine_beside_a_check_in)
+{
+	uint32_t attempts = now().attempts;
+	uint32_t wait;
+
+	start_other();
+	k_msleep(100);
+	atomic_clear(&woken);
+	zassert_equal(tracegale_run_engine(), TRACEGALE_ENGINE_IDLE);
+	zassert_ok(k_thread_join(&other, K_SECONDS(10)));
+	zassert_ok(other_rc);
+	zassert_true(atomic_get(&woken) >= 1, "or the engine would never run again");
+	wait = tracegale_run_engine();
+	zassert_true(wait > 5000 && wait <= 10000, "the next is due an interval later: %u ms", wait);
+	zassert_equal(now().attempts, attempts + 1);
+}
+
+/* The device is erased while another thread's check-in is under way: that thread ends it, so its link has calls from one thread
+ * only, and the erase doesn't wait for the rest of it.
+ */
+ZTEST(steps, test_erased_during_another_threads_check_in)
+{
+	int64_t started;
+
+	for (int ms = 100; ms < 1500 + 400; ms += 300) {
+		before(NULL);
+		start_other();
+		k_msleep(ms);
+		zassert_equal(now().state, TRACEGALE_STATE_CONNECTING);
+		started = k_uptime_get();
+		zassert_ok(tracegale_provision_erase());
+		zassert_true(k_uptime_get() - started < 600, "%lld ms", k_uptime_get() - started);
+		zassert_equal(link.closes, 1);
+		zassert_equal(link.erases, 1);
+		zassert_ok(k_thread_join(&other, K_SECONDS(1)));
+		zassert_equal(other_rc, -TRACEGALE_ERR_SEND, "%d", other_rc);
+	}
+}
+
+/* A check-in asked for in the middle of the engine's attempt takes that one to its end. */
+ZTEST(steps, test_a_check_in_during_the_engines_attempt)
+{
+	uint32_t attempts = now().attempts;
+
+	RUN_UNTIL(link.sent[TG_HELLO] == 1);
+	zassert_ok(tracegale_check_in(K_FOREVER));
+	zassert_equal(now().attempts, attempts + 1, "not a second one");
+	zassert_equal(link.opens, 1);
+}
+
+/* Two at once share one attempt, and both get its result. The second waits no longer than it was told. */
+ZTEST(steps, test_two_check_ins)
+{
+	uint32_t attempts = now().attempts;
+
+	start_other();
+	k_msleep(100);
+	zassert_equal(tracegale_check_in(K_MSEC(50)), -TRACEGALE_ERR_TIMEOUT);
+	zassert_ok(tracegale_check_in(K_SECONDS(10)));
+	zassert_ok(k_thread_join(&other, K_SECONDS(10)));
+	zassert_ok(other_rc);
+	zassert_equal(now().attempts, attempts + 1);
+}
+
+ZTEST_SUITE(steps, NULL, NULL, before, NULL, NULL);

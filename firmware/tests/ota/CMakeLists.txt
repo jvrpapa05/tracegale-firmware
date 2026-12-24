@@ -7,6 +7,7 @@ project(tracegale_ota_test)
 
 target_include_directories(app PRIVATE ${ZEPHYR_TRACEGALE_MODULE_DIR}/firmware/src)
 target_sources(app PRIVATE src/fake.c)
+target_sources_ifdef(CONFIG_TEST_IN_STEPS app PRIVATE src/steps.c)
 if(CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN GREATER 0)
   target_sources(app PRIVATE src/budget.c)
 elseif(CONFIG_TRACEGALE_METRICS)

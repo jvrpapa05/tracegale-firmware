@@ -265,7 +265,9 @@ def run_qemu(elf):
             status = device.wait_status(lambda s: s["successes"] != "0", 60, kick=True)
             stats = server.stats()
             assert stats["messages"] >= 1 and stats["malformed"] == 0, stats
-            print(f"PASS Zephyr's own TCP stack on {device.target} connects. Stack left: {status.get('stack free')} bytes")
+            # Without Tracegale's thread, 0 means that this Zephyr can't measure the thread that's running.
+            left = lambda s: f"{s['stack free']} bytes" if s["stack free"] != "0" or "longest step" not in s else "not known"
+            print(f"PASS Zephyr's own TCP stack on {device.target} connects. Stack left: {left(status)}")
             build_id = elf_build_id(elf)
             assert status["build id"] == build_id, (status["build id"], build_id)
             assert server.stats()["hello_build_ids"] == [build_id], server.stats()
@@ -311,7 +313,11 @@ def run_qemu(elf):
             assert crash["kind"] == 1 and dump[:2] == b"ZE", crash
             assert crash["build_id"] == build_id, crash
             print(f"PASS a crash survives the restart and arrives complete: {len(dump)} bytes, flags {crash['flags']}, "
-                  f"with the build ID it crashed in. Stack left after sending it: {status.get('stack free')} bytes")
+                  f"with the build ID it crashed in. Stack left after sending it: {left(status)}")
+            if "longest step" in status:
+                # The application's own loop runs it. The emulator is no clock, so this only finds a call that waited.
+                assert int(status["longest step"].split()[0]) < 100, status
+                print(f"PASS the application's own loop was held up for {status['longest step']} at the most")
             if len(sys.argv) > 3:
                 Path(sys.argv[3]).write_bytes(dump)
         finally:
@@ -392,6 +398,10 @@ def main():
                 assert status["state"] == "backing off" or status["last error"].startswith("4 (tls)"), status
                 assert impostor.stats()["messages"] == 0, impostor.stats()
                 passed.append("a server with the wrong certificate gets a TLS error, and no messages")
+                if "longest step" in status:
+                    # The application's own loop runs it, and none of its calls waited for the network.
+                    assert int(status["longest step"].split()[0]) < 100, status
+                    passed.append(f"the application's own loop was held up for {status['longest step']} at the most")
             finally:
                 impostor.stop()
 

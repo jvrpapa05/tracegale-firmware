@@ -60,7 +60,7 @@ With that line, sysbuild doesn't see Tracegale. It's enough for everything but M
 > **Recommended for products: check in from your own code**, with `CONFIG_TRACEGALE_AUTOSTART=n` and a call to
 > `tracegale_check_in()` where your application decides. The check-in is then visible in your code: you can log its result, step
 > through it in a debugger, and time it around your own work. The one line alone starts a thread of Tracegale's own, which is the
-> quickest way to try it. See [Checking in from your code](#checking-in-from-your-code).
+> quickest way to try it. See [Running it from your own loop](#running-it-from-your-own-loop).
 
 That's enough if the application has `CONFIG_NETWORKING` and `CONFIG_NET_TCP`. Without them, the build warns that the device
 can't report anything. To move to a newer version, see [Upgrading Tracegale](upgrading.md).
@@ -81,7 +81,7 @@ Each of these is a default, which a line in your `prj.conf` overrides.
 | **Crash reports** | On, on Arm Cortex-M and RISC-V. See [Crash reports](#crash-reports) | `CONFIG_TRACEGALE_CRASH=n` |
 | **Shell** | A `tracegale` command, if the application has a shell. The ones that change credentials are [off](#provisioning-by-hand) | `CONFIG_TRACEGALE_SHELL=n` |
 | **Reset cause** | Read and cleared early in boot. Get it with `tracegale_reset_cause()` | `CONFIG_TRACEGALE_RESET_REASON_CLEAR=n`, and pass your own reading to `tracegale_set_reset_cause()` |
-| **Check-ins** | At start-up and every hour, from a thread of Tracegale's own | [Checking in from your code](#checking-in-from-your-code), recommended for products |
+| **Check-ins** | At start-up and every hour, from a thread of Tracegale's own | [Running it from your own loop](#running-it-from-your-own-loop), recommended for products |
 
 <details>
 <summary>Where does TLS get its memory?</summary>
@@ -209,6 +209,21 @@ Even an impostor can't make a device run its firmware, since MCUboot checks the 
 | `tg_identity_from_cert()` | The device's identity, for MQTT topics. Also set `CONFIG_TRACEGALE_BINDING_MQTT=y`, so the device takes the server's MQTT port |
 | `CONFIG_TRACEGALE_STACK_SIZE` | A driver with line buffers. With `CONFIG_TRACEGALE_AUTOSTART`, calls come from Tracegale's thread, with 2,048 bytes by default. `stack free` in `tracegale status` shows what was left |
 
+### A connection that never waits
+
+`open`, `exchange` and `close` wait inside your driver, which is simplest, and right with Tracegale's own thread or
+`tracegale_check_in()`. If your own loop runs `tracegale_run_engine()`, it's held up for as long as they take. To avoid that, provide
+`tg_link_get()` instead of `tg_transport_get()`:
+
+| Function | What it does |
+|---|---|
+| `open`, `send`, `receive` | Start, or go on with, what they're asked for, and return `TG_LINK_BUSY` until it's done. Tracegale calls again a few milliseconds later |
+| `close` | Disconnects, or stops connecting |
+| `wait` | Optional. Sleeps until something has come, where waiting is fine |
+| `erase` | Optional, as above |
+
+Tracegale counts the time, and closes a connection that takes too long.
+
 ### A link that's usually off
 
 Set `CONFIG_TRACEGALE_LINK_UP_AT_BOOT=n`, and check in when the link is up:
@@ -248,54 +263,23 @@ starts with nothing muted. `tracegale mute 2` in the shell does the same, and `t
 `tracegale_mute(3)` holds back crash reports and updates as well; an image on trial is still confirmed once a check-in
 reaches the server.
 
-### Checking in from your code
+### Running it from your own loop
 
-The recommended way for products. With no thread of Tracegale's own, nothing happens until your application calls
-`tracegale_check_in()`, so every check-in is a line in your code: you see when it runs and what it returned, can step through it
-in a debugger, and can time it around your own work, such as after the link is up or outside a busy period.
+The recommended way for products. There's no thread of Tracegale's own: your application's loop calls
+`tracegale_run_engine()`, which does what is due, in short steps, and returns how many milliseconds to wait before calling it again.
+So whatever Tracegale does starts at a line of your code. You see when it runs, can step into it in a debugger, and your own work
+goes on in between, during an update too.
 
 ```ini
 CONFIG_TRACEGALE=y
 CONFIG_TRACEGALE_AUTOSTART=n
-CONFIG_MAIN_STACK_SIZE=4096
+CONFIG_MAIN_STACK_SIZE=3072
 ```
 
 ```c
 #include <zephyr/kernel.h>
-#include <zephyr/logging/log.h>
-#include <zephyr/random/random.h>
 #include <tracegale/tracegale.h>
 
-LOG_MODULE_REGISTER(app);
-
-int main(void)
-{
-	/* Bring up your own network link first. */
-
-	for (;;) {
-		int rc = tracegale_check_in(K_SECONDS(120)); /* one attempt: check-in, crashes, metrics, logs, updates */
-
-		if (rc != 0) {
-			LOG_WRN("Tracegale check-in failed: %d", rc);
-		}
-		/* Retry sooner after a failure, with a random spread, so a fleet doesn't reconnect all at once after an outage. */
-		k_sleep(rc == 0 ? K_HOURS(1) : K_SECONDS(300 + sys_rand32_get() % 300));
-	}
-	return 0;
-}
-```
-
-Each call is one attempt, with no retry, backoff or schedule of its own: the loop above provides them. Crashes, metrics and logs
-wait until the next call.
-
-#### Or let Tracegale keep the schedule
-
-`tracegale_run_engine()` keeps the same schedule Tracegale's own thread keeps (a check-in at start-up and every
-`CONFIG_TRACEGALE_CHECKIN_INTERVAL_S`, backoff with jitter after failures, nothing while the link is down) and returns how many
-milliseconds to wait before calling it again. Tracegale calls your wake handler when it should run sooner: after
-`tracegale_connect_now()`, when the link comes up, or when new credentials are provisioned.
-
-```c
 static K_SEM_DEFINE(tracegale_wake, 0, 1);
 
 static void wake_tracegale(void *context)
@@ -309,24 +293,60 @@ int main(void)
 	for (;;) {
 		uint32_t wait = tracegale_run_engine();
 
+		/* Your own work goes here. */
+
 		k_sem_take(&tracegale_wake, wait == TRACEGALE_ENGINE_IDLE ? K_FOREVER : K_MSEC(wait));
 	}
 }
 ```
 
-It makes at most one attempt per call, and in this release that attempt runs inside the call: usually seconds, and minutes while
-an update downloads (`CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` limits that). `tracegale_check_in()` still works alongside it, and
-the schedule then counts from that attempt. With `CONFIG_NET_CONNECTION_MANAGER`, add `CONFIG_TRACEGALE_NET_WAKE=y` to be woken
-when the network comes back after a failure.
+It keeps the schedule that Tracegale's own thread keeps: a check-in at start-up and every
+`CONFIG_TRACEGALE_CHECKIN_INTERVAL_S`, backoff with jitter after failures, and nothing while the link is down. Tracegale calls your
+wake handler when it should run sooner: after `tracegale_connect_now()`, when the link comes up, or when new credentials are
+provisioned. With `CONFIG_NET_CONNECTION_MANAGER`, add `CONFIG_TRACEGALE_NET_WAKE=y` to be woken when the network comes back after
+a failure.
+
+**No call waits for the network.** What a call can take is the longest of these:
+
+| Step | How long |
+|---|---|
+| A message sent, or a reply read | Encrypting or decrypting about 1 KB |
+| Hashing an image or a crash | 4 KB at a time |
+| Erasing flash for an update | One page, as long as your chip takes for it: often under 100 ms, and up to 2 s for the largest pages |
+| Saving Tracegale's state | A write to settings storage, which now and then erases a page of its own |
+| Enrolling, once in a device's life | Making a key pair |
+
+`longest step` in `tracegale status`, or `longest_step_ms` in `tracegale_get_status()`, is the longest on your device since boot.
+
+**Connecting has a thread of its own,** `tracegale_connect`, since looking up the server's name, TCP and the TLS handshake can take
+seconds. It runs only while connecting, at the lowest priority, with a stack of `CONFIG_TRACEGALE_CONNECT_STACK_SIZE`. To save
+that RAM, set `CONFIG_TRACEGALE_CONNECT_BLOCKING=y`: the call that connects then returns once it has.
+
+### One check-in at a time
+
+When your application decides for itself when to check in, such as on a link that's usually off, `tracegale_check_in()` makes one
+attempt on the calling thread and returns how it went:
+
+```c
+int rc = tracegale_check_in(K_SECONDS(120)); /* check-in, crashes, metrics, logs, updates */
+
+if (rc != 0) {
+	LOG_WRN("Tracegale check-in failed: %d", rc);
+}
+```
+
+It has no retry, backoff or schedule of its own. If you call it in a loop, wait a random part longer after a failure, so a fleet
+doesn't reconnect all at once after an outage. It works beside `tracegale_run_engine()`, whose schedule then counts from it.
 
 | What to know | Details |
 |---|---|
-| **Stack** | The attempt runs on the calling thread. Allow at least 4,096 bytes on Arm and 6,144 elsewhere, for TLS, plus what your own code uses |
-| **Enrolling** | The first call that works only gets the certificate, and also returns 0. The next one checks in. To confirm an image yourself, wait for `checkins_answered` in `tracegale_get_status()` to leave 0. It also counts check-ins whose later messages failed |
-| **Updates** | The download runs inside the call, and can take minutes. `CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` limits each call; `tracegale_update_pause(true)` holds it back altogether |
+| **Stack** | `tracegale_run_engine()` needs about 2 KB on the calling thread, plus what your own code uses. `tracegale_check_in()` connects there too: allow at least 4,096 bytes on Arm and 6,144 elsewhere |
+| **Enrolling** | The first attempt that works only gets the certificate, and `tracegale_check_in()` returns 0 for it too. The next one checks in. To confirm an image yourself, wait for `checkins_answered` in `tracegale_get_status()` to leave 0. It also counts check-ins whose later messages failed |
+| **Updates** | `tracegale_check_in()` returns once the download has ended, which can take minutes. `CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` limits each attempt; `tracegale_update_pause(true)` holds it back altogether |
 | **At boot** | Stored state is loaded before `main()` (`CONFIG_TRACEGALE_LOAD_AT_BOOT`, on with updates), so a new image's trial starts at boot. With an update in progress, that hashes the running image once |
-| **Shell** | `tracegale checkin` makes one attempt, if `CONFIG_SHELL_STACK_SIZE` is at least 4,096. `tracegale connect` does nothing |
-| **`stack free`** | The least that the calling threads had left |
+| **Shell** | `tracegale connect` asks your loop for an attempt. `tracegale checkin` makes one on the shell's own thread, if `CONFIG_SHELL_STACK_SIZE` is at least 4,096 |
+| **`stack free`** | The least that the calling threads had left, or 0 where Zephyr can't measure the thread that's running, as v4.4 on some chips. `kernel thread stacks` shows it then |
+| **Your own connection** | A `tg_transport` waits inside its calls, so the engine's calls take as long as it does. [A `tg_link`](#a-connection-that-never-waits) doesn't |
 
 ## Links
 <!-- icon: lucide/radio-tower -->

@@ -14,6 +14,7 @@
 #include <sys/types.h>
 
 #define CONFIG_TRACEGALE_TIMEOUT_MS 30000
+#define CONFIG_TRACEGALE_HOST_MAX_LEN 64
 #define CONFIG_TRACEGALE_LOG_LEVEL  0
 
 typedef struct {
@@ -28,6 +29,7 @@ typedef struct {
 #define sys_timepoint_expired(point)       ((void)(point), 0)
 #define sys_timepoint_timeout(point)       ((void)(point), (k_timeout_t){.ticks = 1000})
 #define k_ticks_to_ms_ceil64(ticks)        ((int64_t)(ticks))
+#define k_msleep(ms)                       ((void)(ms))
 #define snprintk                           snprintf
 #ifndef MIN
 #define MIN(a, b)                          ((a) < (b) ? (a) : (b))

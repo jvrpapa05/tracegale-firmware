@@ -2,7 +2,9 @@
  * SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
  * SPDX-License-Identifier: Apache-2.0
  *
- * The Tracegale thread. Everything here works in messages, and reaches the server only through tg_transport.
+ * The core: when to connect, and what happens on a connection. An attempt runs in steps that never wait for the network, so that
+ * tracegale_run_engine() can give the application its turn between them. Tracegale's own thread and tracegale_check_in() run
+ * the same steps, and wait between them. Everything here works in messages, and reaches the server only through tg_link.
  */
 
 #include <errno.h>
@@ -24,6 +26,7 @@
 #endif
 
 #include "build_id.h"
+#include "connect.h"
 #include "core.h"
 #if defined(CONFIG_TRACEGALE_CRASH)
 #include "crash.h"
@@ -64,7 +67,9 @@ BUILD_ASSERT(sizeof(CONFIG_TRACEGALE_HARDWARE) > 1 && sizeof(CONFIG_TRACEGALE_HA
 static uint8_t buffer[CONFIG_TRACEGALE_MAX_MESSAGE];
 static uint32_t next_id;
 static struct tracegale_status status;
+#if defined(CONFIG_TRACEGALE_AUTOSTART)
 static K_SEM_DEFINE(wake, 0, 1);
+#endif
 
 /* The engine's schedule; see tracegale_run_engine(). */
 /* Failed attempts in a row, and when the next attempt is due, in uptime milliseconds: at once after boot. */
@@ -150,112 +155,446 @@ void tracegale_mute(int priority)
 	(void)atomic_set(&muted_below, MAX(priority, 0));
 }
 
-/* Runs one service on the open connection. *rc and *report_rc follow the rules of TG_SERVICE_REPORT in service.h. */
-static void run_service(const struct tg_service *svc, struct tg_session *session, int *rc, int *report_rc)
-{
-	uint32_t before = next_id;
-	int detail = 0;
-	int r = svc->run(session, &detail);
+/*
+ * The attempt under way. Everything about it is used with engine_lock held, and between two steps anything may happen: another
+ * context may take the next step, or end the attempt, as provisioning does.
+ */
+enum stage {
+	STAGE_NONE,
+	/* Enrolling only: making the device's key, and putting the claim's credentials in use. */
+	STAGE_KEY,
+	STAGE_OPEN,
+	/* HELLO or ENROLL is on its way, or its reply is. */
+	STAGE_FIRST,
+	STAGE_SERVICE,
+	STAGE_CLOSE,
+	/* After a failure, a crash that still waits is put where a power loss can't reach it. */
+	STAGE_KEEP,
+};
 
-	if (r != 0) {
-		if (r == -TRACEGALE_ERR_SERVER) {
-			status.last_server_error = detail;
-		}
-		note_error(r, detail);
-		LOG_WRN("%s not finished: error %d (%s), detail %d, message %u", svc->name, -r, tg_error_name(r), detail, next_id);
-		if (r == -TRACEGALE_ERR_SERVER && (svc->flags & TG_SERVICE_REFUSAL_OK)) {
-			/* The server answered, so the connection is good. */
-			r = 0;
-		} else if (svc->flags & TG_SERVICE_REPORT) {
-			*report_rc = r;
-		}
-	}
-	if ((svc->flags & TG_SERVICE_SHOWS_ID) && next_id != before) {
-		status.last_message_id = next_id;
-	}
-	*rc = r;
-	if (*rc == 0 && (svc->flags & TG_SERVICE_AFTER_LOST_REPORT)) {
-		*rc = *report_rc;
+/* What the message under way is waiting for. */
+enum traffic {
+	TRAFFIC_NONE,
+	TRAFFIC_SEND,
+	TRAFFIC_PUSH,
+	TRAFFIC_RECEIVE,
+};
+
+static struct {
+	uint8_t stage;
+	uint8_t traffic;
+	bool enrolling;
+	/* The link is connecting, or connected, so it has to be told to stop. */
+	bool opening;
+	bool open;
+	const struct tg_link *link;
+	/* The ID of HELLO or ENROLL, which the log gives for the whole attempt. */
+	uint32_t id;
+	uint32_t started;
+	/* When what's being waited for has taken too long, in uptime milliseconds. */
+	int64_t deadline;
+	/* How long to leave a link that isn't ready before looking at it again. */
+	uint32_t look_ms;
+	int rc;
+	/* A report that was lost with its connection: the check-in fails for it, but an update is still asked for. */
+	int report_rc;
+	/* The service whose turn it is, and the number of the next. */
+	const struct tg_service *service;
+	uint8_t next_service;
+	uint32_t ids_before;
+} at;
+static struct tg_session session;
+/* A step is being taken, for a call that comes from inside it. */
+static bool stepping;
+
+/* The pauses between two looks at a link double from the first to the last. */
+#define LOOK_FIRST_MS 1
+#define LOOK_LAST_MS 20
+/* After a step of work that needs no message, so that threads of lower priority get a turn during a long one. */
+#define WORK_PAUSE_MS 1
+/* A link that hasn't connected by then is told to stop. */
+#define OPEN_TIMEOUT_MS (120 * MSEC_PER_SEC)
+
+static void attempt_end(int rc);
+
+static uint32_t look_again(void)
+{
+	uint32_t wait = at.look_ms;
+
+	at.look_ms = MIN(wait * 2, LOOK_LAST_MS);
+	return wait;
+}
+
+static bool too_late(void)
+{
+	return k_uptime_get() >= at.deadline;
+}
+
+/* The next message, or reply, has CONFIG_TRACEGALE_TIMEOUT_MS from now. */
+static void expect(enum traffic traffic)
+{
+	at.traffic = traffic;
+	at.look_ms = LOOK_FIRST_MS;
+	at.deadline = k_uptime_get() + CONFIG_TRACEGALE_TIMEOUT_MS;
+}
+
+static void go(enum stage stage)
+{
+	at.stage = stage;
+	at.look_ms = LOOK_FIRST_MS;
+	if (stage == STAGE_OPEN) {
+		at.deadline = k_uptime_get() + OPEN_TIMEOUT_MS;
 	}
 }
 
-static int attempt(void)
+static void hang_up(void)
 {
-	const struct tg_transport *transport = tg_transport_get();
+	if (at.opening || at.open) {
+		at.opening = false;
+		at.open = false;
+		at.link->close();
+	}
+}
+
+/* Moves the message under way along. @return 0 once it has gone and its reply, if it gets one, is in the buffer; TG_LINK_BUSY; or a
+ * negative tracegale_error, with its code in session.detail.
+ */
+static int traffic_step(void)
+{
+	int rc;
+
+	if (at.traffic == TRAFFIC_RECEIVE) {
+		rc = at.link->receive(session.buf, session.cap, &session.len, &session.detail);
+	} else {
+		rc = at.link->send(session.tx, session.len, &session.detail);
+		if (rc == 0 && at.traffic == TRAFFIC_SEND) {
+			expect(TRAFFIC_RECEIVE);
+			rc = at.link->receive(session.buf, session.cap, &session.len, &session.detail);
+		}
+	}
+	if (rc == TG_LINK_BUSY && too_late()) {
+		session.detail = -ETIMEDOUT;
+		rc = -TRACEGALE_ERR_TIMEOUT;
+	}
+	return rc;
+}
+
+/* Writes the check-in's first message. @return false if it doesn't fit. */
+static bool write_hello(void)
+{
 	const uint8_t *build_id;
 	size_t build_id_len = tg_build_id(&build_id);
 	struct tg_writer w;
-	uint32_t id = new_id();
-	size_t reply_len = 0;
-	uint32_t started = k_uptime_get_32();
-	struct tg_session session = {.transport = transport, .buf = buffer, .cap = sizeof(buffer), .new_id = new_id};
-	/* A report that was lost with its connection: the check-in fails for it, but an update is still asked for. */
-	int report_rc = 0;
-	int detail = 0;
-	int rc;
 
-	status.attempts++;
-	status.last_message_id = id;
-	rc = transport->open(&detail);
-	if (rc != 0) {
-		note_error(rc, detail);
-		log_open_failure(rc, detail);
-		return rc;
-	}
-	session.open = true;
-	reached = true;
-	tg_write_begin(&w, buffer, sizeof(buffer), TG_HELLO, id, 5);
+	tg_write_begin(&w, buffer, sizeof(buffer), TG_HELLO, at.id, 5);
 	tg_write_text(&w, 0, TG_FW_VERSION);
 	tg_write_bytes(&w, 1, build_id, build_id_len);
 	tg_write_text(&w, 2, CONFIG_TRACEGALE_HARDWARE);
 	tg_write_uint(&w, 3, reset_reason());
 	tg_write_uint(&w, 4, CONFIG_TRACEGALE_MAX_MESSAGE);
-	if (w.overflow) {
-		note_error(-TRACEGALE_ERR_TOO_LARGE, 0);
-		transport->close();
-		return -TRACEGALE_ERR_TOO_LARGE;
+	session.len = w.len;
+	return !w.overflow;
+}
+
+#if defined(CONFIG_TRACEGALE_ENROLL)
+/* How long the server asked an enrolling device to wait, or 0. */
+static uint32_t enroll_retry_s;
+
+/* Ends an enrollment, with what came of its message, whose reply is in the buffer if rc is 0. */
+static void enroll_end(int rc)
+{
+	uint32_t server_error = 0;
+
+	hang_up();
+	rc = tg_enroll_finish(rc, buffer, session.len, at.id, &enroll_retry_s, &server_error, &session.detail);
+	if (server_error != 0) {
+		status.last_server_error = server_error;
 	}
-	LOG_DBG("Sending HELLO, message %u", id);
-	rc = transport->exchange(buffer, w.len, buffer, sizeof(buffer), &reply_len, &detail);
-	if (rc == 0) {
-		rc = check_reply(buffer, reply_len, id, &session.pending);
+	if (rc == -TRACEGALE_ERR_WAITING_FOR_APPROVAL) {
+		note_error(rc, session.detail);
+		LOG_INF("Enrolled as serial %s, waiting for approval; asking again in %u s", tg_enroll_serial(), enroll_retry_s);
+	} else if (rc != 0) {
+		note_error(rc, session.detail);
+		LOG_WRN("Can't enroll: error %d, detail %d, message %u", -rc, session.detail, at.id);
 	} else {
-		note_error(rc, detail);
-		LOG_WRN("Message %u failed: error %d, detail %d", id, -rc, detail);
+		status.successes++;
+	}
+	attempt_end(rc);
+}
+#else
+static const uint32_t enroll_retry_s;
+
+static void enroll_end(int rc)
+{
+	attempt_end(rc);
+}
+#endif
+
+/* The next service that may run, in the order of service.h, or NULL. */
+static const struct tg_service *next_service(void)
+{
+	int count;
+
+	STRUCT_SECTION_COUNT(tg_service, &count);
+	while (at.open && at.next_service < count) {
+		const struct tg_service *svc;
+
+		STRUCT_SECTION_GET(tg_service, at.next_service++, &svc);
+		if (svc->step == NULL || svc->priority < atomic_get(&muted_below)) {
+			continue;
+		}
+		if (at.rc == 0 || ((svc->flags & TG_SERVICE_AFTER_LOST_REPORT) && at.report_rc != 0)) {
+			return svc;
+		}
+	}
+	return NULL;
+}
+
+/* A service has finished with this result: at.rc and at.report_rc follow the rules of TG_SERVICE_REPORT in service.h. */
+static void service_end(int r)
+{
+	const struct tg_service *svc = at.service;
+
+	at.service = NULL;
+	if (r != 0) {
+		if (r == -TRACEGALE_ERR_SERVER) {
+			status.last_server_error = session.detail;
+		}
+		note_error(r, session.detail);
+		LOG_WRN("%s not finished: error %d (%s), detail %d, message %u", svc->name, -r, tg_error_name(r), session.detail, next_id);
+		if (r == -TRACEGALE_ERR_SERVER && (svc->flags & TG_SERVICE_REFUSAL_OK)) {
+			/* The server answered, so the connection is good. */
+			r = 0;
+		} else if (svc->flags & TG_SERVICE_REPORT) {
+			at.report_rc = r;
+		}
+	}
+	if ((svc->flags & TG_SERVICE_SHOWS_ID) && next_id != at.ids_before) {
+		status.last_message_id = next_id;
+	}
+	at.rc = r;
+	if (at.rc == 0 && (svc->flags & TG_SERVICE_AFTER_LOST_REPORT)) {
+		at.rc = at.report_rc;
+	}
+}
+
+/* Runs one step of the service whose turn it is, and starts what the step asks for. @return as attempt_step(). */
+static uint32_t service_step(enum tg_event event)
+{
+	session.tx = buffer;
+
+	int next = at.service->step(&session, event);
+
+	switch (next) {
+	case TG_STEP_SEND:
+		expect(TRAFFIC_SEND);
+		return 0;
+	case TG_STEP_PUSH:
+		expect(TRAFFIC_PUSH);
+		return 0;
+	case TG_STEP_RECEIVE:
+		expect(TRAFFIC_RECEIVE);
+		return 0;
+	case TG_STEP_AGAIN:
+		return WORK_PAUSE_MS;
+	case TG_STEP_REOPEN:
+		hang_up();
+		go(STAGE_OPEN);
+		return 0;
+	default:
+		service_end(next);
+		return 0;
+	}
+}
+
+static uint32_t open_step(void)
+{
+	int rc = at.link->open(&session.detail);
+
+	at.opening = rc == TG_LINK_BUSY;
+	if (rc == TG_LINK_BUSY) {
+		if (!too_late()) {
+			return look_again();
+		}
+		hang_up();
+		session.detail = -ETIMEDOUT;
+		rc = -TRACEGALE_ERR_TIMEOUT;
+	}
+	at.open = rc == 0;
+	reached = reached || (at.open && !at.enrolling);
+	if (at.service != NULL) {
+		/* A service had it connect again. */
+		go(STAGE_SERVICE);
+		if (rc == 0) {
+			return service_step(TG_EVENT_NEXT);
+		}
+		log_open_failure(rc, session.detail);
+		service_end(rc);
+		return 0;
+	}
+	if (at.enrolling) {
+#if defined(CONFIG_TRACEGALE_ENROLL)
+		if (rc == 0) {
+			rc = tg_enroll_request(buffer, sizeof(buffer), at.id, &session.len);
+		}
+#endif
+		if (rc != 0) {
+			enroll_end(rc);
+			return 0;
+		}
+	} else if (rc != 0) {
+		note_error(rc, session.detail);
+		log_open_failure(rc, session.detail);
+		at.rc = rc;
+		go(STAGE_KEEP);
+		return 0;
+	} else if (!write_hello()) {
+		note_error(-TRACEGALE_ERR_TOO_LARGE, 0);
+		at.rc = -TRACEGALE_ERR_TOO_LARGE;
+		go(STAGE_CLOSE);
+		return 0;
+	} else {
+		LOG_DBG("Sending HELLO, message %u", at.id);
+	}
+	go(STAGE_FIRST);
+	expect(TRAFFIC_SEND);
+	return 0;
+}
+
+/* The reply to HELLO or ENROLL, or that there's none. */
+static uint32_t first_step(void)
+{
+	int rc = traffic_step();
+
+	if (rc == TG_LINK_BUSY) {
+		return look_again();
+	}
+	at.traffic = TRAFFIC_NONE;
+	if (at.enrolling) {
+		enroll_end(rc);
+		return 0;
+	}
+	if (rc == 0) {
+		rc = check_reply(buffer, session.len, at.id, &session.pending);
+	} else {
+		note_error(rc, session.detail);
+		LOG_WRN("Message %u failed: error %d, detail %d", at.id, -rc, session.detail);
 	}
 	if (rc == 0) {
 		status.checkins_answered++;
 		STRUCT_SECTION_FOREACH(tg_service, svc) {
 			if (svc->checked_in != NULL) {
-				svc->checked_in(k_uptime_get_32() - started);
+				svc->checked_in(k_uptime_get_32() - at.started);
 			}
 		}
 	}
-	/* On the same connection, once the server has seen which firmware is running now, in the order of service.h. */
-	STRUCT_SECTION_FOREACH(tg_service, svc) {
-		if (!session.open) {
-			break;
+	at.rc = rc;
+	/* On the same connection, once the server has seen which firmware is running now. */
+	go(STAGE_SERVICE);
+	return 0;
+}
+
+static uint32_t services_step(void)
+{
+	if (at.service == NULL) {
+		at.service = next_service();
+		if (at.service == NULL) {
+			go(STAGE_CLOSE);
+			return 0;
 		}
-		if (svc->run == NULL || svc->priority < atomic_get(&muted_below)) {
-			continue;
-		}
-		if (rc == 0 || ((svc->flags & TG_SERVICE_AFTER_LOST_REPORT) && report_rc != 0)) {
-			run_service(svc, &session, &rc, &report_rc);
-		}
+		at.ids_before = next_id;
+		session.detail = 0;
+		return service_step(TG_EVENT_START);
 	}
-	if (session.open) {
-		transport->close();
+	if (at.traffic == TRAFFIC_NONE) {
+		return service_step(TG_EVENT_NEXT);
 	}
-	if (rc == 0) {
+
+	bool pushed = at.traffic == TRAFFIC_PUSH;
+	int rc = traffic_step();
+
+	if (rc == TG_LINK_BUSY) {
+		return look_again();
+	}
+	at.traffic = TRAFFIC_NONE;
+	if (rc != 0) {
+		session.rc = rc;
+		return service_step(TG_EVENT_LOST);
+	}
+	return service_step(pushed ? TG_EVENT_NEXT : TG_EVENT_REPLY);
+}
+
+static void close_step(void)
+{
+	hang_up();
+	if (at.rc == 0) {
 		status.successes++;
-		LOG_INF("Connected to the server, message %u", id);
+		LOG_INF("Connected to the server, message %u", at.id);
 	}
 	STRUCT_SECTION_FOREACH(tg_service, svc) {
 		if (svc->closed != NULL) {
 			svc->closed();
 		}
 	}
-	return rc;
+}
+
+/*
+ * One step of the attempt under way, which may end it. None waits for the network, unless the link's own calls do.
+ *
+ * @return milliseconds until the next step, or 0 for at once.
+ */
+static uint32_t take_step(void)
+{
+	switch (at.stage) {
+#if defined(CONFIG_TRACEGALE_ENROLL)
+	case STAGE_KEY: {
+		int rc = tg_enroll_prepare(buffer, sizeof(buffer), &session.detail);
+
+		if (rc != 0) {
+			enroll_end(rc);
+		} else {
+			go(STAGE_OPEN);
+		}
+		return 0;
+	}
+#endif
+	case STAGE_OPEN:
+		return open_step();
+	case STAGE_FIRST:
+		return first_step();
+	case STAGE_SERVICE:
+		return services_step();
+	case STAGE_CLOSE:
+		close_step();
+		go(STAGE_KEEP);
+		return 0;
+	default:
+#if defined(CONFIG_TRACEGALE_METRICS)
+		if (at.rc != 0) {
+			tg_metrics_failure();
+		}
+#endif
+#if defined(CONFIG_TRACEGALE_CRASH_KEEP)
+		if (at.rc != 0) {
+			/* The crash may now wait a long time for the network, so it's put where a power loss can't reach it. Only
+			 * now, so that a device which can report at once never writes its flash for a crash.
+			 */
+			tg_crash_keep();
+		}
+#endif
+		attempt_end(at.rc);
+		return 0;
+	}
+}
+
+static uint32_t attempt_step(void)
+{
+	stepping = true;
+
+	uint32_t wait = take_step();
+
+	stepping = false;
+	return wait;
 }
 
 void tg_core_note_error(int error, int detail)
@@ -266,31 +605,6 @@ void tg_core_note_error(int error, int detail)
 void tg_core_server_error(uint32_t code)
 {
 	status.last_server_error = code;
-}
-
-void tg_core_log_open_failure(int rc, int detail)
-{
-	log_open_failure(rc, detail);
-}
-
-int tg_core_attempt(void)
-{
-	int rc = attempt();
-
-#if defined(CONFIG_TRACEGALE_METRICS)
-	if (rc != 0) {
-		tg_metrics_failure();
-	}
-#endif
-#if defined(CONFIG_TRACEGALE_CRASH_KEEP)
-	if (rc != 0) {
-		/* The crash may now wait a long time for the network, so it's put where a power loss can't reach it. Only
-		 * now, so that a device which can report at once never writes its flash for a crash.
-		 */
-		tg_crash_keep();
-	}
-#endif
-	return rc;
 }
 
 const char *tg_core_fw_version(void)
@@ -326,8 +640,19 @@ int tracegale_update_abandon(void)
 #if defined(CONFIG_TRACEGALE_AUTOSTART)
 extern const k_tid_t tracegale_thread;
 #else
-/* The least stack that callers of tracegale_check_in() had left, for status. */
+/* The least stack that callers of tracegale_check_in() and tracegale_run_engine() had left, for status. */
 static uint32_t caller_stack_least = UINT32_MAX;
+
+static void note_caller_stack(void)
+{
+#if defined(CONFIG_INIT_STACKS) && defined(CONFIG_THREAD_STACK_INFO)
+	size_t unused = 0;
+
+	if (k_thread_stack_space_get(k_current_get(), &unused) == 0 && unused < caller_stack_least) {
+		caller_stack_least = unused;
+	}
+#endif
+}
 #endif
 
 void tracegale_get_status(struct tracegale_status *out)
@@ -401,40 +726,6 @@ static atomic_t attempts_finished;
 static int last_result;
 static K_SEM_DEFINE(done, 0, 1);
 
-/* How long the server asked an enrolling device to wait, or 0. */
-static uint32_t enroll_retry_s;
-
-/* Asks for the device's certificate, if it can enroll. Not a check-in, so it doesn't count in checkin_failures. */
-static int enroll(void)
-{
-	enroll_retry_s = 0;
-#if defined(CONFIG_TRACEGALE_ENROLL)
-	if (tg_enroll_wanted()) {
-		uint32_t id = new_id(), server_error = 0;
-		int detail = 0;
-
-		status.attempts++;
-		status.last_message_id = id;
-		int rc = tg_enroll_run(buffer, sizeof(buffer), id, &enroll_retry_s, &server_error, &detail);
-
-		if (server_error != 0) {
-			status.last_server_error = server_error;
-		}
-		if (rc == -TRACEGALE_ERR_WAITING_FOR_APPROVAL) {
-			note_error(rc, detail);
-			LOG_INF("Enrolled as serial %s, waiting for approval; asking again in %u s", tg_enroll_serial(), enroll_retry_s);
-		} else if (rc != 0) {
-			note_error(rc, detail);
-			LOG_WRN("Can't enroll: error %d, detail %d, message %u", -rc, detail, id);
-		} else {
-			status.successes++;
-		}
-		return rc;
-	}
-#endif
-	return -TRACEGALE_ERR_NOT_PROVISIONED;
-}
-
 /* Whether there's anything to attempt: provisioned, or able to enroll. */
 static bool can_attempt(void)
 {
@@ -446,40 +737,44 @@ static bool can_attempt(void)
 	return tg_store_ready();
 }
 
-/* One attempt, with the state, and the counts tracegale_check_in() waits on. */
-static int scheduled_attempt(void)
+/* Starts an attempt, whose steps attempt_step() then takes. */
+static void attempt_start(bool enrolling)
 {
-	atomic_val_t number = atomic_inc(&attempts_started) + 1;
+	const struct tg_link *link = tg_link_get();
 
+	atomic_inc(&attempts_started);
+	at = (__typeof__(at)){.link = link, .enrolling = enrolling, .id = new_id(), .started = k_uptime_get_32()};
+	session = (struct tg_session){
+		.buf = buffer, .cap = sizeof(buffer), .tx = buffer, .new_id = new_id, .pipeline = link->pipeline};
+	status.attempts++;
+	status.last_message_id = at.id;
 	status.state = TRACEGALE_STATE_CONNECTING;
 #if defined(CONFIG_TRACEGALE_OTA)
 	/* A new image's trial counts from here at the latest, on a link the application keeps down between check-ins. */
 	tg_ota_trial_start();
 #endif
-	tg_store_attempt_begin();
-	/* Credentials could have been erased while this thread waited for the lock. */
-	int rc = tg_store_ready() ? tg_core_attempt() : enroll();
-
-	tg_store_attempt_end();
-	status.state = rc == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
-	last_result = rc;
-	atomic_set(&attempts_finished, number);
-	k_sem_give(&done);
-	return rc;
+	go(enrolling ? STAGE_KEY : STAGE_OPEN);
 }
 
 /*
- * The engine. tracegale_run_engine() makes an attempt when one is due, and says how long until it should be called again.
- * Tracegale's own thread, with CONFIG_TRACEGALE_AUTOSTART, is a loop around it; without the thread, the application calls it,
- * or tracegale_check_in(). Only one context runs it at a time: engine_lock.
+ * The engine. tracegale_run_engine() starts an attempt when one is due, takes one step of it at a time, and says how long until
+ * it should be called again. Tracegale's own thread, with CONFIG_TRACEGALE_AUTOSTART, runs the same steps, and waits between
+ * them; without the thread, the application calls it, or tracegale_check_in(), which does the same for one attempt.
+ * engine_lock is held for each step, so contexts can take turns.
  */
 static K_MUTEX_DEFINE(engine_lock);
 static struct k_spinlock wake_lock;
+/* The thread that may wait and is running the attempt to its end, so tracegale_run_engine() leaves it alone. Under wake_lock. */
+static k_tid_t attending;
+/* tracegale_run_engine() was told so meanwhile, and is waiting to be woken. */
+static bool turned_away;
+/* Threads that want the attempt under way to end: see tg_core_exclusive_begin(). */
+static atomic_t cancel_asked;
 static void (*wake_handler)(void *context);
 static void *wake_context;
 
 /* Asks whoever runs the engine to run it now: Tracegale's thread, and the application's wake handler. Any context. */
-static void notify(void)
+void tg_core_notify(void)
 {
 	k_spinlock_key_t key = k_spin_lock(&wake_lock);
 	void (*handler)(void *context) = wake_handler;
@@ -535,6 +830,58 @@ static void schedule_after(int rc)
 	}
 }
 
+/* The attempt under way is over, with this result for tracegale_check_in(). */
+static void attempt_over(int rc)
+{
+	at.stage = STAGE_NONE;
+	last_result = rc;
+	atomic_set(&attempts_finished, atomic_get(&attempts_started));
+	k_sem_give(&done);
+}
+
+static void attempt_end(int rc)
+{
+	schedule_after(rc);
+	if (!atomic_get(&link_up)) {
+		status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
+	} else {
+		status.state = rc == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
+	}
+	attempt_over(rc);
+}
+
+/* Ends the attempt under way before its time, because what its connection uses is about to change. That's no failure, so the
+ * schedule stays as it is, and another attempt is still due.
+ */
+static void attempt_cancel(void)
+{
+	if (at.stage == STAGE_NONE) {
+		return;
+	}
+	if (at.stage == STAGE_KEEP) {
+		/* The connection is closed already, and how it went is known. */
+		(void)attempt_step();
+		return;
+	}
+	if (at.service != NULL) {
+		/* As if the connection had been lost, so that it keeps what the server hasn't got. */
+		session.rc = -TRACEGALE_ERR_SEND;
+		session.detail = -ECANCELED;
+		(void)at.service->step(&session, TG_EVENT_LOST);
+		at.service = NULL;
+	}
+	hang_up();
+#if defined(CONFIG_TRACEGALE_ENROLL)
+	if (at.enrolling && at.stage != STAGE_KEY) {
+		uint32_t ignored;
+
+		(void)tg_enroll_finish(-TRACEGALE_ERR_SEND, buffer, 0, at.id, &ignored, &ignored, &session.detail);
+	}
+#endif
+	status.state = failures == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
+	attempt_over(-TRACEGALE_ERR_SEND);
+}
+
 /* Milliseconds from now until an uptime, as the engine returns them. */
 static uint32_t ms_until(int64_t when, int64_t now)
 {
@@ -546,64 +893,232 @@ static uint32_t ms_until(int64_t when, int64_t now)
 static atomic_t network_came_up;
 #endif
 
-/* One run of the engine, with engine_lock held: at most one attempt. */
+/* One step of the engine, with engine_lock held. */
 static uint32_t engine_step(void)
 {
 	load_once();
-	for (bool attempted = false;; attempted = true) {
-		if (!can_attempt()) {
-			status.state = TRACEGALE_STATE_UNPROVISIONED;
-			return TRACEGALE_ENGINE_IDLE;
+	if (at.stage != STAGE_NONE) {
+		uint32_t wait = attempt_step();
+
+		if (at.stage != STAGE_NONE) {
+			return wait;
 		}
-		int64_t now = k_uptime_get();
-		bool asked_now = atomic_get(&asked) != 0;
+	}
+	if (!can_attempt()) {
+		status.state = TRACEGALE_STATE_UNPROVISIONED;
+		return TRACEGALE_ENGINE_IDLE;
+	}
+	int64_t now = k_uptime_get();
+	bool asked_now = atomic_get(&asked) != 0;
 
 #if defined(CONFIG_TRACEGALE_NET_WAKE)
-		if (!asked_now && atomic_clear(&network_came_up)) {
-			uint32_t delay = 0;
+	if (!asked_now && atomic_clear(&network_came_up)) {
+		uint32_t delay = 0;
 
-			if (CONFIG_TRACEGALE_NET_WAKE_JITTER_S > 0) {
-				delay = sys_rand32_get() % (CONFIG_TRACEGALE_NET_WAKE_JITTER_S + 1U);
-				LOG_INF("Network is up, trying again in %u s", delay);
-			}
-			forced_at = now + delay * (int64_t)MSEC_PER_SEC;
+		if (CONFIG_TRACEGALE_NET_WAKE_JITTER_S > 0) {
+			delay = sys_rand32_get() % (CONFIG_TRACEGALE_NET_WAKE_JITTER_S + 1U);
+			LOG_INF("Network is up, trying again in %u s", delay);
 		}
-#endif
-		if (forced_at >= 0 && now >= forced_at) {
-			asked_now = true;
-		}
-		if (!asked_now && !atomic_get(&link_up)) {
-			/* Nothing is due while the application's link is down: tracegale_link_set(true) wakes the engine. */
-			status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
-			return forced_at >= 0 ? ms_until(forced_at, now) : TRACEGALE_ENGINE_IDLE;
-		}
-		if (!asked_now && now < due) {
-			if (status.state == TRACEGALE_STATE_WAITING_FOR_LINK) {
-				status.state = failures == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
-			}
-			return ms_until(forced_at >= 0 ? MIN(due, forced_at) : due, now);
-		}
-		if (attempted) {
-			/* Asked again during the attempt: one attempt per call, so the caller decides when the next runs. */
-			return 0;
-		}
-		atomic_clear(&asked);
-		forced_at = -1;
-		schedule_after(scheduled_attempt());
+		forced_at = now + delay * (int64_t)MSEC_PER_SEC;
 	}
+#endif
+	if (forced_at >= 0 && now >= forced_at) {
+		asked_now = true;
+	}
+	if (!asked_now && !atomic_get(&link_up)) {
+		/* Nothing is due while the application's link is down: tracegale_link_set(true) wakes the engine. */
+		status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
+		return forced_at >= 0 ? ms_until(forced_at, now) : TRACEGALE_ENGINE_IDLE;
+	}
+	if (!asked_now && now < due) {
+		if (status.state == TRACEGALE_STATE_WAITING_FOR_LINK) {
+			status.state = failures == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
+		}
+		return ms_until(forced_at >= 0 ? MIN(due, forced_at) : due, now);
+	}
+	if (atomic_get(&cancel_asked) != 0) {
+		/* Another thread is about to change what a connection uses. */
+		return LOOK_LAST_MS;
+	}
+	atomic_clear(&asked);
+	forced_at = -1;
+	attempt_start(!tg_store_ready());
+	return 0;
 }
 
 uint32_t tracegale_run_engine(void)
 {
-	/* Another context is running it, such as Tracegale's own thread: the wake handler says when to try again. */
-	if (k_mutex_lock(&engine_lock, K_NO_WAIT) != 0) {
-		return TRACEGALE_ENGINE_IDLE;
+#if defined(CONFIG_TRACEGALE_AUTOSTART)
+	/* Tracegale's own thread does it. */
+	return TRACEGALE_ENGINE_IDLE;
+#else
+	bool locked = k_mutex_lock(&engine_lock, K_NO_WAIT) == 0;
+	k_spinlock_key_t key = k_spin_lock(&wake_lock);
+	bool leave = attending != NULL;
+
+	/* Another thread's tracegale_check_in() has the attempt, and the wake handler is called when it's over. */
+	turned_away = leave;
+	k_spin_unlock(&wake_lock, key);
+	if (leave || !locked) {
+		if (locked) {
+			k_mutex_unlock(&engine_lock);
+		}
+		/* Without the lock, another thread is changing the credentials, or is about to start an attempt. */
+		return leave ? TRACEGALE_ENGINE_IDLE : LOOK_LAST_MS;
 	}
 	engine_used = true;
+#if defined(TG_CONNECT_THREAD)
+	tg_connect_elsewhere = tg_connect_on_thread;
+#endif
+
+	bool busy = at.stage != STAGE_NONE;
+	uint32_t started = k_uptime_get_32();
 	uint32_t wait = engine_step();
 
+	status.longest_step_ms = MAX(status.longest_step_ms, k_uptime_get_32() - started);
+	if (busy && at.stage == STAGE_NONE) {
+		note_caller_stack();
+	}
 	k_mutex_unlock(&engine_lock);
 	return wait;
+#endif
+}
+
+/* How long a context that may wait does so at a time, so that provisioning on another thread isn't held up. */
+#define WAIT_SLICE_MS 500
+
+/* For a context that may wait, between two steps, with engine_lock held: until the link has something, where it can tell, or
+ * for as long as the step said.
+ */
+static void wait_for_step(uint32_t ms)
+{
+	if (ms == 0) {
+		return;
+	}
+	if (at.stage != STAGE_NONE && at.traffic == TRAFFIC_RECEIVE && at.link->wait != NULL) {
+		at.link->wait((uint32_t)CLAMP(at.deadline - k_uptime_get(), 1, WAIT_SLICE_MS));
+		at.look_ms = LOOK_FIRST_MS;
+		return;
+	}
+	k_msleep(ms);
+}
+
+/* One step of the attempt for a context that may wait, and the wait after it. Another thread may have asked for the attempt's
+ * end meanwhile, and it ends here, so that a link's calls all come from this thread.
+ */
+static void attend_step(void)
+{
+	wait_for_step(attempt_step());
+	if (atomic_get(&cancel_asked) != 0) {
+		attempt_cancel();
+	}
+}
+
+/* Takes the attempt under way to its end, waiting where it has to. Called with engine_lock held, which it gives up between two
+ * steps and at the end. @return the attempt's result.
+ */
+static int attend(void)
+{
+	atomic_val_t number = atomic_get(&attempts_started);
+	k_spinlock_key_t key = k_spin_lock(&wake_lock);
+	bool tell;
+	int rc;
+
+	attending = k_current_get();
+	k_spin_unlock(&wake_lock, key);
+	while ((atomic_val_t)(atomic_get(&attempts_finished) - number) < 0) {
+		attend_step();
+		k_mutex_unlock(&engine_lock);
+		k_mutex_lock(&engine_lock, K_FOREVER);
+	}
+	rc = last_result;
+	key = k_spin_lock(&wake_lock);
+	attending = NULL;
+	tell = turned_away;
+	turned_away = false;
+	k_spin_unlock(&wake_lock, key);
+	k_mutex_unlock(&engine_lock);
+	if (tell) {
+		tg_core_notify();
+	}
+	return rc;
+}
+
+bool tg_core_engine_runs(void)
+{
+	return IS_ENABLED(CONFIG_TRACEGALE_AUTOSTART) || engine_used;
+}
+
+bool tg_core_may_wait(void)
+{
+	return attending != NULL;
+}
+
+int tg_core_attempt(void)
+{
+	k_mutex_lock(&engine_lock, K_FOREVER);
+	if (at.stage == STAGE_NONE) {
+		attempt_start(false);
+	}
+	return attend();
+}
+
+#if defined(CONFIG_ZTEST)
+int tg_core_attempt_in_steps(uint32_t *longest_us, bool (*between)(void))
+{
+	*longest_us = 0;
+	attempt_start(false);
+	while (at.stage != STAGE_NONE) {
+		uint32_t started = k_cycle_get_32();
+		uint32_t wait = attempt_step();
+
+		*longest_us = MAX(*longest_us, k_cyc_to_us_ceil32(k_cycle_get_32() - started));
+		if (between != NULL && !between()) {
+			/* The power is cut: nothing is tidied up. */
+			attempt_over(-ECANCELED);
+			return -ECANCELED;
+		}
+		k_msleep(wait);
+	}
+	return last_result;
+}
+#endif
+
+void tg_core_exclusive_begin(void)
+{
+	atomic_inc(&cancel_asked);
+	k_mutex_lock(&engine_lock, K_FOREVER);
+	/* A thread that may wait ends its attempt itself, at its next step. The application's own loop may be this very thread, so
+	 * an attempt of tracegale_run_engine() is ended here.
+	 */
+	while (at.stage != STAGE_NONE && attending != NULL && attending != k_current_get()) {
+		k_mutex_unlock(&engine_lock);
+		k_msleep(1);
+		k_mutex_lock(&engine_lock, K_FOREVER);
+	}
+	atomic_dec(&cancel_asked);
+	if (!stepping) {
+		attempt_cancel();
+		tg_connect_settle();
+	}
+}
+
+void tg_core_exclusive_end(void)
+{
+	k_mutex_unlock(&engine_lock);
+}
+
+/* Waits for another context's attempt. @return its result, or -TRACEGALE_ERR_TIMEOUT. */
+static int wait_for_attempt(atomic_val_t number, k_timepoint_t until)
+{
+	while ((atomic_val_t)(atomic_get(&attempts_finished) - number) < 0) {
+		if (k_sem_take(&done, sys_timepoint_timeout(until)) != 0) {
+			return -TRACEGALE_ERR_TIMEOUT;
+		}
+	}
+	/* For another waiter, if there is one. */
+	k_sem_give(&done);
+	return last_result;
 }
 
 void tg_core_wake(void)
@@ -612,13 +1127,13 @@ void tg_core_wake(void)
 		/* New provisioning is tried at once, but only on a link that's up. */
 		atomic_set(&asked, 1);
 	}
-	notify();
+	tg_core_notify();
 }
 
 void tracegale_connect_now(void)
 {
 	atomic_set(&asked, 1);
-	notify();
+	tg_core_notify();
 }
 
 #if defined(CONFIG_TRACEGALE_AUTOSTART)
@@ -644,14 +1159,7 @@ int tracegale_check_in(k_timeout_t timeout)
 		target = started + 1;
 		tracegale_connect_now();
 	}
-	while ((atomic_val_t)(atomic_get(&attempts_finished) - target) < 0) {
-		if (k_sem_take(&done, sys_timepoint_timeout(until)) != 0) {
-			return -TRACEGALE_ERR_TIMEOUT;
-		}
-	}
-	/* For another waiter, if there is one. */
-	k_sem_give(&done);
-	return last_result;
+	return wait_for_attempt(target, until);
 }
 
 void tracegale_link_set(bool up)
@@ -663,7 +1171,7 @@ void tracegale_link_set(bool up)
 #endif
 	if (atomic_set(&link_up, up) != up && up) {
 		/* The engine checks whether an attempt came due while the link was down. */
-		notify();
+		tg_core_notify();
 	}
 }
 #else
@@ -680,32 +1188,31 @@ SYS_INIT(load_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
 int tracegale_check_in(k_timeout_t timeout)
 {
-	/* The timeout bounds the wait for another caller's attempt, which this one then follows. */
+	k_timepoint_t until = sys_timepoint_calc(timeout);
+
 	if (k_mutex_lock(&engine_lock, timeout) != 0) {
 		return -TRACEGALE_ERR_TIMEOUT;
 	}
+	if (attending != NULL) {
+		/* Another thread's call is making one, and this waits for it, rather than making a second straight after. */
+		atomic_val_t number = atomic_get(&attempts_started);
+
+		k_mutex_unlock(&engine_lock);
+		return wait_for_attempt(number, until);
+	}
 	load_once();
 	atomic_clear(&asked);
-	if (!can_attempt()) {
-		status.state = TRACEGALE_STATE_UNPROVISIONED;
-		k_mutex_unlock(&engine_lock);
-		return -TRACEGALE_ERR_NOT_PROVISIONED;
+	if (at.stage == STAGE_NONE) {
+		if (!can_attempt()) {
+			status.state = TRACEGALE_STATE_UNPROVISIONED;
+			k_mutex_unlock(&engine_lock);
+			return -TRACEGALE_ERR_NOT_PROVISIONED;
+		}
+		attempt_start(!tg_store_ready());
 	}
-	int rc = scheduled_attempt();
+	int rc = attend();
 
-	/* So that tracegale_run_engine(), if the application also calls it, schedules from this attempt. */
-	schedule_after(rc);
-#if defined(CONFIG_INIT_STACKS) && defined(CONFIG_THREAD_STACK_INFO)
-	size_t unused = 0;
-
-	if (k_thread_stack_space_get(k_current_get(), &unused) == 0 && unused < caller_stack_least) {
-		caller_stack_least = unused;
-	}
-#endif
-	if (!atomic_get(&link_up)) {
-		status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
-	}
-	k_mutex_unlock(&engine_lock);
+	note_caller_stack();
 	return rc;
 }
 
@@ -723,7 +1230,7 @@ void tracegale_link_set(bool up)
 				  : TRACEGALE_STATE_WAITING_FOR_LINK;
 	}
 	if (up && !was) {
-		notify();
+		tg_core_notify();
 	}
 }
 #endif
@@ -740,7 +1247,7 @@ static void network_up(tg_net_event_t event, struct net_if *iface, void *info, s
 	 */
 	if (event == NET_EVENT_L4_CONNECTED && status.state == TRACEGALE_STATE_BACKING_OFF) {
 		atomic_set(&network_came_up, 1);
-		notify();
+		tg_core_notify();
 	}
 }
 
@@ -754,10 +1261,25 @@ static void run(void *a, void *b, void *c)
 	ARG_UNUSED(a);
 	ARG_UNUSED(b);
 	ARG_UNUSED(c);
+	attending = k_current_get();
+	engine_used = true;
 	for (;;) {
-		uint32_t wait = tracegale_run_engine();
+		k_mutex_lock(&engine_lock, K_FOREVER);
 
-		(void)k_sem_take(&wake, wait == TRACEGALE_ENGINE_IDLE ? K_FOREVER : K_MSEC(wait));
+		uint32_t wait = 0;
+
+		if (at.stage != STAGE_NONE) {
+			attend_step();
+		} else {
+			wait = engine_step();
+		}
+
+		bool busy = at.stage != STAGE_NONE;
+
+		k_mutex_unlock(&engine_lock);
+		if (!busy) {
+			(void)k_sem_take(&wake, wait == TRACEGALE_ENGINE_IDLE ? K_FOREVER : K_MSEC(wait));
+		}
 	}
 }
 

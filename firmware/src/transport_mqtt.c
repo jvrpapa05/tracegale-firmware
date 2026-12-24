@@ -7,7 +7,7 @@
  *
  * Only what the binding needs is here: connect, subscribe, publish and acknowledge. A check-in connects, sends its messages one
  * at a time, and disconnects, as over HTTPS. The payload is read straight into the caller's buffer, so the binding needs no
- * buffer the size of a message.
+ * buffer the size of a message. Once connected, no call waits: it takes what has come, and the next goes on from there.
  */
 
 #include <errno.h>
@@ -18,6 +18,7 @@
 
 #include <tracegale/tracegale.h>
 
+#include "connect.h"
 #include "identity.h"
 #include "store.h"
 #include "tls_socket.h"
@@ -48,64 +49,96 @@ static char up[TOPIC_MAX + 1];
 static char down[TOPIC_MAX + 1];
 static uint16_t packet_id;
 
-static int send_all(const uint8_t *data, size_t len)
-{
-	while (len > 0) {
-		ssize_t sent = zsock_send(sock, data, len, 0);
+/* How much of the message under way has gone. Its packet ID stays the same until all of it has. */
+static size_t sent;
+static bool sending;
 
-		if (sent < 0) {
-			return -errno;
-		}
-		data += sent;
-		len -= sent;
-	}
-	return 0;
+/* Which part of an incoming packet comes next. */
+enum part {
+	PART_FIRST,
+	PART_LENGTH,
+	PART_TOPIC_LEN,
+	PART_TOPIC,
+	PART_ID,
+	PART_PAYLOAD,
+	PART_ACK,
+	/* A packet that isn't a reply, such as a PUBACK. A reply proves that the server has the message anyway. */
+	PART_REST,
+};
+
+/* The packet being read. */
+static struct {
+	uint8_t part;
+	uint8_t first;
+	uint8_t length_bytes;
+	/* It's on the down topic, and its payload fits the reply's buffer. */
+	bool mine;
+	bool too_large;
+	/* What's left of the packet after what has been read. */
+	uint32_t left;
+	size_t payload;
+	uint16_t topic_len;
+	uint8_t id[2];
+	/* How much of the part has come, and where the short ones go. */
+	size_t have;
+	uint8_t bytes[TOPIC_MAX];
+} packet;
+
+static void forget_input(void)
+{
+	sent = 0;
+	sending = false;
+	memset(&packet, 0, sizeof(packet));
 }
 
-/* Reads exactly len bytes before the deadline, into data, or throws them away when data is NULL. */
-static int recv_exact(uint8_t *data, size_t len, k_timepoint_t deadline)
+/* Reads the part of the packet under way, len bytes into data, or nowhere when it's NULL. @return 0 once all of it has come, or a
+ * negative errno.
+ */
+static int read_part(uint8_t *data, size_t len)
 {
 	uint8_t sink[32];
 
-	while (len > 0) {
-		struct zsock_pollfd fd = {.fd = sock, .events = ZSOCK_POLLIN};
-		int64_t left = k_ticks_to_ms_ceil64(sys_timepoint_timeout(deadline).ticks);
-		size_t want = data != NULL ? len : MIN(len, sizeof(sink));
-		ssize_t got;
+	while (packet.have < len) {
+		size_t want = len - packet.have;
+		ssize_t got = data != NULL ? tg_tls_receive(sock, &data[packet.have], want)
+					   : tg_tls_receive(sock, sink, MIN(want, sizeof(sink)));
 
-		if (sys_timepoint_expired(deadline)) {
-			return -ETIMEDOUT;
+		if (got < 0) {
+			return (int)got;
 		}
-		if (zsock_poll(&fd, 1, (int)MIN(left, INT32_MAX)) <= 0) {
-			return -ETIMEDOUT;
-		}
-		got = zsock_recv(sock, data != NULL ? data : sink, want, 0);
-		if (got <= 0) {
-			return got == 0 ? -ECONNRESET : -errno;
-		}
-		if (data != NULL) {
-			data += got;
-		}
-		len -= got;
+		packet.have += got;
 	}
+	packet.have = 0;
 	return 0;
 }
 
 /* Reads a packet's fixed header: its first byte, and the length of the rest. */
-static int recv_header(uint8_t *first, uint32_t *remaining, k_timepoint_t deadline)
+static int read_header(void)
 {
-	uint8_t b;
-	int rc = recv_exact(first, 1, deadline);
+	int rc = 0;
 
-	*remaining = 0;
-	for (int i = 0; rc == 0 && i < 4; i++) {
-		rc = recv_exact(&b, 1, deadline);
-		*remaining |= (uint32_t)(b & 0x7f) << (7 * i);
-		if (rc == 0 && (b & 0x80) == 0) {
+	if (packet.part == PART_FIRST) {
+		rc = read_part(&packet.first, 1);
+		if (rc != 0) {
+			return rc;
+		}
+		packet.part = PART_LENGTH;
+		packet.length_bytes = 0;
+		packet.left = 0;
+	}
+	for (;;) {
+		rc = read_part(packet.bytes, 1);
+		if (rc != 0) {
+			return rc;
+		}
+		packet.left |= (uint32_t)(packet.bytes[0] & 0x7f) << (7 * packet.length_bytes++);
+		if ((packet.bytes[0] & 0x80) == 0) {
 			return 0;
 		}
+		if (packet.length_bytes == 4) {
+			return -EBADMSG;
+		}
 	}
-	return rc != 0 ? rc : -EBADMSG;
 }
 
 /* Writes a fixed header. @return its length. */
@@ -137,20 +170,61 @@ static int as_error(int rc, int *detail)
 	return rc == -ETIMEDOUT ? -TRACEGALE_ERR_TIMEOUT : -TRACEGALE_ERR_SEND;
 }
 
-static void drop(void)
+static void mqtt_disconnect_now(void)
 {
-	zsock_close(sock);
-	sock = -1;
+	if (sock >= 0) {
+		zsock_close(sock);
+		sock = -1;
+	}
 }
 
-static int mqtt_open(int *detail)
+/* While connecting, which may wait: sends a small packet. */
+static int send_packet(const uint8_t *data, size_t len, k_timepoint_t deadline)
 {
-	uint8_t packet[16 + TOPIC_MAX + TG_IDENTITY_MAX];
-	k_timepoint_t deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
+	int rc;
+
+	while ((rc = tg_tls_send(sock, data, len, NULL, 0, &sent)) == -EAGAIN) {
+		if (sys_timepoint_expired(deadline)) {
+			return -ETIMEDOUT;
+		}
+		k_msleep(10);
+	}
+	return rc;
+}
+
+/* While connecting: waits for one packet of this kind and length, and reads it into data. */
+static int await_packet(uint8_t kind, uint8_t *data, size_t len, k_timepoint_t deadline)
+{
+	for (;;) {
+		int rc = packet.part == PART_REST ? read_part(data, len) : read_header();
+
+		if (rc == 0 && packet.part == PART_REST) {
+			packet.part = PART_FIRST;
+			return 0;
+		}
+		if (rc == 0) {
+			if (packet.first != kind || packet.left != len) {
+				return -EBADMSG;
+			}
+			packet.part = PART_REST;
+		} else if (rc != -EAGAIN) {
+			return rc;
+		} else if (sys_timepoint_expired(deadline)) {
+			return -ETIMEDOUT;
+		} else {
+			tg_tls_wait(sock, (uint32_t)k_ticks_to_ms_ceil64(sys_timepoint_timeout(deadline).ticks));
+		}
+	}
+}
+
+/* Connects, over TLS and then MQTT, and subscribes to the replies. It waits: see connect.h. */
+static int mqtt_connect_now(int *detail)
+{
+	uint8_t out[16 + TOPIC_MAX + TG_IDENTITY_MAX];
+	k_timepoint_t deadline;
 	size_t cert_len, id_len, n, var;
 	const uint8_t *cert = tg_store_credential(TRACEGALE_CREDENTIAL_DEVICE_CERT, &cert_len);
-	uint8_t first, ack[2];
-	uint32_t remaining;
+	uint8_t ack[3];
 	int rc;
 
 	/* The broker takes the identity from the certificate too, and allows this device only its own topics. */
@@ -165,119 +239,58 @@ static int mqtt_open(int *detail)
 	if (rc != 0) {
 		return rc;
 	}
+	forget_input();
+	/* From here, since the handshake alone can take that long on a small chip. */
+	deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
 
 	/* CONNECT: MQTT 3.1.1, a clean session, and the identity as the client ID. */
 	var = 10 + 2 + id_len;
-	n = put_header(packet, CONNECT, var);
-	n += put_string(&packet[n], "MQTT", 4);
-	packet[n++] = 4;
-	packet[n++] = 0x02;
-	packet[n++] = KEEPALIVE_S >> 8;
-	packet[n++] = KEEPALIVE_S & 0xff;
-	n += put_string(&packet[n], identity, id_len);
-	rc = send_all(packet, n);
+	n = put_header(out, CONNECT, var);
+	n += put_string(&out[n], "MQTT", 4);
+	out[n++] = 4;
+	out[n++] = 0x02;
+	out[n++] = KEEPALIVE_S >> 8;
+	out[n++] = KEEPALIVE_S & 0xff;
+	n += put_string(&out[n], identity, id_len);
+	rc = send_packet(out, n, deadline);
 	if (rc == 0) {
-		rc = recv_header(&first, &remaining, deadline);
-	}
-	if (rc == 0 && (first != CONNACK || remaining != 2)) {
-		rc = -EBADMSG;
-	}
-	if (rc == 0) {
-		rc = recv_exact(ack, 2, deadline);
+		rc = await_packet(CONNACK, ack, 2, deadline);
 	}
 	if (rc != 0) {
-		drop();
+		mqtt_disconnect_now();
 		return rc == -EBADMSG ? -TRACEGALE_ERR_BAD_REPLY : as_error(rc, detail);
 	}
 	if (ack[1] != 0) {
 		*detail = ack[1];
 		LOG_WRN("The broker refused the connection: %d", ack[1]);
-		drop();
+		mqtt_disconnect_now();
 		return -TRACEGALE_ERR_REFUSED;
 	}
 
 	/* SUBSCRIBE to the replies, at QoS 1. */
-	n = put_header(packet, SUBSCRIBE, 2 + 2 + strlen(down) + 1);
-	packet[n++] = 0;
-	packet[n++] = 1;
-	n += put_string(&packet[n], down, strlen(down));
-	packet[n++] = 1;
-	rc = send_all(packet, n);
+	n = put_header(out, SUBSCRIBE, 2 + 2 + strlen(down) + 1);
+	out[n++] = 0;
+	out[n++] = 1;
+	n += put_string(&out[n], down, strlen(down));
+	out[n++] = 1;
+	rc = send_packet(out, n, deadline);
 	if (rc == 0) {
-		rc = recv_header(&first, &remaining, deadline);
-	}
-	if (rc == 0 && (first != SUBACK || remaining != 3)) {
-		rc = -EBADMSG;
-	}
-	if (rc == 0) {
-		uint8_t sub[3];
-
-		rc = recv_exact(sub, 3, deadline);
-		if (rc == 0 && sub[2] == 0x80) {
-			*detail = 0x80;
-			drop();
-			return -TRACEGALE_ERR_REFUSED;
-		}
+		rc = await_packet(SUBACK, ack, 3, deadline);
 	}
 	if (rc != 0) {
-		drop();
+		mqtt_disconnect_now();
 		return rc == -EBADMSG ? -TRACEGALE_ERR_BAD_REPLY : as_error(rc, detail);
+	}
+	if (ack[2] == 0x80) {
+		*detail = 0x80;
+		mqtt_disconnect_now();
+		return -TRACEGALE_ERR_REFUSED;
 	}
 	packet_id = 1;
 	return 0;
 }
 
-/* Reads one incoming PUBLISH whose first byte has been read. @return 1 for a reply in rx, 0 for anything else, or an error. */
-static int recv_publish(uint8_t first, uint32_t remaining, uint8_t *rx, size_t rx_cap, size_t *rx_len, k_timepoint_t deadline)
-{
-	uint8_t len[2], topic[TOPIC_MAX], id[2];
-	uint8_t qos = (first >> 1) & 0x03;
-	size_t topic_len, payload;
-	int rc = recv_exact(len, 2, deadline);
-
-	if (rc != 0) {
-		return rc;
-	}
-	topic_len = (len[0] << 8) | len[1];
-	if (topic_len + 2 + (qos ? 2 : 0) > remaining) {
-		return -EBADMSG;
-	}
-	payload = remaining - 2 - topic_len - (qos ? 2 : 0);
-	if (topic_len > sizeof(topic)) {
-		rc = recv_exact(NULL, topic_len, deadline);
-		topic_len = 0;
-	} else {
-		rc = recv_exact(topic, topic_len, deadline);
-	}
-	if (rc == 0 && qos > 0) {
-		rc = recv_exact(id, 2, deadline);
-	}
-	if (rc != 0) {
-		return rc;
-	}
-	bool mine = topic_len == strlen(down) && memcmp(topic, down, topic_len) == 0;
-
-	if (mine && payload <= rx_cap) {
-		rc = recv_exact(rx, payload, deadline);
-		*rx_len = payload;
-	} else {
-		rc = recv_exact(NULL, payload, deadline);
-	}
-	if (rc == 0 && qos == 1) {
-		uint8_t puback[4] = {PUBACK, 2, id[0], id[1]};
-
-		rc = send_all(puback, sizeof(puback));
-	}
-	if (rc != 0) {
-		return rc;
-	}
-	if (mine && payload > rx_cap) {
-		return -EMSGSIZE;
-	}
-	return mine ? 1 : 0;
-}
-
-/* Publishes one message on the up topic, at QoS 1, without waiting for anything. */
+/* Publishes one message on the up topic, at QoS 1, without waiting for the broker to acknowledge it. */
 static int mqtt_send(const uint8_t *tx, size_t tx_len, int *detail)
 {
 	uint8_t head[8 + TOPIC_MAX];
@@ -287,83 +300,149 @@ static int mqtt_send(const uint8_t *tx, size_t tx_len, int *detail)
 	if (sock < 0) {
 		return -TRACEGALE_ERR_SEND;
 	}
-	packet_id = packet_id == UINT16_MAX ? 1 : packet_id + 1;
+	if (!sending) {
+		sending = true;
+		packet_id = packet_id == UINT16_MAX ? 1 : packet_id + 1;
+	}
 	n = put_header(head, PUBLISH | (1 << 1), 2 + topic_len + 2 + tx_len);
 	n += put_string(&head[n], up, topic_len);
 	head[n++] = packet_id >> 8;
 	head[n++] = packet_id & 0xff;
-	rc = send_all(head, n);
-	if (rc == 0) {
-		rc = send_all(tx, tx_len);
+	rc = tg_tls_send(sock, head, n, tx, tx_len, &sent);
+	if (rc == -EAGAIN) {
+		return TG_LINK_BUSY;
 	}
+	sending = false;
 	return rc == 0 ? 0 : as_error(rc, detail);
 }
 
-/* Waits for the next reply on the down topic. */
+/* Reads the next part of a packet. @return 0 once the packet is whole, 1 if more of it follows, or a negative errno. */
+static int next_part(uint8_t *rx, size_t rx_cap)
+{
+	uint8_t qos = (packet.first >> 1) & 0x03;
+	int rc;
+
+	switch (packet.part) {
+	case PART_TOPIC_LEN:
+		rc = read_part(packet.bytes, 2);
+		if (rc != 0) {
+			return rc;
+		}
+		packet.topic_len = (packet.bytes[0] << 8) | packet.bytes[1];
+		if (packet.topic_len + 2U + (qos != 0 ? 2U : 0U) > packet.left) {
+			return -EBADMSG;
+		}
+		packet.payload = packet.left - 2 - packet.topic_len - (qos != 0 ? 2 : 0);
+		packet.part = PART_TOPIC;
+		return 1;
+	case PART_TOPIC: {
+		bool fits = packet.topic_len <= sizeof(packet.bytes);
+
+		rc = read_part(fits ? packet.bytes : NULL, packet.topic_len);
+		if (rc != 0) {
+			return rc;
+		}
+		bool ours = fits && packet.topic_len == strlen(down) && memcmp(packet.bytes, down, packet.topic_len) == 0;
+
+		packet.mine = ours && packet.payload <= rx_cap;
+		packet.too_large = ours && !packet.mine;
+		packet.part = qos != 0 ? PART_ID : PART_PAYLOAD;
+		return 1;
+	}
+	case PART_ID:
+		rc = read_part(packet.id, 2);
+		packet.part = rc == 0 ? PART_PAYLOAD : PART_ID;
+		return rc == 0 ? 1 : rc;
+	case PART_PAYLOAD:
+		rc = read_part(packet.mine ? rx : NULL, packet.payload);
+		if (rc != 0) {
+			return rc;
+		}
+		packet.part = PART_ACK;
+		return qos == 1 ? 1 : 0;
+	case PART_ACK: {
+		uint8_t puback[4] = {PUBACK, 2, packet.id[0], packet.id[1]};
+
+		/* No message is being sent while a reply is read, so this has "sent" to itself. */
+		return tg_tls_send(sock, puback, sizeof(puback), NULL, 0, &sent);
+	}
+	case PART_REST:
+		packet.mine = false;
+		packet.too_large = false;
+		return read_part(NULL, packet.left);
+	default:
+		rc = read_header();
+		if (rc != 0) {
+			return rc;
+		}
+		packet.part = (packet.first & 0xf0) == PUBLISH ? PART_TOPIC_LEN : PART_REST;
+		return 1;
+	}
+}
+
+/* The next reply on the down topic, if it has come. */
 static int mqtt_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
 {
-	k_timepoint_t deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
-	int rc = 0;
-
 	if (sock < 0) {
 		return -TRACEGALE_ERR_SEND;
 	}
-	/* The reply comes on the down topic. The broker's PUBACK for this message may come before or after it, and is passed
-	 * over, since a reply proves the server has the message.
-	 */
 	for (;;) {
-		uint8_t first;
-		uint32_t remaining;
+		int rc = next_part(rx, rx_cap);
 
-		rc = recv_header(&first, &remaining, deadline);
-		if (rc != 0) {
-			break;
+		if (rc == -EAGAIN) {
+			return TG_LINK_BUSY;
 		}
-		if ((first & 0xf0) == PUBLISH) {
-			rc = recv_publish(first, remaining, rx, rx_cap, rx_len, deadline);
-			if (rc == 1) {
+		if (rc == -EBADMSG) {
+			return -TRACEGALE_ERR_BAD_REPLY;
+		}
+		if (rc < 0) {
+			return as_error(rc, detail);
+		}
+		if (rc == 0) {
+			/* A whole packet, and the next starts from here. */
+			packet.part = PART_FIRST;
+			if (packet.too_large) {
+				return -TRACEGALE_ERR_TOO_LARGE;
+			}
+			if (packet.mine) {
+				*rx_len = packet.payload;
 				return 0;
 			}
-			if (rc != 0) {
-				break;
-			}
-		} else {
-			rc = recv_exact(NULL, remaining, deadline);
-			if (rc != 0) {
-				break;
-			}
 		}
 	}
-	if (rc == -EMSGSIZE) {
-		return -TRACEGALE_ERR_TOO_LARGE;
-	}
-	if (rc == -EBADMSG) {
-		return -TRACEGALE_ERR_BAD_REPLY;
-	}
-	return as_error(rc, detail);
 }
 
-static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
+static int mqtt_open(int *detail)
 {
-	int rc = mqtt_send(tx, tx_len, detail);
+	static const struct tg_connector connector = {.connect = mqtt_connect_now, .disconnect = mqtt_disconnect_now};
 
-	return rc == 0 ? mqtt_receive(rx, rx_cap, rx_len, detail) : rc;
+	return tg_connect(&connector, detail);
 }
 
 static void mqtt_close(void)
 {
-	if (sock >= 0) {
-		static const uint8_t bye[] = {DISCONNECT, 0};
+	static const uint8_t bye[] = {DISCONNECT, 0};
 
-		(void)send_all(bye, sizeof(bye));
-		drop();
+	if (tg_connect_stop() || sock < 0) {
+		return;
 	}
+	(void)zsock_send(sock, bye, sizeof(bye), ZSOCK_MSG_DONTWAIT);
+	mqtt_disconnect_now();
 }
 
-const struct tg_transport *tg_transport_get(void)
+static void mqtt_wait(uint32_t ms)
 {
-	static const struct tg_transport mqtt = {
-		.open = mqtt_open, .exchange = mqtt_exchange, .close = mqtt_close, .send = mqtt_send, .receive = mqtt_receive};
+	tg_tls_wait(sock, ms);
+}
+
+const struct tg_link *tg_link_get(void)
+{
+	static const struct tg_link mqtt = {.open = mqtt_open,
+					    .send = mqtt_send,
+					    .receive = mqtt_receive,
+					    .close = mqtt_close,
+					    .wait = mqtt_wait,
+					    .pipeline = true};
 
 	return &mqtt;
 }

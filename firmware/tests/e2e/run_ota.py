@@ -241,7 +241,11 @@ def run(args):
             status = wait_device(device, lambda s: s["update"].startswith("none"), 30)
             assert status["firmware"] == "1.3.0" and status["last update result"] == str(DAMAGED), status
             print("ok: a download continued after its connection dropped, and one with a damaged piece was reported and not installed")
-            print(f"Tracegale's thread: {status.get('stack free', 'unknown')} bytes of stack free")
+            print(f"Stack free: {status.get('stack free', 'unknown')} bytes")
+            if "longest step" in status:
+                # The application's own loop runs it. The emulated flash takes no time, so this finds only a call that waited.
+                assert int(status["longest step"].split()[0]) < 500, status
+                print(f"ok: through the last download, the application's own loop was held up for {status['longest step']} at the most")
         finally:
             device.stop()
             server.stop()

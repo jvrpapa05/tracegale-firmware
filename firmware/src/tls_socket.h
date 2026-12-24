@@ -8,6 +8,10 @@
 #ifndef TG_TLS_SOCKET_H_
 #define TG_TLS_SOCKET_H_
 
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
+
 /**
  * Connects to the provisioned server and port over TLS, with the device's credentials, always verifying the server.
  *
@@ -15,5 +19,22 @@
  * @return 0, or a negative tracegale_error, with *detail set if useful.
  */
 int tg_tls_open(int *out, int *detail);
+
+/**
+ * Sends a message in two parts, a head and a body, as much of it as can go without waiting.
+ *
+ * @param sent how much of both has gone, 0 at first. Kept between calls, and set back to 0 once all of it has.
+ * @return 0 once all of it has gone, or a negative errno: -EAGAIN to be called again with the same message.
+ */
+int tg_tls_send(int sock, const void *head, size_t head_len, const void *body, size_t body_len, size_t *sent);
+
+/** Reads what has come, up to cap bytes. @return how many, or a negative errno: -EAGAIN if nothing has. */
+ssize_t tg_tls_receive(int sock, uint8_t *data, size_t cap);
+
+/** Waits until there's something to read, up to this many milliseconds. */
+void tg_tls_wait(int sock, uint32_t ms);
+
+/** A failure of either, as a negative tracegale_error, with *detail set. */
+int tg_tls_failed(int err, int *detail);
 
 #endif /* TG_TLS_SOCKET_H_ */

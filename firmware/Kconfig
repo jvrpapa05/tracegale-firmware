@@ -121,8 +121,8 @@ config TRACEGALE_AUTOSTART
 	bool "Start reporting automatically once provisioned"
 	default y
 	help
-	  Tracegale's own thread checks in on a schedule. Turn it off to check in only when the application calls
-	  tracegale_check_in(), on the calling thread.
+	  Tracegale's own thread checks in on a schedule. Turn it off to run Tracegale from the application's own loop, with
+	  tracegale_run_engine(), or to check in only when the application calls tracegale_check_in().
 
 config TRACEGALE_STACK_SIZE
 	int "Stack size of the Tracegale thread"
@@ -142,6 +142,25 @@ config TRACEGALE_THREAD_PRIORITY
 	default 10
 	help
 	  A preemptible priority, lower than the application's urgent work: a check-in waits on the network most of the time.
+
+config TRACEGALE_CONNECT_BLOCKING
+	bool "Connect inside tracegale_run_engine()"
+	depends on !TRACEGALE_AUTOSTART && (TRACEGALE_TRANSPORT_HTTPS || TRACEGALE_MQTT_CLIENT_OWN)
+	help
+	  tracegale_run_engine() never waits for the network, except to connect: looking up the server's name, TCP and
+	  the TLS handshake can take seconds. So a small thread of Tracegale's own connects, and does nothing else. Turn
+	  this on to do without that thread and its stack: the call that connects then returns once it has. An
+	  application that never calls tracegale_run_engine() doesn't have the thread either way.
+
+config TRACEGALE_CONNECT_STACK_SIZE
+	int "Stack size of the thread that connects for tracegale_run_engine()"
+	depends on !TRACEGALE_AUTOSTART && (TRACEGALE_TRANSPORT_HTTPS || TRACEGALE_MQTT_CLIENT_OWN)
+	depends on !TRACEGALE_CONNECT_BLOCKING
+	default 4096 if ARM
+	default 6144
+	help
+	  A TLS handshake with certificates is most of what the stack of Tracegale's own thread is for, so the defaults
+	  are the same: see TRACEGALE_STACK_SIZE.
 
 config TRACEGALE_LOAD_AT_BOOT
 	bool "Load stored state before main() without Tracegale's thread"

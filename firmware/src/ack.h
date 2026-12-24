@@ -10,15 +10,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "transport.h"
+#include "service.h"
 
 /**
- * Sends a message that the server answers with ACK or ERROR, such as METRICS or LOGS. The reply overwrites buf.
+ * Reads the reply to a report, for a service's step with TG_EVENT_REPLY.
  *
- * @return 0 for ACK. -TRACEGALE_ERR_SERVER for ERROR, with its code in *detail. Anything else means the connection or the
- *         reply was bad.
+ * @return 0 if the server acknowledged it, or a negative tracegale_error: with TRACEGALE_ERR_SERVER, session->detail is the
+ *         server's error code.
  */
-int tg_exchange_ack(const struct tg_transport *transport, uint8_t *buf, size_t cap, size_t len, uint32_t id, int *detail);
+int tg_read_ack(struct tg_session *session, uint32_t id);
 
 /** @return true if a refusal means "later", so what was sent is kept: rate_limited or server_busy. */
 bool tg_refusal_is_temporary(int detail);

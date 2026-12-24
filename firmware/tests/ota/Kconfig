@@ -7,4 +7,10 @@
 config HAS_FLASH_LOAD_OFFSET
 	default y
 
+config TEST_IN_STEPS
+	bool "Check in as an application's own loop does, one step of the engine at a time"
+	help
+	  Every test then also checks that no step takes longer than the engine promises: the time to erase one page of the
+	  slot, and to save a few settings, for which the storage may erase a page of its own.
+
 source "Kconfig.zephyr"

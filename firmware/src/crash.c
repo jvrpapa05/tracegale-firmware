@@ -84,43 +84,37 @@ static int copy(size_t offset, uint8_t *out, size_t len)
 	return rc == (int)len ? 0 : -TRACEGALE_ERR_STORAGE;
 }
 
-static int hash(size_t size, uint8_t *scratch, size_t cap, uint8_t digest[TG_SHA256_SIZE])
-{
-	struct tg_sha256 ctx;
+/* The upload under way. */
+static struct {
+	size_t size;
+	/* Its SHA-256, taken a part at a time before the first message: how far it is, and then the hash. */
+	size_t hashed;
+	uint8_t digest[TG_SHA256_SIZE];
+	uint32_t id;
+	/* The chunk that was sent, once the server has said where to start. */
+	bool sending;
+	uint32_t offset;
+	uint8_t stalled;
+	bool restarted;
+	/* Uploads finished on this connection. */
+	uint8_t finished;
+} up;
 
-	tg_sha256_init(&ctx);
-	for (size_t offset = 0; offset < size;) {
-		size_t len = MIN(cap, size - offset);
-		int rc = copy(offset, scratch, len);
+/* Hashing gives the application its turn this often. */
+#define HASH_STEP_BYTES 4096
 
-		if (rc != 0) {
-			return rc;
-		}
-		tg_sha256_update(&ctx, scratch, len);
-		offset += len;
-	}
-	tg_sha256_final(&ctx, digest);
-	return 0;
-}
-
-/* Sends one message and reads the XFER_STATUS it should get back. Bad data can only fail this attempt. */
-static int exchange(const struct tg_transport *transport, uint8_t *buf, size_t cap, size_t len, uint32_t id,
-		    struct xfer_status *status, int *detail)
+/* Reads the XFER_STATUS a message should get back. Bad data can only fail this attempt. */
+static int read_status(struct tg_session *session, struct xfer_status *status)
 {
 	struct tg_message reply;
-	size_t reply_len = 0;
 	uint32_t code = 0;
-	int rc = transport->exchange(buf, len, buf, cap, &reply_len, detail);
 
-	if (rc != 0) {
-		return rc;
-	}
-	if (tg_read_message(buf, reply_len, &reply) != 0 || reply.id != id) {
+	if (tg_read_message(session->buf, session->len, &reply) != 0 || reply.id != up.id) {
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	if (reply.type == TG_ERROR) {
 		(void)tg_read_uint(&reply, 0, &code);
-		*detail = code;
+		session->detail = code;
 		return -TRACEGALE_ERR_SERVER;
 	}
 	if (reply.type != TG_XFER_STATUS || !tg_read_uint(&reply, 0, &status->xfer_id) ||
@@ -131,28 +125,60 @@ static int exchange(const struct tg_transport *transport, uint8_t *buf, size_t c
 	return 0;
 }
 
-static int start(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t id, size_t size,
-		 const uint8_t digest[TG_SHA256_SIZE], struct xfer_status *status, int *detail)
+/* The message that starts the upload, or continues one the server has part of. */
+static int write_start(struct tg_session *session)
 {
 	uint8_t build_id[TG_BUILD_ID_MAX];
 	size_t build_id_len = tg_crash_stored_build_id(build_id, sizeof(build_id));
 	uint8_t flags = tg_crash_stored_flags();
 	struct tg_writer w;
 
-	tg_write_begin(&w, buf, cap, TG_XFER_START, id, 3 + (build_id_len > 0) + (flags != 0));
+	up.id = session->new_id();
+	up.sending = false;
+	tg_write_begin(&w, session->buf, session->cap, TG_XFER_START, up.id, 3 + (build_id_len > 0) + (flags != 0));
 	tg_write_uint(&w, 0, TG_XFER_KIND_COREDUMP);
-	tg_write_uint(&w, 1, size);
-	tg_write_bytes(&w, 2, digest, TG_SHA256_SIZE);
+	tg_write_uint(&w, 1, up.size);
+	tg_write_bytes(&w, 2, up.digest, TG_SHA256_SIZE);
 	if (build_id_len > 0) {
 		tg_write_bytes(&w, 3, build_id, build_id_len);
 	}
 	if (flags != 0) {
 		tg_write_uint(&w, 4, flags);
 	}
-	if (w.overflow) {
+	session->len = w.len;
+	return w.overflow ? -TRACEGALE_ERR_TOO_LARGE : TG_STEP_SEND;
+}
+
+static int write_chunk(struct tg_session *session, const struct xfer_status *status)
+{
+	uint32_t offset = status->next_offset;
+	struct tg_writer w;
+
+	if (offset >= up.size || status->chunk_max == 0 || up.stalled > 2) {
+		/* The server has all of it but hasn't accepted it, or isn't making progress. */
+		return -TRACEGALE_ERR_BAD_REPLY;
+	}
+	size_t len = MIN(MIN((size_t)status->chunk_max, session->cap - CHUNK_OVERHEAD), up.size - offset);
+
+	up.id = session->new_id();
+	up.sending = true;
+	up.offset = offset;
+	tg_write_begin(&w, session->buf, session->cap, TG_XFER_CHUNK, up.id, 3);
+	tg_write_uint(&w, 0, status->xfer_id);
+	tg_write_uint(&w, 1, offset);
+	uint8_t *data = tg_write_bytes_reserve(&w, 2, len);
+
+	if (data == NULL) {
 		return -TRACEGALE_ERR_TOO_LARGE;
 	}
-	return exchange(transport, buf, cap, w.len, id, status, detail);
+	int rc = copy(offset, data, len);
+
+	if (rc != 0) {
+		return rc;
+	}
+	LOG_DBG("Sending bytes %u to %u, message %u", offset, (unsigned int)(offset + len), up.id);
+	session->len = w.len;
+	return TG_STEP_SEND;
 }
 
 /* What to do with the stored dump after the server refused it. */
@@ -176,78 +202,6 @@ static void refused(uint32_t code)
 	}
 }
 
-int tg_crash_send(const struct tg_transport *transport, uint8_t *buf, size_t cap, uint32_t (*next_id)(void),
-		  int *detail)
-{
-	uint8_t digest[TG_SHA256_SIZE];
-	struct xfer_status status;
-	size_t size = tg_crash_pending();
-	uint32_t stalled = 0;
-	bool restarted = false;
-	int rc;
-
-	if (size == 0) {
-		return 0;
-	}
-	if (cap <= CHUNK_OVERHEAD + 16) {
-		return -TRACEGALE_ERR_TOO_LARGE;
-	}
-	rc = hash(size, buf, cap, digest);
-	if (rc != 0) {
-		return rc;
-	}
-	uint32_t id = next_id();
-
-	LOG_INF("Sending a crash of %u bytes, message %u", (unsigned int)size, id);
-	rc = start(transport, buf, cap, id, size, digest, &status, detail);
-	while (rc == 0 && !status.complete) {
-		uint32_t offset = status.next_offset;
-
-		if (offset >= size || status.chunk_max == 0 || stalled > 2) {
-			/* The server has all of it but hasn't accepted it, or isn't making progress. */
-			return -TRACEGALE_ERR_BAD_REPLY;
-		}
-		size_t len = MIN(MIN((size_t)status.chunk_max, cap - CHUNK_OVERHEAD), size - offset);
-		uint32_t xfer_id = status.xfer_id;
-		struct tg_writer w;
-
-		id = next_id();
-		tg_write_begin(&w, buf, cap, TG_XFER_CHUNK, id, 3);
-		tg_write_uint(&w, 0, xfer_id);
-		tg_write_uint(&w, 1, offset);
-		uint8_t *data = tg_write_bytes_reserve(&w, 2, len);
-
-		if (data == NULL) {
-			return -TRACEGALE_ERR_TOO_LARGE;
-		}
-		rc = copy(offset, data, len);
-		if (rc != 0) {
-			return rc;
-		}
-		LOG_DBG("Sending bytes %u to %u, message %u", offset, (unsigned int)(offset + len), id);
-		rc = exchange(transport, buf, cap, w.len, id, &status, detail);
-		if (rc == -TRACEGALE_ERR_SERVER && *detail == TG_WIRE_ERR_UNKNOWN_TRANSFER && !restarted) {
-			/* The server dropped it, for example after it expired: start again, once. */
-			restarted = true;
-			id = next_id();
-			rc = start(transport, buf, cap, id, size, digest, &status, detail);
-			continue;
-		}
-		stalled = (rc == 0 && status.next_offset <= offset) ? stalled + 1 : 0;
-	}
-	if (rc == -TRACEGALE_ERR_SERVER) {
-		LOG_WRN("Server refused the crash: error %d", *detail);
-		refused(*detail);
-		return rc;
-	}
-	if (rc != 0) {
-		return rc;
-	}
-	LOG_INF("Crash sent, message %u", id);
-	erase();
-	return 0;
-}
-
 /* Crashes sent since boot, for status. */
 static uint32_t crashes_sent;
 
@@ -256,19 +210,97 @@ uint32_t tg_crash_sent(void)
 	return crashes_sent;
 }
 
-/* There can be two: the newest in RAM, then an older one that was kept in flash. */
-static int crash_service(struct tg_session *session, int *detail)
+/* Hashes the next part of the dump, and once all of it is hashed, starts the upload. */
+static int hash_step(struct tg_session *session)
 {
-	int rc = 0;
+	size_t stop = MIN(up.size, up.hashed + HASH_STEP_BYTES);
+	size_t scratch;
+	struct tg_sha256 *sha = tg_session_hash(session, &scratch);
 
-	for (int i = 0; rc == 0 && i < 2 && tg_crash_pending() > 0; i++) {
-		rc = tg_crash_send(session->transport, session->buf, session->cap, session->new_id, detail);
-		if (rc == 0) {
-			crashes_sent++;
+	while (up.hashed < stop) {
+		size_t len = MIN(scratch, stop - up.hashed);
+		int rc = copy(up.hashed, session->buf, len);
+
+		if (rc != 0) {
+			return rc;
 		}
+		tg_sha256_update(sha, session->buf, len);
+		up.hashed += len;
 	}
-	return rc;
+	if (up.hashed < up.size) {
+		return TG_STEP_AGAIN;
+	}
+	tg_sha256_final(sha, up.digest);
+
+	int next = write_start(session);
+
+	LOG_INF("Sending a crash of %u bytes, message %u", (unsigned int)up.size, up.id);
+	return next;
+}
+
+/* Takes up the stored crash, if there is one. There can be two: the newest in RAM, then an older one that was kept in flash. */
+static int next_crash(struct tg_session *session)
+{
+	size_t scratch;
+
+	up.size = tg_crash_pending();
+	if (up.size == 0 || up.finished == 2) {
+		return TG_STEP_DONE;
+	}
+	if (session->cap <= CHUNK_OVERHEAD + 16) {
+		return -TRACEGALE_ERR_TOO_LARGE;
+	}
+	up.hashed = 0;
+	up.stalled = 0;
+	up.restarted = false;
+	tg_sha256_init(tg_session_hash(session, &scratch));
+	return hash_step(session);
+}
+
+static int reply_step(struct tg_session *session)
+{
+	struct xfer_status status;
+	int rc = read_status(session, &status);
+
+	if (rc == -TRACEGALE_ERR_SERVER && session->detail == TG_WIRE_ERR_UNKNOWN_TRANSFER && up.sending && !up.restarted) {
+		/* The server dropped it, for example after it expired: start again, once. */
+		up.restarted = true;
+		return write_start(session);
+	}
+	if (rc == -TRACEGALE_ERR_SERVER) {
+		LOG_WRN("Server refused the crash: error %d", session->detail);
+		refused(session->detail);
+	}
+	if (rc != 0) {
+		return rc;
+	}
+	if (up.sending) {
+		up.stalled = status.next_offset <= up.offset ? up.stalled + 1 : 0;
+	}
+	if (!status.complete) {
+		return write_chunk(session, &status);
+	}
+	LOG_INF("Crash sent, message %u", up.id);
+	erase();
+	crashes_sent++;
+	up.finished++;
+	return next_crash(session);
+}
+
+static int crash_step(struct tg_session *session, enum tg_event event)
+{
+	switch (event) {
+	case TG_EVENT_START:
+		up.finished = 0;
+		return next_crash(session);
+	case TG_EVENT_NEXT:
+		return hash_step(session);
+	case TG_EVENT_REPLY:
+		return reply_step(session);
+	default:
+		return session->rc;
+	}
 }
 
 TG_SERVICE_DEFINE(10, crash, .name = "Crash", .priority = TRACEGALE_PRIORITY_HIGH, .flags = TG_SERVICE_SHOWS_ID,
-		  .run = crash_service);
+		  .step = crash_step);

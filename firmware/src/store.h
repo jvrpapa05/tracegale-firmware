@@ -18,16 +18,15 @@ void tg_store_load(void);
 /** @return true once a server and all credentials are in use. */
 bool tg_store_ready(void);
 
-/** Bracket a connection attempt. Provisioning waits for the attempt to finish, so TLS never sees credentials change. */
-void tg_store_attempt_begin(void);
-void tg_store_attempt_end(void);
+/** tracegale_provision_commit() for enrollment, which has the engine to itself already and no connection open. */
+int tg_store_commit(void);
 
 /* tg_store_credential(), tg_store_host() and tg_store_port() are public, for custom transports. */
 #include <tracegale/transport.h>
 
 /**
  * For enrollment: uses an enrollment key's claim credentials for one connection, without storing them or counting as
- * provisioned. Called with the attempt lock held; tg_store_drop_claim() undoes it. @return 0, or a negative tracegale_error.
+ * provisioned. Called while no connection is open; tg_store_drop_claim() undoes it. @return 0, or a negative tracegale_error.
  */
 int tg_store_use_claim(const char *host, uint16_t port, const char *ca_b64, const char *cert_b64, const uint8_t *key, size_t key_len);
 void tg_store_drop_claim(void);

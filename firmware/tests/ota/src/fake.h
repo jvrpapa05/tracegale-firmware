@@ -140,6 +140,11 @@ void decrypt(uint8_t *image);
 /* One whole check-in, as Tracegale's thread makes it. @return 0, or a negative tracegale_error. */
 int checkin(void);
 
+/* With CONFIG_TEST_IN_STEPS, called after every step of a check-in, unless it's NULL. If it returns false, the power is cut there:
+ * the check-in is over, and a test calls device_restart().
+ */
+extern bool (*between_steps)(void);
+
 /* What tracegale_get_status() says about updates. */
 enum tracegale_update_state update_state(void);
 enum tracegale_update_result update_result(void);

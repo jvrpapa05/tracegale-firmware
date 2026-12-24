@@ -1,0 +1,16 @@
+clang's libFuzzer with the address and undefined-behaviour sanitizers, 300 seconds each. Each run reads one input twice, whole and in pieces.
+
+== mqtt
+Done 12881527 runs in 301 second(s)
+stat::number_of_executed_units: 12881527
+stat::average_exec_per_sec:     42795
+stat::new_units_added:          464
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              439
+== https
+Done 4241269 runs in 301 second(s)
+stat::number_of_executed_units: 4241269
+stat::average_exec_per_sec:     14090
+stat::new_units_added:          1378
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              443
