@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.25 to 1.0.0-rc.26
+
+**Firmware:** nothing to change.
+
+**Server:** nothing to change. The database moves to version 21, so going back to rc.25 afterwards needs the backup that the
+upgrade takes first. The server now keeps, for 14 days, what each check-in sent and the IP address it came from, about 150 bytes
+each. Where an address counts as personal data, set `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` to as few days as you need, from 1.
+
 ## From 1.0.0-rc.24 to 1.0.0-rc.25
 
 **Firmware:**

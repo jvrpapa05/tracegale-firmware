@@ -14,7 +14,7 @@ Devices send what they measured with each check-in.
 | Failed check-ins, and check-in time | How well the device reaches the server | |
 | Uptime | When it last restarted | |
 | CPU load | How busy the device was | `CONFIG_THREAD_RUNTIME_STATS=y` |
-| Bytes sent and received | How much data it uses | `CONFIG_NET_STATISTICS_USER_API=y` |
+| Data sent and received | How much data it uses | `CONFIG_NET_STATISTICS_USER_API=y` |
 
 ## Add your own
 
@@ -35,11 +35,13 @@ Names are letters, digits and `_`, up to 32 of them.
 
 ## One device
 
-Open a device, then **See this device's metrics**. Point at a chart to read a value, or open **Table of values** under it.
+Open a device, then **Metrics**. Point at a chart to read its values, or open them as a table with the button at its top right.
 
 ![A device's metrics for the last 7 days.](images/device-metrics.png)
 
 A gap means that the device was off, or couldn't reach the server.
+
+To read every value of one report, open the check-in it came with, on the device's page.
 
 ## The whole fleet
 

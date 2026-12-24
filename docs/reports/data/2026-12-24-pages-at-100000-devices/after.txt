@@ -1,0 +1,25 @@
+Overview  devices by state                    18.3 ms, slowest    19.3 ms
+Overview  its figures                         32.5 ms, slowest    34.6 ms
+Overview  each version's 24 hours             49.9 ms, slowest    70.3 ms
+Overview  each version's 30 days             121.9 ms, slowest   135.1 ms
+Overview  crash-free share, 14 days           29.1 ms, slowest    29.8 ms
+Overview  crashes by version                  79.5 ms, slowest    96.3 ms
+Overview  latest events                       29.0 ms, slowest    34.5 ms
+Overview  firmware versions                   20.3 ms, slowest    23.0 ms
+Devices   first page, trouble first           43.7 ms, slowest   110.0 ms
+Devices   last page, by name                 111.5 ms, slowest   117.1 ms
+Devices   part of a name                      47.0 ms, slowest    51.9 ms
+Devices   one version in one cohort           17.4 ms, slowest    21.7 ms
+Devices   50 devices' 24 hours                 4.3 ms, slowest   264.3 ms
+Device    one device's 30 days                 1.0 ms, slowest    28.9 ms
+Issues    200 issues                          20.3 ms, slowest    21.9 ms
+Issues    their two weeks                      4.1 ms, slowest     4.4 ms
+Rollout   installs over time                   2.5 ms, slowest     3.4 ms
+Rollout   first 50 of 33,000 devices          24.8 ms, slowest    33.5 ms
+Rollout   what it reaches                     37.2 ms, slowest    45.2 ms
+Logs      newest of a million                  3.5 ms, slowest    10.3 ms
+Logs      one device, by its name             39.2 ms, slowest    42.4 ms
+Logs      many devices, by their name          7.8 ms, slowest    12.0 ms
+Logs      a text in the message               23.8 ms, slowest    49.3 ms
+Logs      records by level, 7 days           104.7 ms, slowest   161.8 ms
+Updates   rollouts with their progress        53.7 ms, slowest    62.1 ms

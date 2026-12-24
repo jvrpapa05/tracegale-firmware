@@ -476,7 +476,8 @@ Put them in `server/.env`, then run `docker compose up -d`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TRACEGALE_EVENT_RETENTION_DAYS` | `90` | How long check-in records are kept. Whole days go at once |
+| `TRACEGALE_EVENT_RETENTION_DAYS` | `90` | How long check-in records, and the count of each hour's, are kept. Whole days go at once |
+| `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` | `14` | How long each check-in's details are kept for its panel: what the device sent, whether over HTTPS or MQTT, and over HTTPS the IP address it came from. About 150 bytes each. From 1 to 3660, and never longer than the check-ins. Whole days go at once |
 | `TRACEGALE_CRASH_RETENTION_DAYS` | `90` | How long crashes and their coredumps are kept. Issues keep their counts |
 | `TRACEGALE_METRICS_RETENTION_DAYS` | `30` | How long each device's reports of metrics are kept, from 1 to 3660. Whole days go at once |
 | `TRACEGALE_METRICS_FLEET_RETENTION_DAYS` | `400` | How long the fleet's hourly figures are kept, from 1 to 3660 |
@@ -744,10 +745,10 @@ scrape_configs:
 The **Overview** also shows server administrators settings to fix: a name only this machine has, no backups, a proxy setting that trusts
 too much, or a nearly full disk. The log says them at each start.
 
-Without Prometheus, server administrators see the essentials at the top of the **Overview**, in a **Server** panel: free
-disk, the database's size, the last backup, devices online in every project and the messages being answered, the server's
-memory and CPU, and its version. A tile turns amber, then red, when it needs someone: a disk 80% or 90% full or under 2 GB
-free, a backup over 26 or 50 hours old, or none.
+Without Prometheus, server administrators see the essentials on the **Server** page: disk, memory, CPU, the messages being
+answered, the last backup, the database's size, and devices online in every project. What needs someone is also under **Needs
+you** on the **Overview**: a disk 80% full, first in the list from 90% or under 2 GB free; a backup over 26 hours old, first
+from 50 hours or when there's none; memory or CPU over 85%.
 
 ## Debug
 <!-- icon: lucide/wrench -->

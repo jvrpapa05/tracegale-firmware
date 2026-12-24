@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The firmware checks for the nRF Connect SDK, in a workspace made by setup-zephyr.sh from an ncs-* manifest. firmware-check.sh
-# runs this for such tags. The SDK's Zephyr is an upstream release that the other manifests already check in full, so this checks
-# what the SDK adds: its own copy of Zephyr running the tests, Nordic boards built with its sysbuild and MCUboot, and the modem
+# runs this for such tags. The SDK's Zephyr is an upstream release, or close to one, which the other manifests check in full, so this
+# checks what the SDK adds: its own copy of Zephyr running the tests, Nordic boards built with its sysbuild and MCUboot, and the modem
 # in its nRF91 series, which does TCP and TLS itself. docs/firmware/README.md, "The nRF Connect SDK".
 # --ci, the short check GitHub runs, leaves out the nRF5340 build, which the local check still makes.
 # Usage: scripts/ci/ncs-check.sh <ncs-tag> [--update-size-baseline] [--ci]

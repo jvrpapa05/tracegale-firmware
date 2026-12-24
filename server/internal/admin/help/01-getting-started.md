@@ -11,7 +11,7 @@
 docker compose exec server /tracegale setup-code
 ```
 
-2. Open Tracegale in a browser. You'll see **Set up Tracegale**.
+2. Open Tracegale in a browser. You'll see **Create the first administrator**.
 3. Enter the code, choose a username and a password of at least 12 characters, and choose **Create account**.
 
 ![The setup page. The setup code goes in the outlined box.](images/setup.png)
@@ -20,26 +20,46 @@ docker compose exec server /tracegale setup-code
 
 ## Find your way around
 
-The **Overview** shows how your fleet is doing. Each number opens the list behind it.
+The **Overview** shows what needs you, and how the fleet's last day went.
 
-![The Overview. The numbers across the top summarise the last 14 days.](images/overview.png)
+![The Overview. What needs you is in the outlined list.](images/overview.png)
+
+Each device has a line for the last 24 hours, or for the 7 or 30 days you choose:
+
+| On the line | Means |
+|---|---|
+| A tick | The device checked in |
+| An orange dot | It crashed |
+| A dark pill | It installed an update, to the version on it. An outlined pill is still downloading, and an orange one failed |
+| A ring, then dots | It was last heard from there, and has been silent since |
+
+With more than 20 devices, a line stands for all the devices on one firmware version, and those in trouble have lines of their own
+below. Point at a line to see the time; choose it to open the device.
 
 | Section | What it's for |
 |---|---|
-| **Overview** | The fleet's health at a glance |
+| **Overview** | What needs you, and the fleet's day |
 | **Devices** | Which devices are online, and everything about each one |
 | **Issues** | Crashes grouped by cause, with backtraces |
 | **Logs** and **Metrics** | What devices logged and measured |
 | **Updates** | Send signed firmware, a few devices at a time |
-| **Symbol files** | Each build's ELF file, which decodes its crashes |
-| **Enrollment keys** | Let devices add themselves |
+| **Enrollment** | Let devices add themselves |
+| **Symbols** | Each build's ELF file, which decodes its crashes |
 | **Members** and **Audit log** | For administrators: who can log in, and who did what |
-| **Server** | For server administrators: the version, and updating it |
+| **Server** | For server administrators: its disk, memory and backups, and updating it |
 | **Get started** | Connect your first device, with commands to copy |
 
-Server administrators also see a **Server** panel at the top of the Overview: free disk, the database's size, the last backup,
-devices online in every project, and the server's memory and CPU. A tile turns amber, then red, when it needs you, such as a
-disk nearly full or no backup in two days. Nobody else sees it.
+For server administrators, **Needs you** also lists what the server itself needs, such as a disk nearly full or no backup in two days.
+
+### Everything about one row
+
+A log record, a check-in, a crash or an audit event opens beside its list, which stays where it was. Devices, rollouts and releases open their own page as before; the button at the end of their row shows the details beside the list.
+
+| To | Do this |
+|---|---|
+| Keep the record, or attach it to a bug report | **JSON** |
+| Get an address to send to someone | **Open as a page** |
+| Go back to the list | **Close**, or press `Esc` |
 
 ### Keep the server up to date
 
@@ -53,6 +73,6 @@ disk nearly full or no backup in two days. Nobody else sees it.
 Only server administrators see this page, and every update is in the audit log.
 
 > [!TIP]
-> Press `/` to jump to the search box, which finds a device by name or ID. Your name, at the top right, opens your account, API tokens, the light or dark theme, and **Log out**.
+> Press `/` to jump to the search box, which finds a device by name or ID. Your name, at the foot of the sidebar, opens your account, API tokens, the light or dark theme, and **Log out**.
 
 Next: [Add devices](02-add-device.md).

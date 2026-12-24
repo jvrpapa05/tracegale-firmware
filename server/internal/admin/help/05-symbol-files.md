@@ -14,7 +14,7 @@ Upload this file for **every build you ship**:
 
 ## Upload in the web view
 
-1. Open **Symbol files**.
+1. Open **Symbols**.
 2. Choose the ELF file, then **Upload**.
 
 ![Symbol files: choose the ELF file and upload it. Every uploaded build is listed by build ID.](images/symbols.png)
@@ -26,9 +26,9 @@ Uploading the same file twice does no harm.
 
 ## Or upload from your build machine
 
-A CI pipeline that deploys with a deploy token can upload the ELF file in the same step: see [From CI](07-updates.md#from-ci). The **By** column shows `CI` and the token's name for those, `Web` for the web app and `API` for an API token.
+A CI pipeline that deploys with a deploy token can upload the ELF file in the same step: see [From CI](07-updates.md#from-ci). Under **Uploaded**, the list shows `CI` and the token's name for those, `Web` for the web app and `API` for an API token.
 
-1. Choose your name at the top right, then **Your account**. Under **API tokens**, name the token after the machine, and choose **Create token**.
+1. Choose your name at the foot of the sidebar, then **Your account**. Under **API tokens**, name the token after the machine, and choose **Create**.
 
 ![Your account page. New tokens are made in the outlined box.](images/account-tokens.png)
 
@@ -36,7 +36,7 @@ A CI pipeline that deploys with a deploy token can upload the ELF file in the sa
 
 ![A new token, shown once.](images/token-created.png)
 
-3. After each build, upload the ELF file. **Symbol files**, **From a build machine** shows this command with your server's address, and how to get `server-ca.pem`:
+3. After each build, upload the ELF file. **Symbols**, **From a script or CI** shows this command with your server's address, and how to get `server-ca.pem`:
 
 ```sh
 curl --cacert server-ca.pem -H "Authorization: Bearer $TRACEGALE_TOKEN" \

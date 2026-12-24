@@ -1,0 +1,32 @@
+    scale_test.go:67: filled issues in 0s
+    scale_test.go:69: filled crashes in 1s
+    scale_test.go:72: filled releases in 0s
+    scale_test.go:73: filled rollouts in 0s
+    scale_test.go:74: filled device_updates in 1s
+    scale_test.go:78: filled log_records in 26s
+    scale_test.go:86: counted 720 hours of check-ins in 1m19.6s
+Overview  devices by state                    50.9 ms, slowest    72.3 ms
+Overview  its figures                        303.6 ms, slowest   330.6 ms
+Overview  each version's 24 hours            167.4 ms, slowest   188.1 ms
+Overview  each version's 30 days             224.7 ms, slowest   288.6 ms
+Overview  crash-free share, 14 days           40.6 ms, slowest    44.3 ms
+Overview  crashes by version                 102.4 ms, slowest   129.9 ms
+Overview  latest events                       37.2 ms, slowest    47.7 ms
+Overview  firmware versions                   26.6 ms, slowest    29.4 ms
+Devices   first page, trouble first           50.1 ms, slowest   146.3 ms
+Devices   last page, by name                 114.1 ms, slowest   126.2 ms
+Devices   part of a name                      52.9 ms, slowest    53.0 ms
+Devices   one version in one cohort           24.1 ms, slowest    24.2 ms
+Devices   50 devices' 24 hours                 3.8 ms, slowest   292.9 ms
+Device    one device's 30 days                 1.3 ms, slowest    38.5 ms
+Issues    200 issues                          20.4 ms, slowest    20.9 ms
+Issues    their two weeks                      6.1 ms, slowest     7.0 ms
+Rollout   installs over time                   2.6 ms, slowest     3.1 ms
+Rollout   first 50 of 33,000 devices          34.2 ms, slowest    38.0 ms
+Rollout   what it reaches                     50.4 ms, slowest    55.8 ms
+Logs      newest of a million                  3.5 ms, slowest    20.0 ms
+Logs      one device, by its name             27.3 ms, slowest    37.4 ms
+Logs      many devices, by their name          9.2 ms, slowest    14.6 ms
+Logs      a text in the message               20.2 ms, slowest    55.8 ms
+Logs      records by level, 7 days           113.1 ms, slowest   253.3 ms
+Updates   rollouts with their progress        50.8 ms, slowest    67.6 ms

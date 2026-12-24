@@ -17,10 +17,10 @@ Every device has its own certificate and private key, so a lost device puts only
 
 ![The Devices page. Enrollment keys is at the top right.](images/devices-enroll.png)
 
-2. Choose **New enrollment key**, and give it a name, such as a product or a batch.
+2. Choose **New key**, and give it a name, such as a product or a batch.
 3. Choose what happens to new devices:
-   - **Add them straight away**, if you keep the firmware images to yourself.
-   - **Wait for approval**, if other people can get the images.
+   - They **are added at once**, if you keep the firmware images to yourself.
+   - They **wait for approval**, if other people can get the images.
 
 ![A new enrollment key, and what happens to the devices it adds.](images/enroll-key-new.png)
 
@@ -69,7 +69,7 @@ enrolling
 
 ### Approve a device
 
-Open **Devices**, then **Waiting for approval**, and open the device.
+Open **Devices**, then **To approve**, and open the device.
 
 ![A device waiting for approval, with its serial number and when it asked.](images/device-waiting.png)
 
@@ -82,7 +82,7 @@ Open **Devices**, then **Waiting for approval**, and open the device.
 ## Add one device by hand
 
 1. Open **Devices**, then **Add a device**.
-2. Give it a name you'll recognise. Under **How it connects**, choose **HTTPS**, or **MQTT** if its firmware has `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Choose **Create device**.
+2. Give it a name you'll recognise. Under **Connects over**, choose **HTTPS**, or **MQTT** if its firmware has `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Choose **Create device**.
 
 ![Naming the new device.](images/device-new.png)
 
@@ -97,7 +97,7 @@ Open **Devices**, then **Waiting for approval**, and open the device.
 > [!TIP]
 > **It worked if:** the device changes to **Online**.
 
-![The device list, with each device's status, firmware and last reset.](images/devices-list.png)
+![The device list: each device's last 24 hours on one line, those in trouble first.](images/devices-list.png)
 
 > [!WARNING]
 > **Copy the commands now.** They hold the private key, and the server doesn't keep it. If you lose them, revoke the device and add it again.
@@ -123,7 +123,7 @@ Each `tracegale cred` line reports its total so far, and the page says what each
 
 A deleted device that enrolled stays blocked, so a stolen one can't come back as new. To use the board again:
 
-1. Tick **Allow this device to enroll again** when you delete it. Or later, choose **Allow again** under **Enrollment keys**, **Blocked devices**.
+1. Tick **Allow this device to enroll again** when you delete it. Or later, choose **Allow again** under **Enrollment**, **Blocked**.
 2. Erase the board's flash. Or run `tracegale erase` in its shell, if the build has `CONFIG_TRACEGALE_SHELL_PROVISION=y`.
 
 ![Blocked devices, on the Enrollment keys page.](images/enroll-blocked.png)

@@ -9,7 +9,7 @@ One line in `prj.conf` turns Tracegale on. Your application needs no Tracegale c
 
 | Need | Details |
 |---|---|
-| **Zephyr** v4.5, v4.4 or v3.7 LTS | Or the nRF Connect SDK v3.4, v3.3 or v2.9 |
+| **Zephyr** v3.7 LTS, or v4.1 to v4.5 | Or the nRF Connect SDK v2.9 to v3.4 |
 | **A network** with TCP | Ethernet, Wi-Fi or cellular, already working in your application |
 | **Settings storage** | A flash partition, to keep the credentials across restarts |
 | **Random numbers** | A hardware generator, which TLS needs |

@@ -1,0 +1,9 @@
+The two questions the overview asked of every check-in before 1.0.0-rc.26, on the same database, in psql with \timing:
+
+Devices active in the last 14 days, for the crash-free share (asked twice, for these 14 days and the 14 before):
+99500
+Time: 7362.899 ms (00:07.363)
+
+Devices of each version that checked in in each hour, for the last 24 hours:
+150
+Time: 2652.819 ms (00:02.653)

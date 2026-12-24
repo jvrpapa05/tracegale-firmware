@@ -11,6 +11,7 @@ mitigations are requirements for the plan named.
 | Firmware signing keys | Whoever holds them can produce firmware that devices accept |
 | Device credentials | They let an attacker pretend to be a device or read its data |
 | Coredumps, logs and symbols | They can contain secrets, personal data and intellectual property |
+| The addresses devices connect from | A home or vehicle device's IP address can point to a person. Kept with each check-in's details, for 14 days unless set otherwise, and shown to everyone with a role in the project |
 | Server accounts and API tokens | They control releases and fleet data |
 | Availability of updates | Without it, a security fix can't reach devices |
 

@@ -4,6 +4,40 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.26 (2026-12-24)
+
+What to do to move from rc.25: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **A new look for the web app.** One light sheet beside a slim rail, without cards, and about half the words: explanations moved
+  into Help, one click from each page's title.
+- **Each device's day on one line.** The Overview and the device list show the last 24 hours, or 7 or 30 days, with a tick for each
+  check-in, a dot for a crash, a pill for an update, and dots where a device was silent. Above 20 devices, a line stands for
+  everything on one firmware version, and devices in trouble are listed below.
+- **Needs you:** the Overview lists what wants a person, the most pressing first, such as a rollout that paused itself, a full disk, an
+  unread issue, or a device gone silent.
+- **A device's page shows its check-ins, free memory and logs on one time axis,** with a line through all three at each crash,
+  above everything it did, by day.
+- **Made for thousands of devices.** The device list pages, sorts by trouble, and filters by state, firmware and cohort on the
+  server. "Find a device" and the API used to reach only the 1,000 newest; they now reach every one. `GET /api/v1/devices`
+  takes `limit` and `after`, and `GET /api/v1/rollouts/<id>` takes `state`, `limit` and `offset`.
+- **Quick at 100,000 devices:** nothing a page asks the database takes over an eighth of a second there. The crash-free share used to
+  read every check-in of two weeks, which at that size took longer than a page waits. Each hour's check-ins are now counted once,
+  soon after it ends. After the upgrade the server counts the last 30 days in the background, which takes it seconds, or about a
+  minute and a half with 100,000 devices.
+- **A rollout's page draws its progress:** installs over time up to all it reaches, where devices failed, and its devices by state.
+- **Forms open beside their list:** starting a rollout, uploading a release, adding a device or an account, revoking and deleting.
+- **Charts keep their text readable at any width,** and pointing at one reads the time and every value.
+- **No more Pause button** at the bottom of each page. Pages still update themselves, and the account menu can turn that off.
+- **Server has a page of its figures:** disk, memory, CPU, messages, the last backup and the database, which were on the Overview.
+- **Everything about one record, beside its list.** In the web app, a check-in, log record, crash or audit event opens in a panel
+  on the right, and the list stays where it was. Devices, rollouts and releases have a button at the end of their row for it; their
+  names open their pages as before. A panel can be downloaded as JSON, or opened as a page with an address to send to someone.
+- **What a check-in brought.** A check-in's panel shows what the device sent, exactly as it arrived, what changed since the
+  check-in before, and the crashes, metric reports and logs that came with it. The server keeps what each check-in sent, with the
+  IP address it came from, for 14 days: `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS`.
+- **The API gives each of these on its own:** one device, a device's check-ins and one of them, one log record, one metric report,
+  one audit event, and a device's progress in a rollout.
+
 ## 1.0.0-rc.25 (2026-12-24)
 
 What to do to move from rc.24: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

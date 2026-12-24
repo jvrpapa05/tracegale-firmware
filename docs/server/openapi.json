@@ -946,10 +946,29 @@
     "summary": "List devices",
     "operationId": "listDevices",
     "x-role": "viewer",
-    "description": "Up to 1,000, revoked ones too.",
+    "description": "The newest first, revoked ones too, up to 1,000 at a time. When there are more, the answer has `next`: ask again with `after` set to it, until an answer has none.",
     "parameters": [
      {
       "$ref": "#/components/parameters/project"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "How many to return, from 1 to 1,000",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "default": 1000
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "description": "A device's ID: the list goes on after it",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -965,6 +984,10 @@
            "items": {
             "$ref": "#/components/schemas/Device"
            }
+          },
+          "next": {
+           "type": "string",
+           "description": "The last device's ID, when there are more after it"
           }
          }
         },
@@ -1300,6 +1323,71 @@
    }
   },
   "/api/v1/devices/{id}": {
+   "get": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Get a device",
+    "operationId": "getADevice",
+    "x-role": "viewer",
+    "description": "One device, with whether it's online, as the list gives each. Its firmware version and hardware are the device's text: treat them as untrusted.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Device"
+        },
+        "example": {
+         "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+         "name": "pump 1",
+         "created_at": "2026-12-17T01:30:00Z",
+         "revoked_at": null,
+         "last_seen_at": "2026-12-17T01:30:00Z",
+         "fw_version": "1.4.0",
+         "hardware": "nrf52840dk/nrf52840",
+         "reset_reason": 1,
+         "last_message_id": 4711,
+         "cohort": "beta",
+         "serial": "PUMP-0001",
+         "enroll_key": "enroll-00000000000000000000000000000001",
+         "waiting": false,
+         "waiting_since": null,
+         "approved": true,
+         "online": true
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
    "delete": {
     "tags": [
      "Devices"
@@ -2207,6 +2295,7 @@
     "operationId": "getARolloutAndItsDevices",
     "x-role": "viewer",
     "x-token": "deploy",
+    "description": "The devices that failed come first, then those that changed last. When there are more, the answer has `next_offset`: ask again with `offset` set to it, until an answer has none.",
     "parameters": [
      {
       "name": "id",
@@ -2218,6 +2307,40 @@
      },
      {
       "$ref": "#/components/parameters/project"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "description": "Only the devices in this state",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "offered",
+        "installed",
+        "failed"
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "How many devices to return, from 1 to 1,000",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "default": 200
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "How many devices to pass over: an earlier answer's `next_offset`",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
      }
     ],
     "responses": {
@@ -2242,6 +2365,10 @@
            "items": {
             "$ref": "#/components/schemas/RolloutDevice"
            }
+          },
+          "next_offset": {
+           "type": "integer",
+           "description": "The offset to ask for next, when there are more devices"
           }
          }
         },
@@ -2284,6 +2411,78 @@
            "last_outcome_name": "Installed"
           }
          ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/rollouts/{id}/devices/{device}": {
+   "get": {
+    "tags": [
+     "Releases and rollouts"
+    ],
+    "summary": "Get a device's progress in a rollout",
+    "operationId": "getADevicesProgressInARollout",
+    "x-role": "viewer",
+    "description": "One row of the rollout's `devices`: where this device is in it. 404 if the rollout hasn't reached the device. Not for deploy tokens, which read every device's progress in the rollout itself.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "device",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RolloutDevice"
+        },
+        "example": {
+         "rollout_id": 5,
+         "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+         "device_name": "pump 1",
+         "version": "1.4.0",
+         "offers": 1,
+         "failures": 0,
+         "last_outcome": 1,
+         "downloaded": 284512,
+         "size": 284512,
+         "offered_at": "2026-12-17T01:30:00Z",
+         "updated_at": "2026-12-17T01:30:00Z",
+         "state": "installed",
+         "last_outcome_name": "Installed"
         }
        }
       }
@@ -4145,6 +4344,384 @@
     }
    }
   },
+  "/api/v1/devices/{id}/logs/{record}": {
+   "get": {
+    "tags": [
+     "Logs"
+    ],
+    "summary": "Get a log record",
+    "operationId": "getALogRecord",
+    "x-role": "viewer",
+    "description": "One record, with those logged just before and after it in the same boot, and the check-in it came with. `module` and `message` are the device's text: treat them as untrusted.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "record",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "A record's `id`: when it arrived, its boot and its place, as `<microseconds>.<boot>.<seq>`"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LogRecordDetail"
+        },
+        "example": {
+         "id": "1797471000123456.12.340",
+         "device": {
+          "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+          "name": "pump 1"
+         },
+         "at": "2026-12-17T01:30:00Z",
+         "at_known": true,
+         "received_at": "2026-12-17T01:30:00.123456Z",
+         "boot": 12,
+         "seq": 340,
+         "level": "warning",
+         "module": "pump",
+         "message": "pressure low: 12",
+         "fw_version": "1.4.0",
+         "around": [
+          {
+           "id": "1797471000123456.12.339",
+           "seq": 339,
+           "at": "2026-12-17T01:29:58Z",
+           "level": "info",
+           "module": "pump",
+           "message": "pressure 14"
+          },
+          {
+           "id": "1797471000123456.12.340",
+           "seq": 340,
+           "at": "2026-12-17T01:30:00Z",
+           "level": "warning",
+           "module": "pump",
+           "message": "pressure low: 12",
+           "this": true
+          }
+         ],
+         "check_in": {
+          "id": "1797470999654321-4713",
+          "received_at": "2026-12-17T01:29:59.654321Z",
+          "message_id": 4713
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/reports/{report}": {
+   "get": {
+    "tags": [
+     "Metrics"
+    ],
+    "summary": "Get a metric report",
+    "operationId": "getAMetricReport",
+    "x-role": "viewer",
+    "description": "One report as the device sent it, every gauge and counter, with the device's report before it. Metric names are the device's text: treat them as untrusted. A check-in's `came_with.metric_report_ids` names the reports that came with it.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "report",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "A report's `id`: when it arrived and its message, as `<microseconds>-<message>`"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MetricReportDetail"
+        },
+        "example": {
+         "id": "1797471000381245-4714",
+         "device": {
+          "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+          "name": "pump 1"
+         },
+         "received_at": "2026-12-17T01:30:00.381245Z",
+         "message_id": 4714,
+         "period_s": 3600,
+         "fw_version": "1.4.0",
+         "gauges": {
+          "sys.heap_free": 9120,
+          "sys.stack_free_min": 412
+         },
+         "counters": {
+          "net.reconnects": 2
+         },
+         "previous": {
+          "id": "1797467400290011-4702",
+          "received_at": "2026-12-17T00:30:00.290011Z",
+          "message_id": 4702
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/checkins": {
+   "get": {
+    "tags": [
+     "Logs"
+    ],
+    "summary": "List a device's check-ins",
+    "operationId": "listADeviceCheckIns",
+    "x-role": "viewer",
+    "description": "Newest first, as long as check-ins are kept. There's no `next` on the last page.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 100 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "checkins": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CheckInRow"
+           }
+          },
+          "next": {
+           "type": "string"
+          }
+         }
+        },
+        "example": {
+         "checkins": [
+          {
+           "id": "1797471000123456-4713",
+           "received_at": "2026-12-17T01:30:00.123456Z",
+           "message_id": 4713
+          }
+         ],
+         "next": "1797471000123456-4713"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/devices/{id}/checkins/{checkin}": {
+   "get": {
+    "tags": [
+     "Logs"
+    ],
+    "summary": "Get a check-in",
+    "operationId": "getACheckIn",
+    "x-role": "viewer",
+    "description": "Everything known of one check-in, as the web view's JSON button gives it. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "checkin",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "A check-in's `id`"
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CheckIn"
+        },
+        "example": {
+         "id": "1797471000123456-4713",
+         "device": {
+          "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+          "name": "pump 1"
+         },
+         "received_at": "2026-12-17T01:30:00.123456Z",
+         "message_id": 4713,
+         "details_kept": true,
+         "link": "https",
+         "address": "203.0.113.7",
+         "sent_by_device": {
+          "fw_version": "1.5.0",
+          "build_id": "9f2c41d07a3e",
+          "hardware": "nrf52840dk",
+          "reset_reason": 4,
+          "reset_reason_name": "Watchdog",
+          "max_chunk": 1024,
+          "cbor_hex": "a5006531..."
+         },
+         "previous": {
+          "id": "1797467400654321-4712",
+          "received_at": "2026-12-17T00:30:00.654321Z",
+          "message_id": 4712,
+          "gap_seconds": 3599,
+          "gap": "59 minutes"
+         },
+         "changed_since_previous": [
+          {
+           "field": "fw_version",
+           "before": "1.4.0",
+           "after": "1.5.0"
+          },
+          {
+           "field": "reset_reason",
+           "before": "Power on",
+           "after": "Watchdog"
+          }
+         ],
+         "came_with": {
+          "crash_ids": [
+           88
+          ],
+          "metric_reports": 1,
+          "metric_report_ids": [
+           "1797471000381245-4714"
+          ],
+          "log_records": 14,
+          "rollouts_updated": [
+           12
+          ]
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/api/v1/fleet/versions": {
    "get": {
     "tags": [
@@ -4275,6 +4852,69 @@
            "project_id": null
           }
          ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/audit/{id}": {
+   "get": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "Get an audit event",
+    "operationId": "getAnAuditEvent",
+    "x-role": "admin",
+    "description": "One event, with its action in words. An organization's administrators get events about their organization; a server administrator gets any event.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditEventDetail"
+        },
+        "example": {
+         "id": 900,
+         "at": "2026-12-17T01:30:00Z",
+         "user_id": null,
+         "username": "service token portal",
+         "via": "api",
+         "action": "organization.create",
+         "target": "Acme",
+         "detail": "with project acme-pumps",
+         "remote": "203.0.113.7",
+         "organization_id": null,
+         "project_id": null,
+         "what": "Added an organization"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
         }
        }
       }
@@ -5705,6 +6345,538 @@
     "example": {
      "error": "no such device"
     }
+   },
+   "CheckInRow": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Names the check-in in `/checkins/{checkin}`"
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "message_id": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "id": "1797471000123456-4713",
+     "received_at": "2026-12-17T01:30:00.123456Z",
+     "message_id": 4713
+    },
+    "required": [
+     "id",
+     "received_at",
+     "message_id"
+    ]
+   },
+   "CheckIn": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "device": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "message_id": {
+      "type": "integer"
+     },
+     "details_kept": {
+      "type": "boolean"
+     },
+     "link": {
+      "type": "string",
+      "description": "`https` or `mqtt`, while the details are kept"
+     },
+     "address": {
+      "type": "string",
+      "description": "The address the server saw, over HTTPS; the broker doesn't pass it on over MQTT"
+     },
+     "sent_by_device": {
+      "type": "object",
+      "description": "The check-in's first message, decoded, as the protocol specification names its fields. Untrusted.",
+      "properties": {
+       "fw_version": {
+        "type": "string"
+       },
+       "build_id": {
+        "type": "string"
+       },
+       "hardware": {
+        "type": "string"
+       },
+       "reset_reason": {
+        "type": "integer"
+       },
+       "reset_reason_name": {
+        "type": "string"
+       },
+       "max_chunk": {
+        "type": "integer"
+       },
+       "other_fields": {
+        "type": "object",
+        "description": "Fields this server doesn't know, by number"
+       },
+       "cbor_hex": {
+        "type": "string",
+        "description": "The message exactly as it arrived"
+       }
+      }
+     },
+     "previous": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "received_at": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "message_id": {
+        "type": "integer"
+       },
+       "gap_seconds": {
+        "type": "integer"
+       },
+       "gap": {
+        "type": "string"
+       }
+      }
+     },
+     "changed_since_previous": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "field": {
+         "type": "string"
+        },
+        "before": {
+         "type": "string"
+        },
+        "after": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "next_received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "next_id": {
+      "type": "string"
+     },
+     "came_with": {
+      "type": "object",
+      "description": "What else the device sent after this check-in's first message, and before the next check-in",
+      "properties": {
+       "crash_ids": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "metric_reports": {
+        "type": "integer"
+       },
+       "log_records": {
+        "type": "integer"
+       },
+       "rollouts_updated": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "description": "Rollouts whose latest step for this device came in this check-in. Only the latest step of each is kept, so an older check-in may leave one out."
+       },
+       "metric_report_ids": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "The first 50 reports' `id`s, for `GET /api/v1/devices/{id}/reports/{report}`"
+       }
+      }
+     }
+    },
+    "example": {
+     "id": "1797471000123456-4713",
+     "device": {
+      "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "name": "pump 1"
+     },
+     "received_at": "2026-12-17T01:30:00.123456Z",
+     "message_id": 4713,
+     "details_kept": true,
+     "link": "https",
+     "address": "203.0.113.7",
+     "sent_by_device": {
+      "fw_version": "1.5.0",
+      "build_id": "9f2c41d07a3e",
+      "hardware": "nrf52840dk",
+      "reset_reason": 4,
+      "reset_reason_name": "Watchdog",
+      "max_chunk": 1024,
+      "cbor_hex": "a5006531..."
+     },
+     "previous": {
+      "id": "1797467400654321-4712",
+      "received_at": "2026-12-17T00:30:00.654321Z",
+      "message_id": 4712,
+      "gap_seconds": 3599,
+      "gap": "59 minutes"
+     },
+     "changed_since_previous": [
+      {
+       "field": "fw_version",
+       "before": "1.4.0",
+       "after": "1.5.0"
+      },
+      {
+       "field": "reset_reason",
+       "before": "Power on",
+       "after": "Watchdog"
+      }
+     ],
+     "came_with": {
+      "crash_ids": [
+       88
+      ],
+      "metric_reports": 1,
+      "metric_report_ids": [
+       "1797471000381245-4714"
+      ],
+      "log_records": 14,
+      "rollouts_updated": [
+       12
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "device",
+     "received_at",
+     "message_id",
+     "details_kept"
+    ]
+   },
+   "LogRecordDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "device": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "at_known": {
+      "type": "boolean"
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "boot": {
+      "type": "integer"
+     },
+     "seq": {
+      "type": "integer",
+      "description": "-1 for a note the server adds"
+     },
+     "level": {
+      "type": "string",
+      "description": "`error`, `warning`, `info` or `debug`"
+     },
+     "module": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "fw_version": {
+      "type": "string"
+     },
+     "around": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "seq": {
+         "type": "integer"
+        },
+        "at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "level": {
+         "type": "string"
+        },
+        "module": {
+         "type": "string"
+        },
+        "message": {
+         "type": "string"
+        },
+        "this": {
+         "type": "boolean",
+         "description": "The record asked for"
+        }
+       }
+      },
+      "description": "This record between the nearest kept on each side of it in the same boot, up to five of each. A gap in `seq` means that records were lost."
+     },
+     "check_in": {
+      "$ref": "#/components/schemas/CheckInRow"
+     }
+    },
+    "example": {
+     "id": "1797471000123456.12.340",
+     "device": {
+      "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "name": "pump 1"
+     },
+     "at": "2026-12-17T01:30:00Z",
+     "at_known": true,
+     "received_at": "2026-12-17T01:30:00.123456Z",
+     "boot": 12,
+     "seq": 340,
+     "level": "warning",
+     "module": "pump",
+     "message": "pressure low: 12",
+     "fw_version": "1.4.0",
+     "around": [
+      {
+       "id": "1797471000123456.12.339",
+       "seq": 339,
+       "at": "2026-12-17T01:29:58Z",
+       "level": "info",
+       "module": "pump",
+       "message": "pressure 14"
+      },
+      {
+       "id": "1797471000123456.12.340",
+       "seq": 340,
+       "at": "2026-12-17T01:30:00Z",
+       "level": "warning",
+       "module": "pump",
+       "message": "pressure low: 12",
+       "this": true
+      }
+     ],
+     "check_in": {
+      "id": "1797470999654321-4713",
+      "received_at": "2026-12-17T01:29:59.654321Z",
+      "message_id": 4713
+     }
+    },
+    "required": [
+     "id",
+     "device",
+     "at",
+     "at_known",
+     "received_at",
+     "boot",
+     "seq",
+     "level",
+     "module",
+     "message",
+     "fw_version",
+     "around"
+    ]
+   },
+   "MetricReportDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "device": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "message_id": {
+      "type": "integer"
+     },
+     "period_s": {
+      "type": "integer",
+      "description": "How many seconds the report covers, as the device counted them"
+     },
+     "fw_version": {
+      "type": "string"
+     },
+     "gauges": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "counters": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "previous": {
+      "$ref": "#/components/schemas/CheckInRow"
+     }
+    },
+    "example": {
+     "id": "1797471000381245-4714",
+     "device": {
+      "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "name": "pump 1"
+     },
+     "received_at": "2026-12-17T01:30:00.381245Z",
+     "message_id": 4714,
+     "period_s": 3600,
+     "fw_version": "1.4.0",
+     "gauges": {
+      "sys.heap_free": 9120,
+      "sys.stack_free_min": 412
+     },
+     "counters": {
+      "net.reconnects": 2
+     },
+     "previous": {
+      "id": "1797467400290011-4702",
+      "received_at": "2026-12-17T00:30:00.290011Z",
+      "message_id": 4702
+     }
+    },
+    "required": [
+     "id",
+     "device",
+     "received_at",
+     "message_id",
+     "period_s",
+     "fw_version",
+     "gauges",
+     "counters"
+    ]
+   },
+   "AuditEventDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "user_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "username": {
+      "type": "string"
+     },
+     "via": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "remote": {
+      "type": "string"
+     },
+     "organization_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "project_id": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "what": {
+      "type": "string",
+      "description": "The action in words, as the audit log shows it"
+     }
+    },
+    "example": {
+     "id": 900,
+     "at": "2026-12-17T01:30:00Z",
+     "user_id": null,
+     "username": "service token portal",
+     "via": "api",
+     "action": "organization.create",
+     "target": "Acme",
+     "detail": "with project acme-pumps",
+     "remote": "203.0.113.7",
+     "organization_id": null,
+     "project_id": null,
+     "what": "Added an organization"
+    },
+    "required": [
+     "id",
+     "at",
+     "user_id",
+     "username",
+     "via",
+     "action",
+     "target",
+     "detail",
+     "remote",
+     "organization_id",
+     "project_id",
+     "what"
+    ]
    }
   }
  }

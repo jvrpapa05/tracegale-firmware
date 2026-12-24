@@ -10,7 +10,7 @@ Give everyone their own account, so that nobody shares a password, and the audit
 | **Organization** | Members, each with a role, and projects |
 | **Project** | Devices, and everything about them. Nothing in one can be seen from another. Use one for each product |
 
-The top of each page names the organization and project you're in. With more than one, choose another from the list, and the
+The top of the sidebar names the organization and project you're in. With more than one, choose another from the list, and the
 whole view switches to it.
 
 ## Roles
@@ -51,15 +51,15 @@ If it's set up, the login page has a **Log in with** button. Your account is mad
 
 | To | Do this |
 |---|---|
-| Change a role | On **Members**, choose the new role, then **Change**. You can't change your own |
-| Take someone out of this organization | On **Members**, choose **Remove** |
-| Stop an account everywhere | A server administrator chooses **Disable**. They're logged out, their API tokens stop, and their history stays |
+| Change a role | On **Members**, choose the new role in their row. You can't change your own |
+| Take someone out of this organization | On **Members**, open the menu at the end of their row, and choose **Remove** |
+| Stop an account everywhere | A server administrator chooses **Disable everywhere…** in the same menu. They're logged out, their API tokens stop, and their history stays |
 
 ![Disabling an account asks you to confirm first.](images/user-disable.png)
 
 ## Add a project
 
-1. On **Members**, under **Projects**, enter a name and a short name, such as `pumps`. Scripts use the short name, and it never changes.
+1. On **Members**, under **Projects**, open **New project**. Enter a name and a short name, such as `pumps`. Scripts use the short name, and it never changes.
 2. Switch to it at the top of the sidebar, and add its devices.
 
 To rename or delete a project, choose its name in the same list. One that still has devices can't be deleted.
@@ -79,7 +79,7 @@ It can't reach any device, update, crash or log. But it can make an account that
 
 ## See who did what
 
-**Audit log** lists every change, newest first, with the account, the time and the address it came from. Events are kept for 400 days.
+**Audit log** lists every change, newest first, with the account, the time and the address it came from. An event's time opens its details. Events are kept for 400 days.
 
 ![The audit log.](images/audit.png)
 
@@ -87,8 +87,8 @@ It can't reach any device, update, crash or log. But it can make an account that
 
 | To | Do this |
 |---|---|
-| Change yours | Choose your name at the top right, **Your account**, **Change password**. Your other browsers are logged out |
-| Stop someone who used your account | Change your password, then choose **Log out everywhere else** |
+| Change yours | Choose your name at the foot of the sidebar, **Your account**, **Change password**. Your other browsers are logged out |
+| Stop someone who used your account | Change your password, then choose **Log out the others** on your account's page |
 | Replace a forgotten one | On the server, run the command below. It gives a new temporary password |
 
 ```sh

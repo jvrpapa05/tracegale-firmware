@@ -18,7 +18,7 @@ Run `tracegale status` on the device, and look up its `last error`:
 | 12 | Credentials refused | A piece is missing or doubled, or the key is another device's. Paste all the commands again |
 | 13 | The MQTT broker refused it | Detail 5: the certificate isn't from this server |
 | 14 | The certificate names no device | Use the certificate this server made for the device |
-| 15 | Waiting for approval | Approve it under **Devices**, **Waiting for approval** |
+| 15 | Waiting for approval | Approve it under **Devices**, **To approve** |
 
 All the codes are in [Firmware error codes](https://jvrpapa05.github.io/tracegale-firmware/errors/).
 
@@ -28,7 +28,7 @@ Open the rollout from **Updates**, and look for the device.
 
 | What you see | What to do |
 |---|---|
-| "No device matches this rollout" | The release's hardware name must be exactly the **Hardware** on the device's page |
+| "No device matches" | The release's hardware name must be exactly the **Hardware** on the device's page |
 | The device isn't listed | Wait for its check-in, check its cohort, or raise the percentage |
 | The rollout is **Paused** or **Ended** | Resume it, or start another |
 | **Offered** for a long time | It may be waiting for the application to let it restart. `tracegale status` shows `update:` |
@@ -45,7 +45,7 @@ Open the rollout from **Updates**, and look for the device.
 
 ## A crash isn't decoded
 
-Open it from **Not decoded yet** on the **Issues** page, which says why. Usually its build's [ELF file](05-symbol-files.md) is missing.
+Open it from **Can't be read yet** on the **Issues** page, which says what it needs. Usually its build's [ELF file](05-symbol-files.md) is missing.
 
 ## You can't log in
 

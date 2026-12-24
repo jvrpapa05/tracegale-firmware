@@ -35,21 +35,35 @@ Open **Logs**. Search for any part of a message, and choose a level, a device an
 
 ## One device
 
-A device's overview shows its ten latest records. Its **Logs** tab shows more, with its check-ins between them, so you can see which records came in with which check-in and spot a device that has gone quiet:
+A device's page lists what it logged, by day, with its check-ins, crashes and updates between, so you can see which records came in with which check-in. Check-ins with nothing between them are one row.
 
 | Row | Time from |
 |---|---|
 | A record | The device's clock |
-| **Check-in** | The server's clock, when the check-in arrived. It says how long after the one before it came, and its check-in ID: the number the device gave it, which its status and the server's log show too |
+| **Checked in** | The server's clock, when the check-in arrived |
 
-**Search this device's logs** finds older records.
+**All logs** finds older records.
 
-![A device's Logs tab, with its check-ins.](images/device-logs.png)
+![What a device did today: logs, check-ins and a crash.](images/device-logs.png)
+
+## What a check-in brought
+
+Choose **Checked in** on a row. Its details open beside the list:
+
+| Section | What it shows |
+|---|---|
+| **What the device sent** | Its firmware version, hardware, build and last restart, exactly as they arrived |
+| **Changed since the check-in before** | Such as a new firmware version, or another reason for the last restart |
+| **Came with it** | The crashes, metric reports and log records that followed it, and the latest step of an update |
+
+![A check-in's details, beside the device's logs.](images/check-in-panel.png)
+
+A record's time opens that record, with the ones just before and after it.
 
 <details>
 <summary>How long are logs kept?</summary>
 
-For 14 days, and at most 10,000 records a day from each device. The rest are dropped, and the server's log says so. Your administrator can change both.
+For 14 days, and at most 10,000 records a day from each device. The rest are dropped, and the server's log says so. What a device sent in each check-in is kept for 14 days too, and the check-in itself for 90. Your administrator can change them all.
 
 </details>
 

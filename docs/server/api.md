@@ -518,6 +518,7 @@ The answer is 204, with no body.
 | `POST /api/v1/devices/{id}/approve` | [Approve a device](#approve-a-device) |
 | `POST /api/v1/devices/{id}/decline` | [Decline a device](#decline-a-device) |
 | `POST /api/v1/devices/{id}/revoke` | [Revoke a device](#revoke-a-device) |
+| `GET /api/v1/devices/{id}` | [Get a device](#get-a-device) |
 | `DELETE /api/v1/devices/{id}` | [Delete a revoked device](#delete-a-revoked-device) |
 | `GET /api/v1/blocked-serials` | [List blocked serial numbers](#list-blocked-serial-numbers) |
 | `DELETE /api/v1/blocked-serials/{id}` | [Allow a serial number again](#allow-a-serial-number-again) |
@@ -526,9 +527,14 @@ The answer is 204, with no body.
 
 `GET /api/v1/devices`
 
-Up to 1,000, revoked ones too.
+The newest first, revoked ones too, up to 1,000 at a time. When there are more, the answer has `next`: ask again with `after` set to it, until an answer has none.
 
 **Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | How many to return, from 1 to 1,000 |
+| `after` | A device's ID: the list goes on after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pumps"
@@ -676,6 +682,48 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/revo
 ```
 
 The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Get a device
+
+`GET /api/v1/devices/{id}`
+
+One device, with whether it's online, as the list gives each. Its firmware version and hardware are the device's text: treat them as untrusted.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+  "name": "pump 1",
+  "created_at": "2026-12-17T01:30:00Z",
+  "revoked_at": null,
+  "last_seen_at": "2026-12-17T01:30:00Z",
+  "fw_version": "1.4.0",
+  "hardware": "nrf52840dk/nrf52840",
+  "reset_reason": 1,
+  "last_message_id": 4711,
+  "cohort": "beta",
+  "serial": "PUMP-0001",
+  "enroll_key": "enroll-00000000000000000000000000000001",
+  "waiting": false,
+  "waiting_since": null,
+  "approved": true,
+  "online": true
+}
+```
+
+</details>
 
 | Status | When |
 |---|---|
@@ -869,6 +917,7 @@ The answer is 204, with no body.
 | `GET /api/v1/rollouts` | [List rollouts](#list-rollouts) |
 | `POST /api/v1/rollouts` | [Start a rollout](#start-a-rollout) |
 | `GET /api/v1/rollouts/{id}` | [Get a rollout and its devices](#get-a-rollout-and-its-devices) |
+| `GET /api/v1/rollouts/{id}/devices/{device}` | [Get a device's progress in a rollout](#get-a-devices-progress-in-a-rollout) |
 | `POST /api/v1/rollouts/{id}/percent` | [Change a rollout's percentage](#change-a-rollouts-percentage) |
 | `POST /api/v1/rollouts/{id}/pause` | [Pause a rollout](#pause-a-rollout) |
 | `POST /api/v1/rollouts/{id}/resume` | [Resume a rollout](#resume-a-rollout) |
@@ -1145,7 +1194,15 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 
 `GET /api/v1/rollouts/{id}`
 
+The devices that failed come first, then those that changed last. When there are more, the answer has `next_offset`: ask again with `offset` set to it, until an answer has none.
+
 **Needs:** Viewer, or a deploy token.
+
+| Parameter | Meaning |
+|---|---|
+| `state` | Only the devices in this state |
+| `limit` | How many devices to return, from 1 to 1,000 |
+| `offset` | How many devices to pass over: an earlier answer's `next_offset` |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>?project=acme-pumps"
@@ -1194,6 +1251,45 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>?project=acm
       "last_outcome_name": "Installed"
     }
   ]
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Get a device's progress in a rollout
+
+`GET /api/v1/rollouts/{id}/devices/{device}`
+
+One row of the rollout's `devices`: where this device is in it. 404 if the rollout hasn't reached the device. Not for deploy tokens, which read every device's progress in the rollout itself.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/devices/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "rollout_id": 5,
+  "device_id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+  "device_name": "pump 1",
+  "version": "1.4.0",
+  "offers": 1,
+  "failures": 0,
+  "last_outcome": 1,
+  "downloaded": 284512,
+  "size": 284512,
+  "offered_at": "2026-12-17T01:30:00Z",
+  "updated_at": "2026-12-17T01:30:00Z",
+  "state": "installed",
+  "last_outcome_name": "Installed"
 }
 ```
 
@@ -1959,6 +2055,9 @@ The answer is 204, with no body.
 | Call | What it does |
 |---|---|
 | `GET /api/v1/logs` | [Search logs](#search-logs) |
+| `GET /api/v1/devices/{id}/logs/{record}` | [Get a log record](#get-a-log-record) |
+| `GET /api/v1/devices/{id}/checkins` | [List a device's check-ins](#list-a-devices-check-ins) |
+| `GET /api/v1/devices/{id}/checkins/{checkin}` | [Get a check-in](#get-a-check-in) |
 
 ### Search logs
 
@@ -2008,6 +2107,186 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/logs?project=acme-pumps"
 
 </details>
 
+### Get a log record
+
+`GET /api/v1/devices/{id}/logs/{record}`
+
+One record, with those logged just before and after it in the same boot, and the check-in it came with. `module` and `message` are the device's text: treat them as untrusted.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/logs/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": "1797471000123456.12.340",
+  "device": {
+    "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+    "name": "pump 1"
+  },
+  "at": "2026-12-17T01:30:00Z",
+  "at_known": true,
+  "received_at": "2026-12-17T01:30:00.123456Z",
+  "boot": 12,
+  "seq": 340,
+  "level": "warning",
+  "module": "pump",
+  "message": "pressure low: 12",
+  "fw_version": "1.4.0",
+  "around": [
+    {
+      "id": "1797471000123456.12.339",
+      "seq": 339,
+      "at": "2026-12-17T01:29:58Z",
+      "level": "info",
+      "module": "pump",
+      "message": "pressure 14"
+    },
+    {
+      "id": "1797471000123456.12.340",
+      "seq": 340,
+      "at": "2026-12-17T01:30:00Z",
+      "level": "warning",
+      "module": "pump",
+      "message": "pressure low: 12",
+      "this": true
+    }
+  ],
+  "check_in": {
+    "id": "1797470999654321-4713",
+    "received_at": "2026-12-17T01:29:59.654321Z",
+    "message_id": 4713
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### List a device's check-ins
+
+`GET /api/v1/devices/{id}/checkins`
+
+Newest first, as long as check-ins are kept. There's no `next` on the last page.
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 500. 100 by default |
+| `before` | The `next` of the answer before, for the page after it |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/checkins?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "checkins": [
+    {
+      "id": "1797471000123456-4713",
+      "received_at": "2026-12-17T01:30:00.123456Z",
+      "message_id": 4713
+    }
+  ],
+  "next": "1797471000123456-4713"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Get a check-in
+
+`GET /api/v1/devices/{id}/checkins/{checkin}`
+
+Everything known of one check-in, as the web view's JSON button gives it. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/checkins/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": "1797471000123456-4713",
+  "device": {
+    "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+    "name": "pump 1"
+  },
+  "received_at": "2026-12-17T01:30:00.123456Z",
+  "message_id": 4713,
+  "details_kept": true,
+  "link": "https",
+  "address": "203.0.113.7",
+  "sent_by_device": {
+    "fw_version": "1.5.0",
+    "build_id": "9f2c41d07a3e",
+    "hardware": "nrf52840dk",
+    "reset_reason": 4,
+    "reset_reason_name": "Watchdog",
+    "max_chunk": 1024,
+    "cbor_hex": "a5006531..."
+  },
+  "previous": {
+    "id": "1797467400654321-4712",
+    "received_at": "2026-12-17T00:30:00.654321Z",
+    "message_id": 4712,
+    "gap_seconds": 3599,
+    "gap": "59 minutes"
+  },
+  "changed_since_previous": [
+    {
+      "field": "fw_version",
+      "before": "1.4.0",
+      "after": "1.5.0"
+    },
+    {
+      "field": "reset_reason",
+      "before": "Power on",
+      "after": "Watchdog"
+    }
+  ],
+  "came_with": {
+    "crash_ids": [
+      88
+    ],
+    "metric_reports": 1,
+    "metric_report_ids": [
+      "1797471000381245-4714"
+    ],
+    "log_records": 14,
+    "rollouts_updated": [
+      12
+    ]
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
 ## Metrics
 <!-- icon: lucide/chart-line -->
 <!-- summary: The fleet's figures, and each device's. -->
@@ -2018,6 +2297,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/logs?project=acme-pumps"
 | `GET /api/v1/metrics/{kind}/{name}` | [Get a metric across the fleet](#get-a-metric-across-the-fleet) |
 | `GET /api/v1/devices/{id}/metrics` | [List a device's metrics](#list-a-devices-metrics) |
 | `GET /api/v1/devices/{id}/metrics/{kind}/{name}` | [Get a device's metric](#get-a-devices-metric) |
+| `GET /api/v1/devices/{id}/reports/{report}` | [Get a metric report](#get-a-metric-report) |
 
 ### List the fleet's metrics
 
@@ -2162,6 +2442,53 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/metrics/gaug
 |---|---|
 | 404 | Not found |
 
+### Get a metric report
+
+`GET /api/v1/devices/{id}/reports/{report}`
+
+One report as the device sent it, every gauge and counter, with the device's report before it. Metric names are the device's text: treat them as untrusted. A check-in's `came_with.metric_report_ids` names the reports that came with it.
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/reports/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": "1797471000381245-4714",
+  "device": {
+    "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+    "name": "pump 1"
+  },
+  "received_at": "2026-12-17T01:30:00.381245Z",
+  "message_id": 4714,
+  "period_s": 3600,
+  "fw_version": "1.4.0",
+  "gauges": {
+    "sys.heap_free": 9120,
+    "sys.stack_free_min": 412
+  },
+  "counters": {
+    "net.reconnects": 2
+  },
+  "previous": {
+    "id": "1797467400290011-4702",
+    "received_at": "2026-12-17T00:30:00.290011Z",
+    "message_id": 4702
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
 ## Monitoring and audit
 <!-- icon: lucide/activity -->
 <!-- summary: Firmware versions, the audit log, and the server's own measurements. -->
@@ -2170,6 +2497,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/metrics/gaug
 |---|---|
 | `GET /api/v1/fleet/versions` | [Count devices by firmware version](#count-devices-by-firmware-version) |
 | `GET /api/v1/audit` | [Read the audit log](#read-the-audit-log) |
+| `GET /api/v1/audit/{id}` | [Get an audit event](#get-an-audit-event) |
 | `GET /api/v1/server/metrics` | [Read the server's own measurements](#read-the-servers-own-measurements) |
 
 ### Count devices by firmware version
@@ -2243,6 +2571,44 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/audit?project=acme-pumps"
 ```
 
 </details>
+
+### Get an audit event
+
+`GET /api/v1/audit/{id}`
+
+One event, with its action in words. An organization's administrators get events about their organization; a server administrator gets any event.
+
+**Needs:** Administrator.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/audit/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 900,
+  "at": "2026-12-17T01:30:00Z",
+  "user_id": null,
+  "username": "service token portal",
+  "via": "api",
+  "action": "organization.create",
+  "target": "Acme",
+  "detail": "with project acme-pumps",
+  "remote": "203.0.113.7",
+  "organization_id": null,
+  "project_id": null,
+  "what": "Added an organization"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
 
 ### Read the server's own measurements
 

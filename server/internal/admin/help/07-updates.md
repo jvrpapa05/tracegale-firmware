@@ -31,7 +31,7 @@ SB_CONFIG_BOOT_SIGNATURE_KEY_FILE="/path/to/signing-key.pem"
 imgtool getpub -k signing-key.pem -e pem
 ```
 
-4. In **Updates**, **Keys and tokens**, open **Register or delete keys**, enter a name, paste the public half, and choose **Register key**. The server then refuses any image you didn't sign.
+4. In **Updates**, **Keys and tokens**, choose **Manage** beside **Signing keys**. Enter a name, paste the public half, and choose **Register key**. The server then refuses any image you didn't sign.
 
 ![Signing keys. The public half goes in the outlined box.](images/signing-keys.png)
 
@@ -43,8 +43,8 @@ imgtool getpub -k signing-key.pem -e pem
 ## Upload a release
 
 1. **Raise the version** in your application's `VERSION` file, and build. Devices refuse a version older than the one they run.
-2. Open **Updates**, then the **Upload a release** tab. Choose the **Hardware**, which must be exactly what your devices report.
-3. Pick the signed image, then choose **Upload release**:
+2. On **Updates**, choose **Upload a release**. Choose the **Hardware**, which must be exactly what your devices report.
+3. Pick the signed image, then choose **Upload**:
 
 | Build | File |
 |---|---|
@@ -52,9 +52,9 @@ imgtool getpub -k signing-key.pem -e pem
 | Without sysbuild | `build/zephyr/zephyr.signed.bin` |
 | Encrypted images | `zephyr.signed.encrypted.bin`, in the same folder |
 
-![The Updates page's Upload a release tab, with the form outlined.](images/updates-upload.png)
+![Uploading a release, with the hardware outlined.](images/updates-upload.png)
 
-4. Upload the same build's ELF file under **Symbol files**, so that its crashes can be decoded.
+4. Upload the same build's ELF file under **Symbols**, so that its crashes can be decoded.
 
 <details>
 <summary>My hardware isn't in the list?</summary>
@@ -65,19 +65,19 @@ The list has the names your devices have reported. For devices that haven't conn
 
 ## Put test devices in a cohort
 
-A cohort is a named group of devices, such as `beta`. Open a device, enter a name under **Cohort**, and choose **Change cohort**.
+A cohort is a named group of devices, such as `beta`. Open a device, then **Settings**. Enter a name under **Cohort**, and choose **Change**.
 
 ![A device's page. Its cohort is set in the outlined box.](images/device-cohort.png)
 
-**Devices** shows each device's cohort. Click one to list only that cohort, with how many are online: a quick way to check a
-rollout reached the devices you meant. **None** lists the devices in no cohort.
+On **Devices**, choose a cohort to list only its devices, with how many are online: a quick way to check that a rollout will reach
+the ones you mean.
 
 ## Start a rollout
 
 1. On **Updates**, choose **Start a rollout**, then the release.
 2. Enter a **cohort**, or leave it empty for every device.
 3. Enter a **percentage**, or leave it at 100.
-4. Leave **End the earlier rollouts** ticked, so the devices are offered only this release, then choose **Start rollout**.
+4. Leave **End earlier rollouts to the same devices** ticked, so the devices are offered only this release, then choose **Start rollout**.
 
 ![Starting a rollout: the release, who gets it, and how many of them.](images/rollout-new.png)
 
@@ -97,7 +97,7 @@ No device in that cohort has reported the release's hardware. The form lists the
 
 ## Watch it
 
-**Updates** lists running and paused rollouts first, ten at a time; **Ended** has the rest. **Started** and **Uploaded** say who did it, and how:
+**Updates** lists the rollouts under way, each with its progress: dark for installed, teal for under way, orange for failed. **Started** and **Uploaded** say who did it, and how:
 
 | Tag | Means |
 |---|---|
@@ -108,13 +108,15 @@ No device in that cohort has reported the release's hardware. The form lists the
 <details>
 <summary>A rollout says Overtaken?</summary>
 
-A newer rollout of the same hardware to the same cohort is at 100%. A device is always offered the newest rollout that matches it, so the older one can't reach any device. Choose **End the overtaken rollouts** on **Updates** to tidy the list. Nothing changes for the devices.
+A newer rollout of the same hardware to the same cohort is at 100%. A device is always offered the newest rollout that matches it, so the older one can't reach any device. The button above the list ends all of these at once, to tidy it. Nothing changes for the devices.
 
 </details>
 
-![A rollout's progress. One device has failed.](images/rollout.png)
+![A rollout's progress. One device has failed: the line shows when.](images/rollout.png)
 
 ![The devices of a rollout, with their status and last result.](images/rollout-devices.png)
+
+The time under **Updated** opens that device's progress in this rollout.
 
 | Status | Meaning |
 |---|---|
@@ -141,17 +143,17 @@ A newer rollout of the same hardware to the same cohort is at 100%. A device is 
 
 | Choose | What happens |
 |---|---|
-| **Pause rollout** | Offers and downloads stop at once. Devices keep what they have, and go on when you resume |
-| **Change percentage** | Raising it only adds devices. Lowering it stops the ones that fall outside |
-| **End rollout** | It stops for good, after you confirm |
+| **Pause** | Offers and downloads stop at once. Devices keep what they have, and go on when you resume |
+| A percentage under **Reaches**, then **Set** | Raising it only adds devices. Lowering it stops the ones that fall outside |
+| **End rollout…** | It stops for good, after you confirm |
 
 ![Ending a rollout, and what that does.](images/rollout-abort.png)
 
 ### When devices fail it
 
-**Pause when this many devices fail**, on the form that starts a rollout, pauses it by itself once that many devices have failed
+**Pause after failures**, on the form that starts a rollout, pauses it by itself once that many devices have failed
 it for good: the bootloader refused the image, or it failed three times. The form suggests 5; 0 never pauses it. A rollout that
-paused itself says so in red at the top of its page, and in the audit log. Look at the failed devices first. **Resume rollout**
+paused itself says so in red at the top of its page, and in the audit log. Look at the failed devices first: **Failed** lists them. **Resume**
 allows as many more failures before it pauses again.
 
 ### When every device has it
@@ -173,7 +175,7 @@ Your CI can upload each build and its ELF file, and roll it out to test devices 
 
 1. Put the test devices in a cohort of their own, such as `test-bench`.
 2. Give their bootloader a signing key of their own, and register its public half. Your CI signs with it, and your products' key stays offline.
-3. An administrator opens **Updates**, **Keys and tokens**, **Make or revoke tokens**, chooses **New deploy token**, and ticks the cohort. Only cohorts a device has are listed.
+3. An administrator opens **Updates**, **Keys and tokens**, **Manage** beside **Deploy tokens**, chooses **New token**, and ticks the cohort. Only cohorts a device has are listed.
 4. Copy the token into your repository's secrets as `TRACEGALE_DEPLOY_TOKEN`. The page shows the other values, and the step to add to your workflow.
 
 ![A new deploy token's page, with the secrets and the workflow step.](images/deploy-token-created.png)
