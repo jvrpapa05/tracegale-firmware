@@ -33,6 +33,7 @@
 #include "build_id.h"
 #include "compat.h"
 #include "core.h"
+#include "event.h"
 #include "ota.h"
 #include "service.h"
 #include "sha256.h"
@@ -420,6 +421,7 @@ static void conclude(uint8_t outcome)
 	if (outcome != TRACEGALE_UPDATE_INSTALLED) {
 		wait_start(true);
 	}
+	tg_event(TRACEGALE_EVENT_UPDATE_ENDED, outcome, 0);
 }
 
 /*
@@ -1388,6 +1390,7 @@ static int install_step(struct tg_session *session)
 	} else {
 		LOG_INF("Update %u: downloaded and intact. It's installed at the next restart", st.image_ref);
 	}
+	tg_event(TRACEGALE_EVENT_UPDATE_READY, 0, 0);
 	return finish(0);
 }
 
@@ -1827,6 +1830,11 @@ int tracegale_update_abandon(void)
 	}
 	k_mutex_unlock(&slot_lock);
 	return rc;
+}
+
+enum tracegale_update_result tg_ota_ended(void)
+{
+	return st.phase == PHASE_RESULT ? (enum tracegale_update_result)st.outcome : TRACEGALE_UPDATE_NO_RESULT;
 }
 
 void tg_ota_status(struct tracegale_status *out)

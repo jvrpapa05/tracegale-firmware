@@ -20,7 +20,9 @@ static void put(struct tg_writer *w, const void *data, size_t len)
 		w->overflow = true;
 		return;
 	}
-	memcpy(&w->buf[w->len], data, len);
+	if (len > 0) {
+		memcpy(&w->buf[w->len], data, len);
+	}
 	w->len += len;
 }
 

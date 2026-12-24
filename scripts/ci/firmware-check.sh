@@ -137,9 +137,13 @@ python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e/zephyr/zephyr.exe"
 if [ "$ci" = no ]; then
 # The same run by the application's own loop, with no thread of Tracegale's but the one that connects; and without that one too.
 for blocking in n y; do
+  options=()
+  if [ "$blocking" = y ]; then
+    options=(--connect-blocking)
+  fi
   west build -p always --no-sysbuild -b native_sim -d "$out/e2e-own-loop-$blocking" "$repo/firmware/samples/connect" -- \
     -DEXTRA_CONF_FILE="$sim_overlay;overlay-own-loop.conf" -DCONFIG_TRACEGALE_CONNECT_BLOCKING=$blocking
-  python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e-own-loop-$blocking/zephyr/zephyr.exe"
+  python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e-own-loop-$blocking/zephyr/zephyr.exe" "${options[@]}"
 done
 # The same device with the MQTT binding, which the server's end-to-end test runs against the broker in its Docker stack.
 # Both MQTT builds have updates on, with a stand-in for MCUboot as in the unit tests, so the server's test can download a

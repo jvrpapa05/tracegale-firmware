@@ -9,11 +9,15 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#if defined(__ZEPHYR__)
 #include <zephyr/kernel.h>
-
 #if defined(CONFIG_TRACEGALE_METRICS)
 #include <zephyr/sys/iterable_sections.h>
 #include <zephyr/toolchain.h>
+#endif
+#else
+/* Any other system: firmware/port/README.md. */
+#include <tracegale/port.h>
 #endif
 
 #ifdef __cplusplus
@@ -117,6 +121,36 @@ enum tracegale_restart_reason {
 	TRACEGALE_RESTART_INSTALL,
 	/** A new image wasn't confirmed in time, and the bootloader brings the previous one back at the restart. */
 	TRACEGALE_RESTART_REVERT,
+};
+
+/** What can happen, for tracegale_get_event(). Each value is stable. */
+enum tracegale_event_kind {
+	/** The server answered a check-in. */
+	TRACEGALE_EVENT_CHECKED_IN = 1,
+	/** An attempt failed: value is the tracegale_error, and detail the system's error number behind it, if any. Tracegale tries
+	 *  again by itself.
+	 */
+	TRACEGALE_EVENT_FAILED = 2,
+	/** The server has a crash report from this device. */
+	TRACEGALE_EVENT_CRASH_SENT = 3,
+	/** A new image is downloaded and intact. Tracegale asks for the restart that installs it next: see
+	 *  tracegale_update_restart().
+	 */
+	TRACEGALE_EVENT_UPDATE_READY = 4,
+	/** An update ended: value is the tracegale_update_result. One that ended while the device restarted is told too. */
+	TRACEGALE_EVENT_UPDATE_ENDED = 5,
+	/** The device enrolled, and has a certificate of its own. */
+	TRACEGALE_EVENT_ENROLLED = 6,
+	/** The device enrolled, and a person has to approve it in the web app: value is the seconds until it asks again. */
+	TRACEGALE_EVENT_WAITING_FOR_APPROVAL = 7,
+};
+
+struct tracegale_event {
+	enum tracegale_event_kind kind;
+	int value;
+	int detail;
+	/** How many more of this kind happened since one was last read. Only the newest is kept. */
+	uint32_t missed;
 };
 
 struct tracegale_status {
@@ -357,13 +391,35 @@ void tracegale_mute(int priority);
 uint32_t tracegale_run_engine(void);
 
 /**
- * @brief Set the function Tracegale calls when tracegale_run_engine() should run sooner than it said.
+ * @brief Set the function Tracegale calls when tracegale_run_engine() should run sooner than it said, or there's an event to read.
  *
  * Called when the application asks for a check-in, the link comes up, new credentials are provisioned or the network comes back
- * after a failure. It may be called from any thread or from an interrupt, so it should only signal your loop, for example with
- * k_sem_give(), and never call tracegale_run_engine() itself. NULL removes it.
+ * after a failure, and for each event once tracegale_get_event() has been called. It may be called from any thread or from an
+ * interrupt, so it should only signal your loop, for example with k_sem_give(), and never call tracegale_run_engine() itself. NULL
+ * removes it.
  */
 void tracegale_set_wake_handler(void (*handler)(void *context), void *context);
+
+/**
+ * @brief Read what has happened since the last call, one event at a time, the oldest first.
+ *
+ * @code
+ * struct tracegale_event event;
+ *
+ * while (tracegale_get_event(&event)) {
+ *         if (event.kind == TRACEGALE_EVENT_CHECKED_IN) {
+ *                 led_on();
+ *         }
+ * }
+ * @endcode
+ *
+ * Call it from your loop, after tracegale_run_engine() or whenever the wake handler is called, with or without
+ * CONFIG_TRACEGALE_AUTOSTART. Events are kept from the first call on, so make one early, before the first attempt. Nothing is lost by
+ * reading late: each kind keeps its newest, and counts the rest in missed. Any thread may call it, but an event is given once.
+ *
+ * @return true if there was one, now in *event.
+ */
+bool tracegale_get_event(struct tracegale_event *event);
 
 /** @brief Get the current state, for debugging or display. */
 void tracegale_get_status(struct tracegale_status *status);
@@ -441,9 +497,17 @@ struct tracegale_metric {
 #if defined(CONFIG_TRACEGALE_METRICS)
 
 /** @cond INTERNAL_HIDDEN */
+#if defined(__ZEPHYR__)
 #define Z_TRACEGALE_METRIC_DEFINE(_name, _kind)                                                                              \
 	BUILD_ASSERT(sizeof(#_name) > 1 && sizeof(#_name) <= 33, "A metric's name needs 1 to 32 bytes");                    \
 	STRUCT_SECTION_ITERABLE(tracegale_metric, tracegale_metric_##_name) = {.name = #_name, .kind = (_kind)}
+#else
+#define Z_TRACEGALE_METRIC_DEFINE(_name, _kind)                                                                              \
+	TG_PORT_ASSERT(sizeof(#_name) > 1 && sizeof(#_name) <= 33, "A metric's name needs 1 to 32 bytes");                  \
+	extern struct tracegale_metric tracegale_metric_##_name;                                                            \
+	TG_PORT_LIST_ADD(tracegale_metric, tracegale_metric_##_name)                                                        \
+	struct tracegale_metric tracegale_metric_##_name = {#_name, 0, 0, (_kind), 0}
+#endif
 /** @endcond */
 
 /**

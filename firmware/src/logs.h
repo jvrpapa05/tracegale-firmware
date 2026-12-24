@@ -34,7 +34,10 @@ struct tg_logs_record {
 /** Reads the waiting record at a position from the oldest. @return false past the newest. */
 bool tg_logs_peek(uint32_t index, struct tg_logs_record *out);
 
-/** Adds a record as the backend does, for tests. */
+/** Counts records that were lost before they got here. */
+void tg_logs_dropped(uint32_t count);
+
+/** Adds a record, as the backend does. */
 void tg_logs_add(uint8_t level, const char *module, const char *text, size_t len);
 
 /** Forgets every waiting record and starts again, for tests. */

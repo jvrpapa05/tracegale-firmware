@@ -32,11 +32,13 @@ def make_ca(folder):
 
 
 def issue(folder, common_name, public_key, alt_name=None):
-    """Returns a certificate, in DER, that the folder's CA signs for someone else's P-256 public key."""
+    """Returns a certificate, in DER, that the folder's CA signs for someone else's P-256 public key: for a server if it has the name
+    that devices connect to, otherwise for a client, as the product's server does."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         (tmp / "public.der").write_bytes(SPKI_PREFIX + public_key)
-        (tmp / "ext").write_text(f"basicConstraints=CA:FALSE\n{f'subjectAltName={alt_name}' if alt_name else ''}\n")
+        (tmp / "ext").write_text("basicConstraints=CA:FALSE\n" + (f"extendedKeyUsage=serverAuth\nsubjectAltName={alt_name}\n"
+                                                                 if alt_name else "extendedKeyUsage=clientAuth\n"))
         # A request must be signed by its own key, which only the device has. So one with a key made here is signed, and
         # openssl puts the device's public key in the certificate instead.
         openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", tmp / "any.key")
@@ -59,6 +61,30 @@ def make(folder, name, common_name, alt_name=None):
     (folder / f"{name}.der").write_bytes(der)
     (folder / f"{name}.pem").write_bytes(openssl("x509", "-inform", "DER", data=der))
     return der
+
+
+IMPOSTORS = ("name", "ca", "device")
+
+
+def make_impostor(folder, kind):
+    """Makes the certificate of a server that isn't the devices' own, so that they must refuse it. Returns its path without the ending.
+
+    name    from the devices' CA, for another server's name
+    ca      for the right name, from another CA
+    device  a device's own, from the same CA too: whoever takes one device apart has its key
+    """
+    if kind == "name":
+        make(folder, "impostor-name", "another-server.example", "DNS:another-server.example")
+    elif kind == "device":
+        make(folder, "impostor-device", f"dev-{secrets.token_hex(16)}")
+    else:
+        names = openssl("x509", "-in", folder / "server.pem", "-noout", "-ext", "subjectAltName").decode()
+        other = folder / "impostor-ca"
+        other.mkdir(exist_ok=True)
+        make_ca(other)
+        make(other, "impostor-ca", "impostor", names.split("\n")[1].strip().replace("IP Address:", "IP:"))
+        return other / "impostor-ca"
+    return folder / f"impostor-{kind}"
 
 
 def private_scalar(key):

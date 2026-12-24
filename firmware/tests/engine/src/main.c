@@ -213,6 +213,8 @@ ZTEST(engine, test_i_check_in_works_alongside_and_sets_the_schedule)
 	zassert_true(wait > INTERVAL_MS - 1000, "wait %u ms", wait);
 }
 
+/* Where there's more than one thread. */
+#if defined(__ZEPHYR__)
 static K_THREAD_STACK_DEFINE(other_stack, 4096);
 static struct k_thread other;
 
@@ -241,5 +243,6 @@ ZTEST(engine, test_j_one_context_at_a_time)
 	atomic_set(&open_delay_ms, 0);
 	zassert_equal(atomic_get(&opened), before + 1);
 }
+#endif
 
 ZTEST_SUITE(engine, NULL, NULL, NULL, NULL, NULL);

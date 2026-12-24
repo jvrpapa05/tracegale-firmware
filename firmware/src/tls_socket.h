@@ -31,8 +31,14 @@ int tg_tls_send(int sock, const void *head, size_t head_len, const void *body, s
 /** Reads what has come, up to cap bytes. @return how many, or a negative errno: -EAGAIN if nothing has. */
 ssize_t tg_tls_receive(int sock, uint8_t *data, size_t cap);
 
-/** Waits until there's something to read, up to this many milliseconds. */
-void tg_tls_wait(int sock, uint32_t ms);
+/**
+ * How long a wait for something to read sleeps before it looks again, in milliseconds. Never zsock_poll(): on a TLS socket it goes round
+ * and round, without giving any other thread a turn, once the other end has closed the connection without a goodbye, unless the socket
+ * below reports that by itself. Zephyr's own TCP does. Sockets of a network module, or the simulator's, may not (v4.5, 2026-12-25).
+ */
+#define TG_TLS_LOOK_MS 5
+
+void tg_tls_close(int sock);
 
 /** A failure of either, as a negative tracegale_error, with *detail set. */
 int tg_tls_failed(int err, int *detail);

@@ -32,6 +32,8 @@ supports: 1,642 of 1,662 board configurations build `CONFIG_TRACEGALE=y` ([board
 - **HTTPS or MQTT** over the connection your application already has: Ethernet, Wi-Fi or cellular, or the modem of Nordic's
   nRF91 series. Tracegale never turns networking on itself.
 - **Credentials given at runtime**, never compiled in: one image serves every device.
+- **Without Zephyr too:** the same source files build for another RTOS, no operating system, or Linux, once you write the few functions
+  they need ([Tracegale without Zephyr](docs/firmware/without-zephyr.md)).
 - **Deploys from CI:** GitHub Actions that upload each build and roll it out to your test devices, with a token limited to
   their cohort ([Deploying from CI](docs/firmware/ci.md)).
 
@@ -71,6 +73,7 @@ sudo apt-get install cmake ninja-build device-tree-compiler gperf ccache gcc-mul
 tracegale/scripts/ci/setup-zephyr.sh v4.5.0
 tracegale/scripts/ci/firmware-check.sh v4.5.0
 tracegale/scripts/ci/fuzz-firmware.sh
+tracegale/scripts/ci/port-check.sh        # without Zephyr; needs qemu-system-arm as well
 ```
 
 The supported versions are the manifests in `ci/manifests/`.

@@ -15,7 +15,6 @@
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/net/socket.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 
@@ -331,7 +330,7 @@ static int https_connect(int *detail)
 static void https_disconnect(void)
 {
 	if (sock >= 0) {
-		zsock_close(sock);
+		tg_tls_close(sock);
 		sock = -1;
 	}
 }
@@ -352,11 +351,6 @@ static void https_close(void)
 	forget_input();
 }
 
-static void https_wait(uint32_t ms)
-{
-	tg_tls_wait(sock, ms);
-}
-
 #if defined(CONFIG_ZTEST)
 /* For tests: read and write this socket, such as one end of a socket pair, instead of a TLS connection. */
 void tg_https_use_socket(int fd)
@@ -372,7 +366,6 @@ const struct tg_link *tg_link_get(void)
 					     .send = https_send,
 					     .receive = https_receive,
 					     .close = https_close,
-					     .wait = https_wait,
 					     .pipeline = true};
 
 	return &https;

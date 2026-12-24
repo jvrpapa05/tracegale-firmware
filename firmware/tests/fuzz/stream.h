@@ -16,8 +16,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <zephyr/kernel.h>
-#include <zephyr/net/socket.h>
+#include <tg_names.h>
 
 #include "connect.h"
 #include "store.h"
@@ -67,12 +66,6 @@ int tg_tls_send(int sock, const void *head, size_t head_len, const void *body, s
 	return 0;
 }
 
-void tg_tls_wait(int sock, uint32_t ms)
-{
-	(void)sock;
-	(void)ms;
-}
-
 int tg_tls_failed(int err, int *detail)
 {
 	*detail = err;
@@ -91,18 +84,31 @@ int tg_connect(const struct tg_connector *connector, int *detail)
 	return connector->connect(detail);
 }
 
-int zsock_close(int sock)
+void tg_tls_close(int sock)
 {
 	(void)sock;
+}
+
+/* No time passes: a link gives up only when there's nothing more to read. */
+int64_t tg_port_uptime_ms(void)
+{
 	return 0;
 }
 
-ssize_t zsock_send(int sock, const void *buf, size_t len, int flags)
+void tg_port_sleep_ms(uint32_t ms)
 {
-	(void)sock;
-	(void)buf;
-	(void)flags;
-	return (ssize_t)len;
+	(void)ms;
+}
+
+void tg_port_log(int level, const char *format, ...)
+{
+	(void)level;
+	(void)format;
+}
+
+bool tg_connect_stop(void)
+{
+	return false;
 }
 
 /* One session: three messages, and what came of each. */

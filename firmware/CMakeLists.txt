@@ -6,14 +6,14 @@ if(CONFIG_TRACEGALE)
 
   zephyr_library()
   zephyr_library_sources(src/version.c)
-  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CORE src/core.c src/der.c src/store.c src/wire.c)
+  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CORE src/core.c src/der.c src/event.c src/store.c src/wire.c)
   # Connections whose calls wait, each a tg_transport, used through the contract of the ones that don't.
   if(CONFIG_TRACEGALE_TRANSPORT_CUSTOM OR CONFIG_TRACEGALE_MQTT_CLIENT_ZEPHYR)
     zephyr_library_sources(src/link_v1.c)
     zephyr_library_compile_definitions(TG_LINK_V1)
   endif()
   if(CONFIG_TRACEGALE_CORE)
-    # The services the core runs on each check-in's connection are collected by the linker, in the order of their names.
+    # The services the core runs on each check-in's connection are collected by the linker. Their numbers give the order.
     zephyr_linker_sources(SECTIONS service.ld)
     zephyr_iterable_section(NAME tg_service KVMA RAM_REGION GROUP RODATA_REGION SUBALIGN ${CONFIG_LINKER_ITERABLE_SUBALIGN})
   endif()
@@ -21,6 +21,7 @@ if(CONFIG_TRACEGALE)
   if(TARGET app_version_h)
     add_dependencies(${ZEPHYR_CURRENT_LIBRARY} app_version_h)
   endif()
+  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_LINK_CHECK src/link_check.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_RESET_REASON src/reset.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_SHELL src/shell.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_TRANSPORT_HTTPS src/transport_https.c)
@@ -102,7 +103,7 @@ if(CONFIG_TRACEGALE)
     zephyr_iterable_section(NAME tracegale_metric GROUP DATA_REGION ${XIP_ALIGN_WITH_INPUT}
                             SUBALIGN ${CONFIG_LINKER_ITERABLE_SUBALIGN})
   endif()
-  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_LOGS src/logs.c)
+  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_LOGS src/logs.c src/logs_zephyr.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CRASH_REBOOT src/fatal.c)
 
   # Zephyr links with --build-id=none, and the last option wins.

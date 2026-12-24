@@ -24,6 +24,7 @@
 #include "cred.h"
 #include "identity.h"
 #include "store.h"
+#include "tls_socket.h"
 #include "transport.h"
 
 LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
@@ -131,20 +132,22 @@ static void on_event(struct mqtt_client *c, const struct mqtt_evt *evt)
 static int wait_for(const bool *flag, k_timepoint_t deadline)
 {
 	while (!*flag) {
-		struct zsock_pollfd fd = {.fd = client.transport.tls.sock, .events = ZSOCK_POLLIN};
-		int64_t left = k_ticks_to_ms_ceil64(sys_timepoint_timeout(deadline).ticks);
-		int rc;
+		/* Returns at once if nothing has come. zsock_poll() would wait for it, but see tls_socket.h. */
+		int rc = mqtt_input(&client);
 
+		if (*flag) {
+			break;
+		}
 		if (seen.gone) {
 			return seen.code != 0 ? seen.code : -ECONNRESET;
 		}
-		if (sys_timepoint_expired(deadline) || zsock_poll(&fd, 1, (int)MIN(left, INT32_MAX)) <= 0) {
-			return -ETIMEDOUT;
-		}
-		rc = mqtt_input(&client);
-		if (rc != 0 && !*flag) {
+		if (rc != 0) {
 			return rc;
 		}
+		if (sys_timepoint_expired(deadline)) {
+			return -ETIMEDOUT;
+		}
+		k_msleep(TG_TLS_LOOK_MS);
 	}
 	return 0;
 }

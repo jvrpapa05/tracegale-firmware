@@ -840,6 +840,44 @@ ZTEST(ota, test_window_pause)
 	expect_installed(next, sizeof(next), 5);
 }
 
+/* The application hears of an update's stages, also of an end that came while the device restarted. */
+static void expect_event(enum tracegale_event_kind kind, int value)
+{
+	struct tracegale_event event = {0};
+
+	zassert_true(tracegale_get_event(&event), "no event, but %d expected", kind);
+	zassert_equal(event.kind, kind, "event %d, not %d", event.kind, kind);
+	zassert_equal(event.value, value, "value %d", event.value);
+}
+
+ZTEST(ota, test_events)
+{
+	extern void (*tg_event_keep)(enum tracegale_event_kind kind, int value, int detail);
+	struct tracegale_event event;
+
+	while (tracegale_get_event(&event)) {
+	}
+	download_next();
+	expect_event(TRACEGALE_EVENT_CHECKED_IN, 0);
+	expect_event(TRACEGALE_EVENT_UPDATE_READY, 0);
+	device_restart();
+	zassert_ok(checkin());
+	expect_event(TRACEGALE_EVENT_CHECKED_IN, 0);
+	expect_event(TRACEGALE_EVENT_UPDATE_ENDED, TRACEGALE_UPDATE_INSTALLED);
+	zassert_false(tracegale_get_event(&event));
+
+	/* The next image isn't started, which Tracegale finds at boot, before the application's first call. */
+	offer(other, sizeof(other), 6);
+	zassert_ok(checkin());
+	bootloader_refuses = true;
+	while (tracegale_get_event(&event)) {
+	}
+	tg_event_keep = NULL;
+	device_restart();
+	expect_event(TRACEGALE_EVENT_UPDATE_ENDED, TRACEGALE_UPDATE_NOT_STARTED);
+	zassert_false(tracegale_get_event(&event));
+}
+
 static bool progress_watched;
 static int progress_calls;
 static uint32_t progress_last;
@@ -1189,6 +1227,7 @@ ZTEST(ota, test_offline_during_trial_then_online)
 	zassert_equal(restarts.revert, 0);
 }
 
+#if defined(__ZEPHYR__)
 ZTEST(ota, test_stored_values_are_not_called_unknown)
 {
 	static const char *const names[] = {"tracegale/ota", "tracegale/ota_wait", "tracegale/ota_erased", "tracegale/ota_head",
@@ -1200,6 +1239,7 @@ ZTEST(ota, test_stored_values_are_not_called_unknown)
 	}
 	zassert_equal(settings_runtime_set("tracegale/nothing", garbage, sizeof(garbage)), -ENOENT);
 }
+#endif
 
 #if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
 

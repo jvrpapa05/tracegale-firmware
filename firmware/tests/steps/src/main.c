@@ -384,6 +384,78 @@ ZTEST(steps, test_nothing_is_lost_with_an_attempt)
 	zassert_equal(now().metrics_sent, sent + 1);
 }
 
+/* Reads one event, which must be there and be of this kind. */
+static struct tracegale_event expect_event(enum tracegale_event_kind kind)
+{
+	struct tracegale_event event = {0};
+
+	zassert_true(tracegale_get_event(&event), "no event, but %d expected", kind);
+	zassert_equal(event.kind, kind, "event %d, not %d", event.kind, kind);
+	return event;
+}
+
+static void expect_no_event(void)
+{
+	struct tracegale_event event = {0};
+
+	zassert_false(tracegale_get_event(&event), "event %d, and none expected", event.kind);
+}
+
+/* Reading late loses nothing but the older ones of a kind, which are counted, and what's read last happened last. */
+ZTEST(steps, test_events)
+{
+	struct tracegale_event event;
+
+	while (tracegale_get_event(&event)) {
+	}
+	(void)run_engine();
+	(void)expect_event(TRACEGALE_EVENT_CHECKED_IN);
+	expect_no_event();
+
+	link.open_rc = -TRACEGALE_ERR_TLS;
+	for (int i = 0; i < 3; i++) {
+		tracegale_connect_now();
+		(void)run_engine();
+	}
+	link.open_rc = 0;
+	tracegale_connect_now();
+	(void)run_engine();
+	event = expect_event(TRACEGALE_EVENT_FAILED);
+	zassert_equal(event.value, TRACEGALE_ERR_TLS);
+	zassert_equal(event.detail, 77);
+	zassert_equal(event.missed, 2);
+	event = expect_event(TRACEGALE_EVENT_CHECKED_IN);
+	zassert_equal(event.missed, 0);
+	expect_no_event();
+
+	/* The other way round: a check-in, then a failure. */
+	tracegale_connect_now();
+	(void)run_engine();
+	link.reply_ms = -1;
+	tracegale_connect_now();
+	(void)run_engine();
+	(void)expect_event(TRACEGALE_EVENT_CHECKED_IN);
+	event = expect_event(TRACEGALE_EVENT_FAILED);
+	zassert_equal(event.value, TRACEGALE_ERR_TIMEOUT);
+	expect_no_event();
+}
+
+/* Another thread's check-in: the application's loop is woken to read what came of it. */
+ZTEST(steps, test_an_event_wakes_the_loop)
+{
+	struct tracegale_event event;
+
+	(void)run_engine();
+	while (tracegale_get_event(&event)) {
+	}
+	atomic_clear(&woken);
+	zassert_ok(tracegale_check_in(K_FOREVER));
+	zassert_equal(atomic_get(&woken), 1);
+	(void)expect_event(TRACEGALE_EVENT_CHECKED_IN);
+}
+
+/* Where there's more than one thread. */
+#if defined(__ZEPHYR__)
 static K_THREAD_STACK_DEFINE(other_stack, 4096);
 static struct k_thread other;
 static int other_rc;
@@ -467,5 +539,6 @@ ZTEST(steps, test_two_check_ins)
 	zassert_ok(other_rc);
 	zassert_equal(now().attempts, attempts + 1);
 }
+#endif
 
 ZTEST_SUITE(steps, NULL, NULL, before, NULL, NULL);

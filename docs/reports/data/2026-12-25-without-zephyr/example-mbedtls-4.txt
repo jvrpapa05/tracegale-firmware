@@ -1,0 +1,10 @@
+== Without Zephyr: the example device, against a real TLS server
+PASS the port's own check finds nothing wrong, and its storage lasts from one start to the next
+PASS it checks in over TLS, and tells its build ID
+PASS the check of a connection finds nothing wrong: every byte value, the largest message, and a wrong CA refused
+PASS started again, it needs nothing but its storage, which only its owner can read
+PASS a server with a certificate for another name is refused before anything is sent
+PASS a server with a certificate from another CA is refused before anything is sent
+PASS a server with a certificate that a device has is refused before anything is sent
+PASS with an enrollment token it makes its own key, waits for approval, and forgets the token
+All 8 checks of the example without Zephyr passed.

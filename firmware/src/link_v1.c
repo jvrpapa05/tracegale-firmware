@@ -65,11 +65,22 @@ void tg_link_pipeline(bool on)
 	pipelined = on;
 }
 
+/* Set by the function below, when it's the one in use. Comparing a link with this one would keep all of this file in a build that
+ * doesn't need it, and that build may have no tg_transport_get().
+ */
+static bool in_use;
+
+bool tg_link_waits(void)
+{
+	return in_use;
+}
+
 __weak const struct tg_link *tg_link_get(void)
 {
 	static struct tg_link link = {.open = v1_open, .send = v1_send, .receive = v1_receive, .close = v1_close, .erase = v1_erase};
 	const struct tg_transport *transport = tg_transport_get();
 
+	in_use = true;
 	link.pipeline = transport->send != NULL && transport->receive != NULL;
 	return &link;
 }

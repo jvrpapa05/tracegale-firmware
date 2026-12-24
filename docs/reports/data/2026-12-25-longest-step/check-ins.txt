@@ -1,0 +1,24 @@
+Each line: the longest call of tracegale_run_engine() since the last line, how many calls, how long all of them took, how many took over 1 ms,
+and the six longest, in microseconds, with QEMU's clock tied to instructions: one each 16 ns.
+blocking: Cortex-M4 with CONFIG_TRACEGALE_CONNECT_BLOCKING=y, which connects inside a call.
+
+mps2_an385 connected: steps: longest 2604 us, 97 calls, 9809 us in all, 4 over 1 ms, top 2604 1946 1594 1522 732 283
+mps2_an385 3 more check-ins: steps: longest 3077 us, 219 calls, 40572 us in all, 18 over 1 ms, top 3077 2836 2657 2592 2028 1639
+mps2_an385 crash waiting: 830 bytes
+mps2_an385 crash sent: steps: longest 3108 us, 119 calls, 25263 us in all, 11 over 1 ms, top 3108 3001 2673 1961 1787 1640 | longest step in status: 0 ms
+mps2_an386 connected: steps: longest 2595 us, 113 calls, 9581 us in all, 4 over 1 ms, top 2595 1640 1535 1529 732 283
+mps2_an386 3 more check-ins: steps: longest 2031 us, 142 calls, 33230 us in all, 15 over 1 ms, top 2031 2015 1788 1640 1640 1632
+mps2_an386 crash waiting: 894 bytes
+mps2_an386 crash sent: steps: longest 3110 us, 131 calls, 38259 us in all, 16 over 1 ms, top 3110 3008 2965 2858 2591 2118 | longest step in status: 10 ms
+mps2_an521_cpu0 connected: steps: longest 2084 us, 80 calls, 7509 us in all, 4 over 1 ms, top 2084 2038 1218 1197 226 25
+mps2_an521_cpu0 3 more check-ins: steps: longest 2423 us, 136 calls, 27040 us in all, 15 over 1 ms, top 2423 2422 2084 2040 2038 2038
+mps2_an521_cpu0 crash waiting: 830 bytes
+mps2_an521_cpu0 crash sent: steps: longest 3476 us, 28 calls, 20836 us in all, 9 over 1 ms, top 3476 3197 2968 2426 2083 2038 | longest step in status: 10 ms
+riscv connected: steps: longest 4822 us, 168 calls, 32702 us in all, 10 over 1 ms, top 4822 4308 4264 4258 2865 2864
+riscv 3 more check-ins: steps: longest 4571 us, 270 calls, 49134 us in all, 16 over 1 ms, top 4571 4263 4256 4231 4226 2692
+riscv crash waiting: 974 bytes
+riscv crash sent: steps: longest 8314 us, 130 calls, 41268 us in all, 12 over 1 ms, top 8314 7621 4223 3593 3036 2851 | longest step in status: 10 ms
+blocking connected: steps: longest 1439815 us, 21 calls, 2896714 us in all, 10 over 1 ms, top 1439815 1439814 2661 2661 2606 2594
+blocking 3 more check-ins: steps: longest 1439555 us, 35 calls, 4347959 us in all, 17 over 1 ms, top 1439555 1439337 1437746 3034 2661 2660
+blocking crash waiting: 894 bytes
+blocking crash sent: steps: longest 1452349 us, 19 calls, 2922606 us in all, 12 over 1 ms, top 1452349 1443684 4423 3960 3101 3009 | longest step in status: 1450 ms

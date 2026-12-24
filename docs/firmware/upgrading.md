@@ -44,6 +44,24 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.27 to 1.0.0-rc.28
+
+**Firmware:** nothing to change, but one thing to look at:
+
+> [!WARNING]
+> **Did you paste credentials into the shell of a device that also logs there?** With rc.3 to rc.27, `tracegale hide` showed them as stars.
+> But when a log message came in the middle of a line, the shell printed that line again in full. So a piece of the private key can be in
+> that terminal's scroll-back or in a saved log. If others can read those, revoke the device and add it again. From rc.28, `hide`
+> shows nothing at all.
+
+| If your application | Then |
+|---|---|
+| Runs rc.27 on Zephyr v4.5 with a network module that does TCP itself, such as a Wi-Fi chip on a UART | Move to rc.28 soon. When a server hung up without a TLS goodbye, the device could be busy for up to half a second, or 30 seconds with Zephyr's MQTT library |
+| Wants to know when a check-in worked, or an update ended | Read [events](README.md#knowing-what-happened) in your loop |
+| Has a connection you wrote yourself | Run [`tracegale test link`](README.md#check-your-connection) on a device, once, with a test build. It says if your modem doesn't verify the server |
+
+**Server:** nothing to change, and the database stays at version 21.
+
 ## From 1.0.0-rc.26 to 1.0.0-rc.27
 
 **Firmware**

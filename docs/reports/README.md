@@ -14,6 +14,8 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-25 | [The firmware's own tests pass without Zephyr](2026-12-25-without-zephyr.md) | 137 of the firmware's tests pass on Linux and on an emulated Cortex-M4 with no operating system, and an example device without Zephyr enrolled with a real server over HTTPS and MQTT |
+| 2026-12-25 | [Tracegale holds up an application's loop for 8 ms at the most](2026-12-25-longest-step.md) | On Cortex-M3, M4 and M33 and on RISC-V, at 62.5 million instructions a second, the longest call took 8.3 ms and a whole check-in 9 to 16 ms, besides the time a chip needs to erase flash |
 | 2026-12-24 | [An update survives a power cut after any of its steps](2026-12-24-engine-in-steps.md) | An application's own loop runs all of Tracegale in steps of 177 ms at the most, on flash that takes 85 ms to erase a page; the power cut, updates paused, or the memory taken by the application after each of 119 steps: the new firmware was installed every time |
 | 2026-12-24 | [Every page in an eighth of a second, for 100,000 devices](2026-12-24-pages-at-100000-devices.md) | Nothing the web app asks the database takes over 122 ms with 100,000 devices and 36 million check-ins; two questions that took 7.4 and 2.7 s were rebuilt |
 | 2026-12-24 | [One firmware, eleven versions of Zephyr](2026-12-24-eleven-zephyr-versions.md) | The same firmware passes its full check on Zephyr v3.7 and v4.1 to v4.5 and on the nRF Connect SDK v2.9 to v3.4; the five new versions passed their unit tests at once and failed end to end, which found a TLS memory setting that never connects |

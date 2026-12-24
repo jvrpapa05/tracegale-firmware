@@ -236,13 +236,8 @@ ZTEST(https, test_nothing_yet)
 	expect(TG_LINK_BUSY, NULL, 0);
 	zassert_equal(k_uptime_get(), started, "it waited");
 
-	/* Where waiting is fine, wait() ends when more comes, or after as long as it was told. */
-	t->wait(100);
-	zassert_true(k_uptime_get() - started >= 100);
-	put("defghij");
-	started = k_uptime_get();
-	t->wait(100);
-	zassert_true(k_uptime_get() - started < 20, "there's something to read");
+	/* Zephyr's poll() could tell when more comes, but on a TLS socket it can go round and round: see tls_socket.h. */
+	zassert_is_null(t->wait);
 }
 
 /* The server closing the connection mid-response. */

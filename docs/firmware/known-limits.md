@@ -33,6 +33,8 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
 - **Several crashes while offline:** only the first and the newest are kept.
 - **Logs** waiting on the device are kept through a crash or reset, but not through a power cut, or on a chip or bootloader
   that clears RAM at a reset.
+- **Without Zephyr,** the firmware is tested on Linux and on an emulated Cortex-M4, not on a real chip, and no port to another RTOS comes with
+  it. [What you write yourself](without-zephyr.md#the-functions-to-write) includes crash capture.
 - **Keys are kept in plain flash** unless the chip encrypts it. One device's key exposes only that device.
 - **Without a transport,** nothing is kept: crash capture, metrics and logs need a link.
 - **Only the application's image is updated.** A separate network core isn't. MCUboot's direct-XIP, RAM-load and single-slot

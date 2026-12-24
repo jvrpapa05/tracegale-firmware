@@ -503,13 +503,22 @@ python3 tools/wire/spec_server.py https 8443 creds state.json --listen 0.0.0.0 -
 | `--fault abort@5` | The rollout ends at the 5th `IMG_GET` | Send `IMG_CHECK` again, and stop when nothing is offered |
 | `--fault busy@1` | The first message gets `server_busy` | Wait `retry_after_s`, then try again |
 
+**Then let someone else answer.** With `--impostor`, it's another server at your server's address. Your device must refuse each, before it
+sends anything. Then `refused` in `state.json` goes up, and `connections` stays 0:
+
+| Option | The server's certificate |
+|---|---|
+| `--impostor name` | From the right CA, for another server's name |
+| `--impostor ca` | For the right name, from another CA |
+| `--impostor device` | One of a device's own, from the right CA: whoever takes one device apart has its key |
+
 > [!WARNING]
 > **For tests only.** Every private key is in the `creds` folder, and anyone who reaches the port can talk to it.
 
 With `mqtt` in place of `https`, it joins a broker on the same machine, which you set up, and needs `paho-mqtt`.
 
-**C code to reuse:** in `firmware/src`, the files `wire.c`, `der.c`, `sha256.c` and `identity.c` build without Zephyr, and the checks
-keep it so.
+**C code to reuse:** the whole firmware also [builds without Zephyr](../firmware/without-zephyr.md). For a client of your own, the files
+`wire.c`, `der.c`, `sha256.c` and `identity.c` in `firmware/src` build by themselves, with nothing else of Tracegale's.
 
 ## Bindings
 <!-- icon: lucide/cable -->

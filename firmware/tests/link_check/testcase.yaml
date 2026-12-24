@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+
+common:
+  platform_allow:
+    - native_sim
+    - qemu_cortex_m3
+  integration_platforms:
+    - native_sim
+tests:
+  tracegale.link_check: {}
+  # On a tg_transport, whose calls wait.
+  tracegale.link_check.waits:
+    extra_args:
+      - WAITS=ON

@@ -1,0 +1,52 @@
+$ check mistake      # firmware/port/check, on a port with mistakes
+  the clock goes back now and then: 1
+  sleeping takes no time: 2
+  random numbers repeat: 1
+  a critical section never ends: 1
+  a value written over a longer one keeps its length: 3
+  values are cut at 255 bytes: 2
+  a value is read without regard to the room: 1
+  a deleted value stays: 1
+  deleting what isn't there fails: 1
+  storage fills up: 2
+written twice at 425984 of slot 1
+  an erased page isn't blank: 4
+  pages are twice as large as they say: 1
+  a write leaves its last byte out: 2
+  writes are of 64 bytes only: 3
+  a read past the end succeeds: 1
+PASS check.test_each_mistake_is_found
+1 passed, 0 failed
+PASS check.test_missing_constructors_are_found
+1 passed, 0 failed
+
+$ link_check mistake  # tracegale_check_link(), on a tg_link
+  never verifies the server: 1
+  drops zeros: 1
+  sends 7 bits: 1
+  ends a message at Ctrl-Z: 1
+  cuts a message at 200 bytes: 1
+  runs out of connections: 3
+  can't connect after it was refused: 1
+  replies with another message's ID: 3
+  never replies: 1
+  loses all but the last of several messages: 1
+  has something to receive before anything was sent: 1
+  can't connect after it was stopped: 2
+  waits two seconds in a call: 1
+PASS link_check.test_each_mistake_is_found
+1 passed, 0 failed
+
+$ link_check_waits mistake  # on a tg_transport
+  never verifies the server: 1
+  drops zeros: 1
+  sends 7 bits: 1
+  ends a message at Ctrl-Z: 1
+  cuts a message at 200 bytes: 1
+  runs out of connections: 2
+  can't connect after it was refused: 1
+  replies with another message's ID: 3
+  never replies: 1
+  loses all but the last of several messages: 1
+PASS link_check.test_each_mistake_is_found
+1 passed, 0 failed

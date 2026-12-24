@@ -105,6 +105,8 @@ enum tg_service_flag {
 struct tg_service {
 	/* For the log, as in "crash not sent: error 6". */
 	const char *name;
+	/* Its place among the others: see TG_SERVICE_DEFINE(). */
+	uint8_t order;
 	/* Its tracegale_priority: tracegale_mute() holds back services below a level. */
 	uint8_t priority;
 	/* tg_service_flag bits. */
@@ -122,12 +124,12 @@ struct tg_service {
 };
 
 /*
- * Defines a service. Services run in the order of `order`, a two-digit number, which is the order of their messages on the
- * wire, documented in docs/protocol/README.md: crashes 10, metrics 20, logs 30, updates 90.
+ * Defines a service. Services run in the order of `number`, which each has for itself, and which is the order of their messages on
+ * the wire, documented in docs/protocol/README.md: crashes 10, metrics 20, logs 30, updates 90.
  */
-#define TG_SERVICE_DEFINE(order, id, ...)                                                                                     \
-	BUILD_ASSERT((order) >= 10 && (order) <= 99, "a service's order has two digits");                                       \
-	const STRUCT_SECTION_ITERABLE(tg_service, _CONCAT(_CONCAT(tg_service_, order), _CONCAT(_, id))) = {__VA_ARGS__}
+#define TG_SERVICE_DEFINE(number, id, ...)                                                                                    \
+	BUILD_ASSERT((number) > 0 && (number) <= 99, "a service's place is from 1 to 99");                                      \
+	const STRUCT_SECTION_ITERABLE(tg_service, _CONCAT(tg_service_, id)) = {.order = (number), __VA_ARGS__}
 
 /* For services: records a failure in the status, as the core does. */
 void tg_core_note_error(int error, int detail);

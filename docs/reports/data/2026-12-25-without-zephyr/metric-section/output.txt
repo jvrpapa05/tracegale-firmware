@@ -1,0 +1,5 @@
+$ arm-zephyr-eabi-gcc -mcpu=cortex-m4 -mthumb --specs=picolibc.specs --oslib=semihost -nostartfiles -T vendor.ld metric.c start.c -o metric
+$ qemu-system-arm -machine mps2-an386 -nographic -monitor none -serial none -semihosting-config enable=on,target=native -kernel metric
+in its own section, at 0x2000001c: kind 0, name (null)
+1 in the list
+in .data, at 0x20000000: kind 7, name usual

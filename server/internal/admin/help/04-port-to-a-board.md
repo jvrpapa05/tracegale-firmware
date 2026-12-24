@@ -10,6 +10,8 @@ Tracegale has no code for particular boards. A board works if Zephyr gives it fo
 - [ ] A random number generator
 - [ ] Enough memory
 
+> Not using Zephyr? [Tracegale without Zephyr](https://jvrpapa05.github.io/tracegale-firmware/without-zephyr/) says what to write instead.
+
 > It's tested on emulators, and built on every change for boards from Nordic, STMicroelectronics, NXP and Espressif. Outside teams run it on their own products, over Wi-Fi and cellular links.
 
 ## 1. Networking

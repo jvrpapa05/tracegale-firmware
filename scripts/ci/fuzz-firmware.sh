@@ -17,7 +17,7 @@ fuzz="$repo/firmware/tests/fuzz"
 work="$tools/firmware-fuzz"
 # shellcheck disable=SC2054 # The commas belong to the option.
 flags=(-g -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -Wall -Werror
-  -I"$fuzz/shim" -I"$repo/firmware/src" -I"$repo/firmware/include")
+  -I"$fuzz" -I"$repo/firmware/port/include" -I"$repo/firmware/src" -I"$repo/firmware/include")
 
 mkdir -p "$work"
 # target and the firmware sources it tests, separated by spaces.

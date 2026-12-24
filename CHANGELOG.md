@@ -4,6 +4,33 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.28 (2026-12-25)
+
+What to do to move from rc.27: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Your application can hear what happened.** `tracegale_get_event()` tells it of a check-in, a failure and its reason, a crash report that
+  arrived, an update that's ready or over, enrolling, and waiting for approval. Read late, nothing overflows: each kind keeps its
+  newest and counts the rest. It takes 72 bytes of flash and 4 of RAM in an application that doesn't use it.
+- **Tracegale also runs without Zephyr:** on another RTOS, with no operating system, or on Linux. You write the few functions it needs, in
+  `tracegale/port.h`: a clock, storage and a TLS connection, and more for updates and crash reports. The source is the same as on
+  Zephyr, and the firmware's own tests now also run on Linux and on an emulated Cortex-M4 with no operating system. The new guide has the
+  steps, and an example device for Linux. It takes 14 KB of flash and 6.7 KB of RAM on a Cortex-M4 for check-ins, metrics and logs.
+- **Check a connection of your own.** `tracegale test link` tries it on the device, against your server: every byte value, the largest message,
+  several connections in a row, and a CA that isn't your server's. It finds a modem that never verifies the server, with which
+  everything else seems to work. It's in builds with `CONFIG_TRACEGALE_SHELL_TEST`.
+- **The test server can be someone else's.** `spec_server.py --impostor` answers with a certificate for another name, from another CA, or that
+  one of your devices has, and your device must refuse all three. Every build of Tracegale's own TLS is now tested with them.
+- **The guide has a page on running Tracegale:** from your own loop, one check-in at a time, or by itself.
+- The firmware's tests also run as on a device that has been up for 49.7 days, when a clock of 32 bits in milliseconds starts over.
+- Fixed: **`tracegale hide` could show a piece of the private key.** It had the shell show stars, but when a log message came in the middle of
+  a line, Zephyr's shell printed that line again in full. It now shows nothing at all. The [upgrade
+  notes](docs/firmware/upgrading.md) say who should look at their terminals.
+- Fixed: on Zephyr v4.5, a device could be busy for up to half a second, or 30 seconds with Zephyr's MQTT library, when a server hung up
+  without a TLS goodbye. It took a socket that doesn't report that by itself, as with a network module that does TCP itself. In
+  Zephyr's simulator the device hung for good, which is how the new soak test found it in its first hour.
+- Fixed: on Zephyr v3.7 and the nRF Connect SDK v2.9, a build with `CONFIG_TRACEGALE_SHELL_TEST` stopped with a compiler error.
+- Certificates from `make_creds.py`, for tests, say whether they're for a server or a device, as a real server's do.
+
 ## 1.0.0-rc.27 (2026-12-25)
 
 What to do to move from rc.26: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

@@ -1,0 +1,18 @@
+An update on the Cortex-M3 with the real MCUboot, three times. The figures are read a few times during each download; the last number is the
+pieces the device has asked for so far.
+
+image 282670 bytes
+connected: steps: longest 1933 us, 101 calls, 11814 us in all, 5 over 1 ms, top 1933 1638 1573 1522 1499 763
+   steps: longest 6162 us, 400 calls, 1008956 us in all, 270 over 1 ms, top 6162 5917 5807 5807 5806 5806 131
+   steps: longest 5846 us, 464 calls, 1588615 us in all, 428 over 1 ms, top 5846 5815 5814 5812 5807 5807 284
+longest during the update: 6162 us [{'device': 'tg-e2e-device', 'image_ref': 11, 'outcome': 1}]
+image 282671 bytes
+connected: steps: longest 2594 us, 114 calls, 12258 us in all, 5 over 1 ms, top 2594 1933 1639 1523 1498 763
+   steps: longest 7145 us, 574 calls, 1741616 us in all, 470 over 1 ms, top 7145 6166 5826 5825 5825 5816 197
+   steps: longest 5849 us, 261 calls, 916021 us in all, 242 over 1 ms, top 5849 5824 5809 5808 5808 5808 284
+longest during the update: 7145 us [{'device': 'tg-e2e-device', 'image_ref': 11, 'outcome': 1}]
+image 282672 bytes
+connected: steps: longest 2985 us, 131 calls, 24597 us in all, 10 over 1 ms, top 2985 2658 2594 2593 2027 1946
+   steps: longest 6163 us, 499 calls, 1497316 us in all, 404 over 1 ms, top 6163 5874 5846 5809 5807 5807 164
+   steps: longest 6011 us, 332 calls, 1167960 us in all, 311 over 1 ms, top 6011 5849 5811 5809 5809 5805 284
+longest during the update: 6163 us [{'device': 'tg-e2e-device', 'image_ref': 11, 'outcome': 1}]

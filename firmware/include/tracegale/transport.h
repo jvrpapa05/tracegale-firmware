@@ -164,6 +164,20 @@ const char *tg_store_host(void);
 /** The server's port, valid during an attempt. */
 uint16_t tg_store_port(void);
 
+/**
+ * @brief Try the connection step by step, and log what's wrong with it. Needs CONFIG_TRACEGALE_LINK_CHECK, which is for testing.
+ *
+ * For whoever writes a connection, to run on the device: `tracegale test link` in the shell does. The device must be provisioned
+ * for a server that's running. It tries every byte value both ways, the largest message, several connections in a row, stopping
+ * while it connects, and that a server which isn't from the device's CA is refused. Nothing changes on the server.
+ *
+ * Call it from a thread that may wait for a minute or two, one call at a time. An attempt under way ends first. Tracegale's own thread does the work if there
+ * is one. Otherwise the calling thread does, and needs the stack that tracegale_check_in() needs.
+ *
+ * @return how many checks failed, so 0 if all passed, or -TRACEGALE_ERR_NOT_PROVISIONED.
+ */
+int tracegale_check_link(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -29,13 +29,28 @@ bool tg_core_may_wait(void);
 void tg_core_exclusive_begin(void);
 void tg_core_exclusive_end(void);
 
-/** Keeps several messages on their way at once, or one again: only a tg_transport used as a link needs to be told. */
+/** What tracegale_check_link() does, on a thread that has the stack for a connection: link_check.c. Each finding goes to say(). */
+int tg_link_check(void (*say)(bool wrong, const char *text));
+/** The same, on whichever thread has that stack. */
+int tg_core_check_link(void (*say)(bool wrong, const char *text));
+/** For link_check.c, between tg_core_exclusive_begin() and _end(): the message buffer, and a HELLO written there. @return its length. */
+uint8_t *tg_core_buffer(size_t *size);
+size_t tg_core_write_hello(uint32_t id);
+
+/** Keeps several messages on their way at once, or one again: only a tg_transport used as a link needs to be told. And whether the link that
+ *  tg_link_get() gave is one, so that its calls wait. */
 #if defined(TG_LINK_V1)
 void tg_link_pipeline(bool on);
+bool tg_link_waits(void);
 #else
 static inline void tg_link_pipeline(bool on)
 {
 	(void)on;
+}
+
+static inline bool tg_link_waits(void)
+{
+	return false;
 }
 #endif
 
@@ -45,6 +60,9 @@ void tg_core_wake(void);
 
 /** Asks whoever runs the engine to run it now: Tracegale's thread, and the application's wake handler. From any context. */
 void tg_core_notify(void);
+
+/** Calls only the application's wake handler, if it has set one. From any context. */
+void tg_core_tell(void);
 
 /** tracegale_error's name, as docs/firmware/errors.md lists them, for a positive or negative code. */
 const char *tg_error_name(int error);

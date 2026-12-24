@@ -129,6 +129,34 @@ class Conversation(unittest.TestCase):
         self.assertEqual(self.send("device", 20, {0: "1.0.0"}), (2, {}), "nothing is offered after a rollout ended")
         self.assertEqual(self.stats()["faults"], ["busy@1", "drop@2", "damage@3", "abort@4"])
 
+    def handshake(self, check_name=True, verify=True):
+        """Connects as the device, and says whether the server was taken for the right one."""
+        context = ssl.create_default_context(cafile=self.creds / "ca.pem")
+        context.load_cert_chain(self.creds / "device.pem", self.creds / "device.key")
+        context.check_hostname = check_name
+        if not verify:
+            context.verify_mode = ssl.CERT_NONE
+        try:
+            with socket.create_connection(("localhost", self.port), timeout=10) as raw, context.wrap_socket(raw, server_hostname="localhost"):
+                return True
+        except ssl.SSLError:
+            return False
+
+    def test_impostors(self):
+        # Which ones a client takes that doesn't check names, as with some modems: the reason there are three.
+        for kind, without_names in (("name", True), ("ca", False), ("device", False)):
+            with self.subTest(kind):
+                self.serve("--impostor", kind)
+                self.assertFalse(self.handshake(), "a client that verifies refuses it")
+                time.sleep(0.3)
+                stats = json.loads(self.state.read_text())
+                self.assertEqual((stats["connections"], stats["refused"]), (0, 1))
+                self.assertEqual(self.handshake(check_name=False), without_names)
+                self.assertTrue(self.handshake(check_name=False, verify=False), "one that verifies nothing takes it")
+                time.sleep(0.3)
+                self.assertEqual(json.loads(self.state.read_text())["connections"], 1 + without_names)
+                self.state.unlink()
+
     def test_the_build_file_and_token(self):
         conf = (self.creds / "tracegale.conf").read_text()
         self.assertTrue(all(line.startswith("#") or re.fullmatch(r'CONFIG_[A-Z0-9_]+=(y|[0-9]+|"[^"\\]*")', line) for line in conf.splitlines()), conf)

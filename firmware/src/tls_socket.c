@@ -123,11 +123,9 @@ ssize_t tg_tls_receive(int sock, uint8_t *data, size_t cap)
 	return got == 0 ? -ECONNRESET : got;
 }
 
-void tg_tls_wait(int sock, uint32_t ms)
+void tg_tls_close(int sock)
 {
-	struct zsock_pollfd fd = {.fd = sock, .events = ZSOCK_POLLIN};
-
-	(void)zsock_poll(&fd, 1, (int)MIN(ms, INT32_MAX));
+	(void)zsock_close(sock);
 }
 
 int tg_tls_failed(int err, int *detail)

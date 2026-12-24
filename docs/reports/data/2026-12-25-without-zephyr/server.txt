@@ -1,0 +1,6 @@
+PASS a device without Zephyr checks in over HTTPS, and its metrics and logs arrive
+PASS its own check of the connection finds nothing wrong over HTTPS
+PASS a device without Zephyr enrolls over HTTPS, with a key of its own
+PASS a device without Zephyr checks in over MQTT, and its metrics and logs arrive
+PASS its own check of the connection finds nothing wrong over MQTT
+PASS a device without Zephyr enrolls over MQTT, with a key of its own

@@ -49,7 +49,8 @@ GUIDES = [
 ]
 
 # Guides about the firmware that stand on their own: site page, source.
-EXTRA_GUIDES = {"ci.md": "docs/firmware/ci.md", "upgrading.md": "docs/firmware/upgrading.md"}
+EXTRA_GUIDES = {"ci.md": "docs/firmware/ci.md", "without-zephyr.md": "docs/firmware/without-zephyr.md",
+                "upgrading.md": "docs/firmware/upgrading.md"}
 
 # Whole files that are reference pages: source, site page.
 REFERENCE_PAGES = {"docs/protocol/specification.md": "reference/protocol/specification.md",

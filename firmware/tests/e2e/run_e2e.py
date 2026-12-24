@@ -4,9 +4,11 @@
 """End-to-end test: a simulated device, provisioned at runtime through its shell, against a real TLS server.
 
 It creates throwaway credentials, which are never stored in the repository.
-Usage: run_e2e.py <zephyr.exe of samples/connect, built for native_sim>
+Usage: run_e2e.py <zephyr.exe of samples/connect, built for native_sim> [--connect-blocking]
        run_e2e.py --qemu <zephyr.elf of samples/connect, built for qemu_cortex_m3 with overlay-qemu.conf,
                           or for qemu_riscv32 with overlay-qemu-riscv.conf>
+
+--connect-blocking says that it was built with CONFIG_TRACEGALE_CONNECT_BLOCKING=y.
 
 The second form runs on Zephyr's own TCP stack: on Arm with 64 KB of RAM, and on RISC-V with Tracegale's default stack. The
 machine is chosen from the ELF file. It also crashes the device on purpose and checks that the crash arrives after the
@@ -21,6 +23,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -125,15 +128,106 @@ class Device:
         self.proc.wait()
 
 
+class RudeProxy:
+    """Stands before a TLS server, and passes everything on. Asked to, it hangs up on the device just before the server's nth message of
+    a connection reaches it, without the goodbye that TLS has: as when a proxy or a router between them restarts."""
+
+    def __init__(self, target):
+        self.target, self.at, self.hung_up = target, 0, 0
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.port = self.listener.getsockname()[1]
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                device, _ = self.listener.accept()
+                server = socket.create_connection(("127.0.0.1", self.target))
+            except OSError:
+                return
+            threading.Thread(target=self._pass, args=(device, server), daemon=True).start()
+            threading.Thread(target=self._pass_records, args=(server, device), daemon=True).start()
+
+    @staticmethod
+    def _pass(source, sink):
+        try:
+            while data := source.recv(65536):
+                sink.sendall(data)
+        except OSError:
+            pass
+        RudeProxy._close(sink)
+
+    def _pass_records(self, server, device):
+        messages, held = 0, b""
+        try:
+            while data := server.recv(65536):
+                held += data
+                while len(held) >= 5 and len(held) >= 5 + int.from_bytes(held[3:5], "big"):
+                    size = 5 + int.from_bytes(held[3:5], "big")
+                    # 23 is application data: a message, rather than a part of the handshake.
+                    messages += held[0] == 23
+                    if held[0] == 23 and messages == self.at:
+                        self.at = 0
+                        self.hung_up += 1
+                        held = b""
+                        break
+                    device.sendall(held[:size])
+                    held = held[size:]
+                else:
+                    continue
+                break
+        except OSError:
+            pass
+        self._close(device)
+        self._close(server)
+
+    @staticmethod
+    def _close(sock):
+        try:
+            # What was sent still arrives, and then the end of the connection.
+            sock.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    def close(self):
+        self.listener.close()
+
+
+def check_hang_ups(device, proxy, messages, seconds=60):
+    """The device goes on, and gets through again, wherever the other end hung up."""
+    for n in messages:
+        before, was = proxy.hung_up, int(device.status()["successes"])
+        proxy.at = n
+        end = time.time() + seconds
+        while proxy.hung_up == before:
+            assert time.time() < end, f"the connection never got as far as message {n}"
+            device.command("tracegale connect")
+            time.sleep(0.5)
+        # A device that waits for what will never come, without giving its other threads a turn, doesn't answer either.
+        device.wait_status(lambda s: int(s["successes"]) > was, seconds, kick=True)
+
+
+def check_link(device, seconds=60):
+    """The firmware's own check of its connection, step by step, against the server that's running."""
+    device.command("tracegale test link", "trying the connection")
+    device.expect("connection: 0 wrong", seconds)
+    for part in ("a check-in took", "every byte value passes", "arrives whole", "connections in a row work", "a server that isn't from the device's CA is refused"):
+        assert part in device.output, (part, device.output[-3000:])
+
+
 class Server:
     def __init__(self, folder, port, name, extra=()):
         self.state = folder / f"state-{name}-{port}.json"
+        self.state.unlink(missing_ok=True)
         self.proc = subprocess.Popen([sys.executable, str(SERVER), "https", str(port), str(folder / name), str(self.state),
                                       *extra], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(50):
+        # An impostor makes its certificates first, which takes a busy machine a while.
+        for _ in range(300):
             with socket.socket() as s:
                 if s.connect_ex(("127.0.0.1", port)) == 0:
                     return
+            if self.proc.poll() is not None:
+                break
             time.sleep(0.1)
         raise AssertionError("the test server didn't start")
 
@@ -146,7 +240,7 @@ class Server:
 
 
 def provision(device, port, creds, host="localhost", expect="provisioned"):
-    # As the web app's commands do: the shell then echoes stars, so the key stays out of the terminal's scroll-back.
+    # As the web app's commands do: the shell then shows nothing of it, so the key stays out of the terminal's scroll-back.
     device.command("tracegale hide", "hidden until")
     # Each credential starts again, as in the web app's commands, so what a refused commit left behind doesn't count.
     for name in ("ca", "cert", "key"):
@@ -272,6 +366,11 @@ def run_qemu(elf):
             assert status["build id"] == build_id, (status["build id"], build_id)
             assert server.stats()["hello_build_ids"] == [build_id], server.stats()
             print("PASS the device reports the build ID that its ELF file has")
+            if "longest step" not in status:
+                # Tracegale's own thread has the stack for it. In the other build, the shell's thread would need more than there is.
+                check_link(device, 120)
+                assert server.stats()["malformed"] == 0, server.stats()
+                print(f"PASS its own check of the connection finds nothing wrong, with {device.status()['stack free']} bytes of stack left")
 
             assert status["crash waiting"] == "0 bytes", status
             # With logging in the build, the records waiting when it crashes are kept through the restart.
@@ -335,11 +434,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="tg-e2e-") as tmp:
         folder = Path(tmp)
         good = folder / "good"
-        wrong = folder / "wrong"
-        for path, ca in ((good, "ca"), (wrong, "ca")):
-            path.mkdir()
-            new_ca(path, ca)
-            issue(path, "server", "localhost", ca)
+        good.mkdir()
+        new_ca(good, "ca")
+        issue(good, "server", "localhost", "ca")
         issue(good, "device", "tg-e2e-device", "ca")
         creds = {"ca": der(good, "ca", "cert"), "cert": der(good, "device", "cert"), "key": der(good, "device", "key")}
         flash = folder / "flash.bin"
@@ -361,6 +458,17 @@ def main():
 
             # Nothing is listening yet, so the device must back off, not spin or crash.
             provision(device, port, creds)
+            # Each failure is logged, and a line that's being typed is then printed again. Half a hidden line must not be.
+            device.command("tracegale hide", "hidden until")
+            device.output = ""
+            device.proc.stdin.write(b"tracegale cred key NOTAREALKEYNOTAREALKEY")
+            device.expect("Can't connect", 40)
+            device.pump(1)
+            assert "NOTAREALKEY" not in device.output, device.output
+            device.command("", "key: ")
+            device.command("tracegale cred key clear", "key: 0 bytes")
+            provision(device, port, creds)
+            passed.append("what's typed after hide isn't shown, even when a log line comes in the middle")
             status = device.wait_status(lambda s: s["state"] == "backing off")
             # Zephyr v3.7 reports a refused connection as a failed handshake, so it shows as error 4 there.
             assert status["last error"].split()[0] in ("3", "4"), status
@@ -377,6 +485,10 @@ def main():
                 assert stats["sni"] == ["localhost"], stats
                 passed.append("it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it")
 
+                check_link(device)
+                assert server.stats()["malformed"] == 0, server.stats()
+                passed.append("its own check of the connection finds nothing wrong: every byte value, the largest message, and a wrong CA refused")
+
                 out = device.command("tracegale status", "build id:")
                 for secret in (base64.b64encode(creds["key"][:30]).decode()[:20],):
                     assert secret not in out
@@ -390,20 +502,38 @@ def main():
             finally:
                 server.stop()
 
-            # A server with a certificate from another CA must be refused, and must not receive any message.
-            impostor = Server(folder, port, "wrong")
+            behind = free_port()
+            server = Server(folder, behind, "good")
+            proxy = RudeProxy(behind)
             try:
-                device.command("tracegale connect")
-                status = device.wait_status(lambda s: s["last error"].startswith("4 (tls)"), kick=True)
-                assert status["state"] == "backing off" or status["last error"].startswith("4 (tls)"), status
-                assert impostor.stats()["messages"] == 0, impostor.stats()
-                passed.append("a server with the wrong certificate gets a TLS error, and no messages")
-                if "longest step" in status:
-                    # The application's own loop runs it, and none of its calls waited for the network.
-                    assert int(status["longest step"].split()[0]) < 100, status
-                    passed.append(f"the application's own loop was held up for {status['longest step']} at the most")
+                provision(device, proxy.port, creds)
+                check_hang_ups(device, proxy, (1, 2, 3))
+                assert server.stats()["malformed"] == 0, server.stats()
+                passed.append("a server that hangs up without a goodbye, before any reply, doesn't hold the device up, and it gets through again")
             finally:
-                impostor.stop()
+                proxy.close()
+                server.stop()
+            provision(device, port, creds)
+
+            # Someone else's server at the same address must be refused during the handshake, before it gets any message.
+            for kind, what in (("name", "for another name"), ("ca", "from another CA"), ("device", "that a device has")):
+                impostor = Server(folder, port, "good", ("--impostor", kind))
+                try:
+                    end = time.time() + 40
+                    while time.time() < end and not (impostor.state.exists() and impostor.stats()["refused"] > 0):
+                        device.command("tracegale connect")
+                        time.sleep(1)
+                    stats = impostor.stats()
+                    assert stats["refused"] > 0 and stats["connections"] == 0 and stats["messages"] == 0, (kind, stats)
+                    status = device.wait_status(lambda s: s["last error"].startswith("4 (tls)"))
+                    passed.append(f"a server with a certificate {what} gets a TLS error, and no messages")
+                finally:
+                    impostor.stop()
+            # With CONFIG_TRACEGALE_CONNECT_BLOCKING, a call may take as long as connecting does.
+            if "longest step" in status and "--connect-blocking" not in sys.argv:
+                # The application's own loop runs it, and none of its calls waited for the network.
+                assert int(status["longest step"].split()[0]) < 100, status
+                passed.append(f"the application's own loop was held up for {status['longest step']} at the most")
 
             device.command("tracegale erase", "erased")
             device.stop()

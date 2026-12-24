@@ -33,10 +33,15 @@ void tg_connect_settle(void);
 extern int (*tg_connect_elsewhere)(const struct tg_connector *connector, int *detail);
 int tg_connect_on_thread(const struct tg_connector *connector, int *detail);
 #else
+#if defined(__ZEPHYR__)
 static inline bool tg_connect_stop(void)
 {
 	return false;
 }
+#else
+/* A port opens its connection without waiting, and can stop at any time: port/src/tg_tls.c. */
+bool tg_connect_stop(void);
+#endif
 
 static inline void tg_connect_settle(void)
 {

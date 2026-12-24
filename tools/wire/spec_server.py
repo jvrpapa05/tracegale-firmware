@@ -5,7 +5,7 @@
 
 Usage: spec_server.py <http|https|mqtt> <port> <creds-dir> <state-file> [--listen ADDRESS] [--chunk-max N]
                       [--image FILE [--image-version V] [--image-ref N] [--data-delay SECONDS]]
-                      [--approve-after N] [--retry-after SECONDS] [--fault KIND@N ...]
+                      [--approve-after N] [--retry-after SECONDS] [--fault KIND@N ...] [--impostor name|ca|device]
 
 Credentials come from make_creds.py. The state file gets counts of what happened, as JSON.
 
@@ -21,6 +21,12 @@ Faults, each once, to check that a device recovers:
   damage@N  the Nth IMG_DATA has one wrong byte
   abort@N   the rollout ends at the Nth IMG_GET, which gets unknown_image; after that nothing is offered
   busy@N    the Nth message, of any type, gets server_busy
+
+With --impostor, over https, it's someone else's server at your server's address, which a device must refuse: "refused" in the
+state file counts the devices that did, during the TLS handshake, and "connections" those that didn't. Its certificate is
+  name      from the right CA, for another server's name
+  ca        for the right name, from another CA
+  device    one that a device has, from the right CA as well
 """
 import argparse
 import hashlib
@@ -79,7 +85,7 @@ class Server:
         self.image_done = set()
         self.transfers = {}
         self.lock = threading.Lock()
-        self.stats = {"messages": 0, "malformed": 0, "repeated_chunks": 0, "resumed": 0, "transfers_verified": 0,
+        self.stats = {"connections": 0, "refused": 0, "messages": 0, "malformed": 0, "repeated_chunks": 0, "resumed": 0, "transfers_verified": 0,
                       "hash_failures": 0, "completed": [], "hello_build_ids": [], "image_checks": 0, "image_gets": 0,
                       "image_bytes": 0, "image_results": [], "sni": [], "enroll_requests": 0, "enrolled": [], "faults": []}
         self.save()
@@ -257,8 +263,22 @@ def serve_http(server, listen, port, context):
         timeout = 60
 
         def setup(self):
-            if context is not None:
-                self.request.do_handshake()
+            what = "connections"
+            try:
+                if context is not None:
+                    self.request.do_handshake()
+            except ssl.SSLEOFError:
+                # Nobody there, such as a test that only looks whether the port is open.
+                what = None
+                raise
+            except ssl.SSLError:
+                what = "refused"
+                raise
+            finally:
+                if what:
+                    with server.lock:
+                        server.stats[what] += 1
+                        server.save()
             super().setup()
 
         def device(self):
@@ -331,7 +351,10 @@ def main():
     p.add_argument("--approve-after", type=int, default=0, metavar="N")
     p.add_argument("--retry-after", type=int, default=1, metavar="SECONDS")
     p.add_argument("--fault", type=parse_fault, action="append", default=[], metavar="KIND@N")
+    p.add_argument("--impostor", choices=make_creds.IMPOSTORS, help="be someone else's server, which a device must refuse; over https")
     a = p.parse_args()
+    if a.impostor and a.mode != "https":
+        p.error("--impostor needs https")
     server = Server(a.state, a.chunk_max, a.image.read_bytes() if a.image else None, a.image_ref, a.data_delay,
                     image_version=a.image_version, creds=a.creds, approve_after=a.approve_after, retry_after=a.retry_after, faults=a.fault)
     if a.mode == "mqtt":
@@ -341,7 +364,8 @@ def main():
     if a.mode == "https":
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = context.maximum_version = ssl.TLSVersion.TLSv1_2
-        context.load_cert_chain(a.creds / "server.pem", a.creds / "server.key")
+        certificate = make_creds.make_impostor(a.creds, a.impostor) if a.impostor else a.creds / "server"
+        context.load_cert_chain(f"{certificate}.pem", f"{certificate}.key")
         context.load_verify_locations(a.creds / "ca.pem")
         context.verify_mode = ssl.CERT_REQUIRED
 

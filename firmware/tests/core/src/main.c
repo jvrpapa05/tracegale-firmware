@@ -5,7 +5,9 @@
 
 #include <errno.h>
 #include <string.h>
+#if defined(__ZEPHYR__)
 #include <zephyr/drivers/hwinfo.h>
+#endif
 #include <zephyr/ztest.h>
 
 #include <tracegale/tracegale.h>
@@ -176,6 +178,7 @@ ZTEST(core, test_backoff_grows_stops_and_has_jitter)
 	zassert_not_equal(tg_core_backoff_s(5, 0), tg_core_backoff_s(5, 3), "must have jitter");
 }
 
+#if defined(__ZEPHYR__)
 ZTEST(core, test_reset_reasons_map_to_the_specification)
 {
 	zassert_equal(tg_reset_reason_from_cause(0, false), 0);
@@ -195,6 +198,7 @@ ZTEST(core, test_reset_reasons_map_to_the_specification)
 	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP | RESET_SOFTWARE | RESET_WATCHDOG, true), 4);
 	zassert_equal(tg_reset_reason_from_cause(RESET_CPU_LOCKUP, true), 7);
 }
+#endif
 
 ZTEST(core, test_provisioning_needs_everything)
 {

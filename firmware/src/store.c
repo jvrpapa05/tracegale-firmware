@@ -9,7 +9,6 @@
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/sys/base64.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
@@ -32,6 +31,7 @@
 #include "cred_check.h"
 #endif
 #if defined(CONFIG_TRACEGALE_ENROLL)
+#include <zephyr/sys/base64.h>
 #include "enroll.h"
 #endif
 #include "store.h"
@@ -288,6 +288,37 @@ uint16_t tg_store_port(void)
 {
 	return active.port;
 }
+
+#if defined(CONFIG_TRACEGALE_LINK_CHECK)
+int tg_store_switch_ca(void)
+{
+	/* P-256's prime. (x, p - y) is the point's negative, which is on the curve too, and whose negative is the point again. */
+	static const uint8_t prime[32] = {0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					  0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+	uint8_t *ca = active.cred[TRACEGALE_CREDENTIAL_CA];
+	const uint8_t *point;
+	size_t len = 0;
+	int borrow = 0, rc = -ENOTSUP;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	/* Where a modem keeps the credentials for Tracegale, they're written there only when provisioned. */
+	if (!IS_ENABLED(CONFIG_TRACEGALE_CRED_NRF_MODEM) &&
+	    tg_der_cert_public_key(ca, active.cred_len[TRACEGALE_CREDENTIAL_CA], &point, &len) == 0 && len == 65 && point[0] == 0x04) {
+		uint8_t *y = &ca[(point - ca) + 33];
+
+		tls_remove();
+		for (int i = 31; i >= 0; i--) {
+			int digit = prime[i] - y[i] - borrow;
+
+			y[i] = (uint8_t)digit;
+			borrow = digit < 0;
+		}
+		rc = tls_install();
+	}
+	k_mutex_unlock(&lock);
+	return rc;
+}
+#endif
 
 #if defined(CONFIG_TRACEGALE_ENROLL)
 /* Decodes base64 into a credential buffer. @return the length, or 0 if it isn't valid or doesn't fit. */

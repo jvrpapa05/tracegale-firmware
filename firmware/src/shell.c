@@ -222,21 +222,25 @@ static int cmd_cred(const struct shell *sh, size_t argc, char **argv)
 
 /*
  * The commands that follow carry a private key, or an enrollment token, and the terminal would keep them in its scroll-back.
- * The shell echoes each character as "*" until commit or erase. The lines still reach the shell's history, in RAM until the
- * device restarts.
+ * The shell shows nothing of what's typed until commit or erase. Not stars, with shell_obscure_set(): when a log line comes in the
+ * middle of a line, the shell prints what was typed so far again, and then in full, unless it shows nothing at all. The lines still
+ * reach the shell's history, in RAM until the device restarts.
  */
 
-/* Tracegale's own flag, so commit never shows what an application hid itself, as with CONFIG_SHELL_START_OBSCURED. Zephyr v3.7
- * has no shell_obscure_get() either.
+/* Whether it's Tracegale that hides, so that commit never shows what an application hid itself, and whether the shell showed what's
+ * typed before that.
  */
 static bool hidden;
+static bool shown_before;
 
 static int cmd_hide(const struct shell *sh, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
-	hidden = true;
-	shell_obscure_set(sh, true);
+	if (!hidden) {
+		hidden = true;
+		shown_before = shell_echo_set(sh, false) == 1;
+	}
 	shell_print(sh, "what you type is hidden until tracegale commit, erase or enroll");
 	return 0;
 }
@@ -245,7 +249,7 @@ static __maybe_unused void unhide(const struct shell *sh)
 {
 	if (hidden) {
 		hidden = false;
-		shell_obscure_set(sh, false);
+		shell_echo_set(sh, shown_before);
 	}
 }
 
@@ -368,7 +372,7 @@ static int cmd_check_in(const struct shell *sh, size_t argc, char **argv)
 static void (*volatile test_null)(void);
 
 /* Kept out of line, so that a backtrace shows these frames. */
-static __noinline void test_crash_deepest(int how)
+static __attribute__((noinline)) void test_crash_deepest(int how)
 {
 	if (how == 0) {
 		k_oops();
@@ -380,7 +384,7 @@ static __noinline void test_crash_deepest(int how)
 	__builtin_trap();
 }
 
-static __noinline void test_crash_middle(int how)
+static __attribute__((noinline)) void test_crash_middle(int how)
 {
 	test_crash_deepest(how);
 	/* Stops a tail call, which would leave this frame out. */
@@ -414,10 +418,44 @@ static int cmd_test_null(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+#if defined(CONFIG_TRACEGALE_LINK_CHECK) && defined(HAS_CHECKIN)
+/* Where the findings go as they come. The log's lines would wait until the command is over, and some could be lost meanwhile. */
+static const struct shell *link_shell;
+
+static void say_link(bool wrong, const char *text)
+{
+	if (wrong) {
+		shell_error(link_shell, "%s", text);
+	} else {
+		shell_print(link_shell, "%s", text);
+	}
+}
+
+static int cmd_test_link(const struct shell *sh, size_t argc, char **argv)
+{
+	int rc;
+
+	ARG_UNUSED(argc);
+	ARG_UNUSED(argv);
+	shell_print(sh, "trying the connection, which can take a minute or two");
+	link_shell = sh;
+	rc = tg_core_check_link(say_link);
+	if (rc < 0) {
+		shell_error(sh, "not tried: error %d (%s)", -rc, tg_error_name(rc));
+	} else {
+		shell_print(sh, "connection: %d wrong", rc);
+	}
+	return rc == 0 ? 0 : -EIO;
+}
+#endif
+
 SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_test_cmds,
 	SHELL_CMD_ARG(crash, NULL, "Crash with k_oops(), to test crash reports", cmd_test_crash, 1, 0),
 	SHELL_CMD_ARG(fault, NULL, "Crash with a CPU fault, to test crash reports", cmd_test_fault, 1, 0),
 	SHELL_CMD_ARG(null, NULL, "Crash by calling a null pointer, to test crash reports", cmd_test_null, 1, 0),
+#if defined(CONFIG_TRACEGALE_LINK_CHECK) && defined(HAS_CHECKIN)
+	SHELL_CMD_ARG(link, NULL, "Try the connection to the server step by step", cmd_test_link, 1, 0),
+#endif
 	SHELL_SUBCMD_SET_END);
 #define TEST_CMDS (&tracegale_test_cmds)
 #else
@@ -453,7 +491,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_cmds,
 #if defined(CONFIG_TRACEGALE_METRICS)
 	SHELL_CMD_ARG(metrics, NULL, "Show what the next metric report would hold", cmd_metrics, 1, 0),
 #endif
-	SHELL_COND_CMD(CONFIG_TRACEGALE_SHELL_TEST, test, TEST_CMDS, "Crash on purpose", NULL),
+	SHELL_COND_CMD(CONFIG_TRACEGALE_SHELL_TEST, test, TEST_CMDS, "Crash on purpose, or try the connection", NULL),
 	SHELL_SUBCMD_SET_END);
 
 SHELL_CMD_REGISTER(tracegale, &tracegale_cmds, "Tracegale fleet firmware stack", NULL);

@@ -29,6 +29,9 @@ void tg_ota_connected(void);
 /** After the connection closed: restarts if a downloaded image is waiting to be installed. */
 void tg_ota_closed(void);
 
+/** How the last update ended, while the server hasn't been told yet, or TRACEGALE_UPDATE_NO_RESULT. */
+enum tracegale_update_result tg_ota_ended(void);
+
 /** Fills in the update fields. */
 void tg_ota_status(struct tracegale_status *out);
 

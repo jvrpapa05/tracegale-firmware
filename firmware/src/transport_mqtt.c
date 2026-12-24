@@ -14,7 +14,6 @@
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/net/socket.h>
 
 #include <tracegale/tracegale.h>
 
@@ -173,7 +172,7 @@ static int as_error(int rc, int *detail)
 static void mqtt_disconnect_now(void)
 {
 	if (sock >= 0) {
-		zsock_close(sock);
+		tg_tls_close(sock);
 		sock = -1;
 	}
 }
@@ -212,7 +211,7 @@ static int await_packet(uint8_t kind, uint8_t *data, size_t len, k_timepoint_t d
 		} else if (sys_timepoint_expired(deadline)) {
 			return -ETIMEDOUT;
 		} else {
-			tg_tls_wait(sock, (uint32_t)k_ticks_to_ms_ceil64(sys_timepoint_timeout(deadline).ticks));
+			k_msleep(TG_TLS_LOOK_MS);
 		}
 	}
 }
@@ -426,13 +425,10 @@ static void mqtt_close(void)
 	if (tg_connect_stop() || sock < 0) {
 		return;
 	}
-	(void)zsock_send(sock, bye, sizeof(bye), ZSOCK_MSG_DONTWAIT);
+	/* If it can't go at once, the broker finds the connection closed, which does as well. */
+	sent = 0;
+	(void)tg_tls_send(sock, bye, sizeof(bye), NULL, 0, &sent);
 	mqtt_disconnect_now();
-}
-
-static void mqtt_wait(uint32_t ms)
-{
-	tg_tls_wait(sock, ms);
 }
 
 const struct tg_link *tg_link_get(void)
@@ -441,7 +437,6 @@ const struct tg_link *tg_link_get(void)
 					    .send = mqtt_send,
 					    .receive = mqtt_receive,
 					    .close = mqtt_close,
-					    .wait = mqtt_wait,
 					    .pipeline = true};
 
 	return &mqtt;

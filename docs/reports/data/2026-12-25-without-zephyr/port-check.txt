@@ -1,0 +1,44 @@
+== Without Zephyr: the example's defaults are Kconfig's
+32 options compared with Kconfig, 0 wrong.
+== Without Zephyr: the firmware's tests, gcc
+  2/140 Test   #1: check ............................   Passed    0.02 sec
+ 14/140 Test  #15: steps ............................   Passed    0.02 sec
+ 29/140 Test  #29: link_check .......................   Passed    0.02 sec
+ 43/140 Test  #43: link_check_waits .................   Passed    0.02 sec
+ 55/140 Test  #57: core .............................   Passed    0.01 sec
+ 71/140 Test  #71: engine ...........................   Passed    0.01 sec
+ 84/140 Test  #85: metrics ..........................   Passed    0.01 sec
+ 99/140 Test  #99: logs .............................   Passed    0.02 sec
+113/140 Test #113: crash ............................   Passed    0.02 sec
+127/140 Test #127: ota ..............................   Passed    3.16 sec
+100% tests passed, 0 tests failed out of 140
+== Without Zephyr: the firmware's tests, clang
+  1/140 Test   #1: check ............................   Passed    0.01 sec
+ 16/140 Test  #15: steps ............................   Passed    0.02 sec
+ 29/140 Test  #29: link_check .......................   Passed    0.01 sec
+ 43/140 Test  #43: link_check_waits .................   Passed    0.02 sec
+ 56/140 Test  #57: core .............................   Passed    0.01 sec
+ 71/140 Test  #71: engine ...........................   Passed    0.01 sec
+ 85/140 Test  #85: metrics ..........................   Passed    0.01 sec
+100/140 Test  #99: logs .............................   Passed    0.01 sec
+114/140 Test #113: crash ............................   Passed    0.01 sec
+127/140 Test #127: ota ..............................   Passed    0.89 sec
+100% tests passed, 0 tests failed out of 140
+== Without Zephyr: the firmware's tests, on a Cortex-M4 with no operating system
+ 1/10 Test  #1: check ............................   Passed    0.21 sec
+ 2/10 Test  #2: steps ............................   Passed    0.21 sec
+ 3/10 Test  #3: link_check .......................   Passed    0.12 sec
+ 4/10 Test  #4: link_check_waits .................   Passed    0.11 sec
+ 5/10 Test  #5: core .............................   Passed    0.05 sec
+ 6/10 Test  #6: engine ...........................   Passed    0.10 sec
+ 7/10 Test  #7: metrics ..........................   Passed    0.12 sec
+ 8/10 Test  #8: logs .............................   Passed    0.11 sec
+ 9/10 Test  #9: crash ............................   Passed    0.05 sec
+10/10 Test #10: ota ..............................   Passed    7.16 sec
+100% tests passed, 0 tests failed out of 10
+== Without Zephyr: Tracegale's own size on a Cortex-M4, GCC 14.3.0, -Os
+  check-ins, metrics and logs over HTTPS    14409 bytes of flash,  6663 of RAM
+  and updates                               23189 bytes of flash,  7851 of RAM
+  and crash reports                         24490 bytes of flash,  7924 of RAM
+  all of it over MQTT, with threads         26278 bytes of flash,  7628 of RAM
+Tracegale without Zephyr: all passed.

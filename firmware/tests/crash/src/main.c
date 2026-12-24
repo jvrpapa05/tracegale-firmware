@@ -9,7 +9,9 @@
 #include <errno.h>
 #include <string.h>
 
+#if defined(__ZEPHYR__)
 #include <zephyr/debug/coredump.h>
+#endif
 #include <zephyr/kernel.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/ztest.h>
@@ -22,8 +24,6 @@
 #include "sha256.h"
 #include "transport.h"
 #include "wire.h"
-
-extern struct coredump_backend_api coredump_backend_other;
 
 /* Builds a dump in Zephyr's format: a file header, then blocks. */
 uint8_t dump[2048];
@@ -60,6 +60,9 @@ void dump_memory(uint32_t start, size_t len)
 	}
 }
 
+#if defined(__ZEPHYR__)
+extern struct coredump_backend_api coredump_backend_other;
+
 void feed(size_t piece)
 {
 	coredump_backend_other.start();
@@ -68,6 +71,16 @@ void feed(size_t piece)
 	}
 	coredump_backend_other.end();
 }
+#else
+/* firmware/port/test/port_sim.c */
+void tg_sim_crash(const uint8_t *data, size_t len);
+
+void feed(size_t piece)
+{
+	ARG_UNUSED(piece);
+	tg_sim_crash(dump, dump_len);
+}
+#endif
 
 size_t stored(uint8_t *out, size_t cap)
 {
@@ -90,6 +103,8 @@ static void before(void *fixture)
 #endif
 }
 
+/* How Tracegale's own store in RAM keeps what Zephyr writes. */
+#if defined(__ZEPHYR__)
 ZTEST(crash_store, test_small_dump_is_kept_whole)
 {
 	static uint8_t out[STORE_SIZE];
@@ -272,6 +287,7 @@ ZTEST(crash_store, test_zephyr_writes_a_real_dump)
 }
 
 ZTEST_SUITE(crash_store, NULL, NULL, before, NULL, NULL);
+#endif
 
 void store_dump(void)
 {
@@ -308,6 +324,23 @@ ZTEST(crash_upload, test_sent_whole_then_erased)
 	zassert_equal(srv.build_id_len, own_len, "the build ID recorded with the crash is sent");
 	zassert_mem_equal(srv.build_id, own, own_len);
 	zassert_equal(tg_crash_pending(), 0, "erased once the server has it");
+}
+
+ZTEST(crash_upload, test_the_application_hears_of_it)
+{
+	struct tracegale_event event = {0};
+
+	while (tracegale_get_event(&event)) {
+	}
+	store_dump();
+	srv.lose_reply_at = 2;
+	zassert_not_ok(send_crash());
+	srv.lose_reply_at = 0;
+	zassert_false(tracegale_get_event(&event), "not before the server has all of it");
+	zassert_ok(send_crash());
+	zassert_true(tracegale_get_event(&event));
+	zassert_equal(event.kind, TRACEGALE_EVENT_CRASH_SENT);
+	zassert_false(tracegale_get_event(&event));
 }
 
 ZTEST(crash_upload, test_chunks_fit_the_device_buffer)

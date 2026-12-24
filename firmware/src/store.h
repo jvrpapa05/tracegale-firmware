@@ -22,6 +22,10 @@ bool tg_store_ready(void);
 int tg_store_commit(void);
 
 /* tg_store_credential(), tg_store_host() and tg_store_port() are public, for custom transports. */
+
+/** For link_check.c: gives the CA in use another public key, under the same name, as an impostor's would have. The next call puts it
+ *  back. Nothing is stored. @return 0, or a negative error: -ENOTSUP if the CA has no P-256 key, or a modem keeps it for Tracegale. */
+int tg_store_switch_ca(void);
 #include <tracegale/transport.h>
 
 /**

@@ -405,11 +405,21 @@ config TRACEGALE_SHELL_PROVISION
 	  server this firmware was built for.
 
 config TRACEGALE_SHELL_TEST
-	bool "Shell commands that crash on purpose"
+	bool "Shell commands that crash on purpose, or try the connection"
 	depends on TRACEGALE_SHELL
 	help
-	  Adds "tracegale test crash" and "tracegale test fault", to check that crash reports reach the server. Anyone
-	  with the shell could restart the device with them, so leave this off in products.
+	  Adds "tracegale test crash" and "tracegale test fault", to check that crash reports reach the server, and "tracegale test
+	  link", which tries the connection step by step. Without Tracegale's own thread, that one needs a shell stack
+	  (SHELL_STACK_SIZE) of at least 4096 bytes. Anyone with the shell could restart the device with these commands, so leave
+	  this off in products.
+
+config TRACEGALE_LINK_CHECK
+	bool "A check of the connection to the server, for whoever writes one"
+	default y if TRACEGALE_SHELL_TEST
+	depends on TRACEGALE_CORE
+	help
+	  Adds tracegale_check_link(), which tries the connection step by step and logs what's wrong with it, such as a modem that
+	  doesn't verify the server. For test builds: products don't need it.
 
 config TRACEGALE_METRICS
 	bool "Report metrics"

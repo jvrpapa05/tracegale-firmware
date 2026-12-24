@@ -20,6 +20,7 @@
 
 #include "build_id.h"
 #include "crash.h"
+#include "event.h"
 #include "service.h"
 #include "sha256.h"
 #include "wire.h"
@@ -56,7 +57,18 @@ static void erase(void)
 #endif
 }
 
-#if !defined(CONFIG_TRACEGALE_CRASH_RAM)
+#if !defined(__ZEPHYR__)
+/* A port knows itself which image crashed. */
+size_t tg_crash_stored_build_id(uint8_t *out, size_t cap)
+{
+	return tg_port_crash_build_id(out, cap);
+}
+
+uint8_t tg_crash_stored_flags(void)
+{
+	return 0;
+}
+#elif !defined(CONFIG_TRACEGALE_CRASH_RAM)
 /*
  * With one of Zephyr's own backends, nothing recorded which image crashed. The running image is the best answer, and is
  * wrong only when the image was replaced between the crash and its upload. The server then can't find the right symbols.
@@ -283,6 +295,7 @@ static int reply_step(struct tg_session *session)
 	LOG_INF("Crash sent, message %u", up.id);
 	erase();
 	crashes_sent++;
+	tg_event(TRACEGALE_EVENT_CRASH_SENT, 0, 0);
 	up.finished++;
 	return next_crash(session);
 }

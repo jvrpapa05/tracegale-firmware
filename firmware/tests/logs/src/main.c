@@ -81,19 +81,29 @@ ZTEST(logs, test_records_go_with_the_check_in)
 ZTEST(logs, test_text_is_made_safe)
 {
 	const struct rec *r[8];
-	static const uint8_t data[16];
 
 	/* Straight to the buffer, because the console would pass these bytes to the terminal of whoever runs the test. */
 	static const char unsafe[] = "Line one\nline two\x1b[2J \xc3\xa9\n";
 
 	tg_logs_add(3, "test", unsafe, sizeof(unsafe) - 1);
-	LOG_HEXDUMP_INF(data, sizeof(data), "Frame");
 	check_in();
-	zassert_equal(mine(r, ARRAY_SIZE(r)), 2);
+	zassert_equal(mine(r, ARRAY_SIZE(r)), 1);
 	/* A trailing new line goes. Anything else outside printable ASCII becomes "?". */
 	zassert_str_equal(r[0]->text, "Line one?line two?[2J ??");
-	zassert_str_equal(r[1]->text, "Frame (16 bytes of data)", "a hex dump's bytes stay on the device");
 }
+
+#if defined(__ZEPHYR__)
+ZTEST(logs, test_a_hex_dump_stays_on_the_device)
+{
+	const struct rec *r[4];
+	static const uint8_t data[16];
+
+	LOG_HEXDUMP_INF(data, sizeof(data), "Frame");
+	check_in();
+	zassert_equal(mine(r, ARRAY_SIZE(r)), 1);
+	zassert_str_equal(r[0]->text, "Frame (16 bytes of data)", "only its length is sent");
+}
+#endif
 
 ZTEST(logs, test_long_text_is_cut)
 {
@@ -170,7 +180,7 @@ ZTEST(logs, test_a_full_buffer_drops_the_oldest)
 	const struct rec *r[MAX_MESSAGES * MAX_RECORDS];
 	struct tg_logs_state state;
 	int n, total = CONFIG_TRACEGALE_LOGS_BUFFER_SIZE / 16;
-	uint32_t dropped = 0;
+	uint32_t dropped = 0, lost;
 
 	for (int i = 0; i < total; i++) {
 		LOG_INF("Record number %04d, which takes some room", i);
@@ -182,17 +192,24 @@ ZTEST(logs, test_a_full_buffer_drops_the_oldest)
 	tg_logs_state_get(&state);
 	zassert_true(state.dropped > 0, "the buffer can't hold %d records", total);
 	zassert_true(state.used <= CONFIG_TRACEGALE_LOGS_BUFFER_SIZE);
-	check_in();
-	n = mine(r, ARRAY_SIZE(r));
-	zassert_true(n > 0 && n < total);
+	lost = state.dropped;
+	/* On a device that has been up for more than 49.7 days, each record's time takes 4 bytes more, and all of them may need more messages
+	 * than one check-in sends.
+	 */
 	char newest[64];
+	int check_ins = 0;
 
 	snprintf(newest, sizeof(newest), "Record number %04d, which takes some room", total - 1);
-	zassert_str_equal(r[n - 1]->text, newest, "the newest records are the ones kept");
-	for (int m = 0; m < srv.messages; m++) {
-		dropped += srv.msg[m].dropped;
-	}
-	zassert_true(dropped >= state.dropped, "the server hears how many were lost");
+	do {
+		check_in();
+		n = mine(r, ARRAY_SIZE(r));
+		zassert_true(n > 0 && n < total, "the newest records are the ones kept");
+		for (int m = 0; m < srv.messages; m++) {
+			dropped += srv.msg[m].dropped;
+		}
+	} while (strcmp(r[n - 1]->text, newest) != 0 && ++check_ins < 3);
+	zassert_str_equal(r[n - 1]->text, newest);
+	zassert_true(dropped >= lost, "the server hears how many were lost");
 
 	/* Once the server knows, it isn't told again. */
 	check_in();
@@ -281,6 +298,7 @@ ZTEST(logs, test_every_record_survives_the_buffer_wrapping)
 	}
 }
 
+#if defined(__ZEPHYR__)
 ZTEST(logs, test_excluded_modules_stay_on_the_device)
 {
 	bool excluded = false, kept = false;
@@ -301,6 +319,7 @@ ZTEST(logs, test_excluded_modules_stay_on_the_device)
 	zassert_false(excluded, "a module in CONFIG_TRACEGALE_LOGS_EXCLUDE was sent");
 	zassert_true(kept, "a module whose name is only part of an excluded one was left out");
 }
+#endif
 
 /* The message that carried a record of this test's with this text, or -1. */
 static int message_of(const char *text)

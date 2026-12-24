@@ -25,6 +25,7 @@ Usage: run_ota.py --mcuboot BIN --base BIN --next BIN --bad BIN --wrong-key BIN
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
@@ -117,7 +118,8 @@ def outcomes(stats):
 
 
 def run(args):
-    with tempfile.TemporaryDirectory() as tmp:
+    # The board's flash is a file that the emulator maps. On a busy disk, each write could stop the whole board for seconds.
+    with tempfile.TemporaryDirectory(dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else None) as tmp:
         folder = Path(tmp)
         creds_dir = folder / "good"
         creds_dir.mkdir()
