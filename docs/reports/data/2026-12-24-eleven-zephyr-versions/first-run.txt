@@ -1,0 +1,139 @@
+== Firmware: Zephyr ncs-v2.9.3
+  INFO    - 33 of 66 test configurations passed (100.00%), 0 failed, 0 errored, 33 skipped with 0 warnings in 89.88 seconds
+  INFO    - In total 314 test cases were executed, 1440 skipped on 2 out of total 3 platforms (66.67%)
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr ncs-v3.0.2
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 242.54 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 929 platforms (0.22%).
+  error: Aborting due to Kconfig warnings
+  FATAL ERROR: command exited with status 1: /usr/bin/cmake -DWEST_PYTHON=python3 -Be2e -GNinja -DBOARD=native_sim -DEXTRA_CONF_FILE=overlay-sim.conf -Sconnect
+== Firmware: Zephyr ncs-v3.1.1
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 225.31 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 1106 platforms (0.18%).
+  FAILED: zephyr/drivers/net/CMakeFiles/drivers__net.dir/nsos_sockets.c.obj
+  gcc.h:87:36: error: static assertion failed: ""
+  FATAL ERROR: command exited with status 1: /usr/bin/cmake --build e2e
+== Firmware: Zephyr ncs-v3.3.5
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 157.06 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 1386 platforms (0.14%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr ncs-v3.4.2
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 267.14 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 1514 platforms (0.13%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr v3.7.2
+  INFO    - 52 of 99 test configurations passed (100.00%), 0 failed, 0 errored, 47 skipped with 0 warnings in 164.02 seconds
+  INFO    - In total 766 test cases were executed, 1600 skipped on 3 out of total 7 platforms (42.86%)
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr v4.1.0
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 227.38 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 948 platforms (0.32%).
+  error: Aborting due to Kconfig warnings
+  FATAL ERROR: command exited with status 1: /usr/bin/cmake -DWEST_PYTHON=python3 -Be2e -GNinja -DBOARD=native_sim -DEXTRA_CONF_FILE=overlay-sim.conf -Sconnect
+== Firmware: Zephyr v4.2.2
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 226.49 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 1115 platforms (0.27%).
+  FAILED: zephyr/drivers/net/CMakeFiles/drivers__net.dir/nsos_sockets.c.obj
+  gcc.h:87:36: error: static assertion failed: ""
+  FATAL ERROR: command exited with status 1: /usr/bin/cmake --build e2e
+== Firmware: Zephyr v4.3.2
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 311.72 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 1259 platforms (0.24%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  AssertionError: never saw 'hidden until'. Output ended with:
+== Firmware: Zephyr v4.4.2
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 234.69 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 1473 platforms (0.20%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  RAM:       64400 B        64 KB     98.27%
+  PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 1760 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS a crash survives the restart and arrives complete: 646 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 1632 bytes
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr v4.5.0
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 206.20 seconds.
+  INFO    - 767 of 767 executed test cases passed (100.00%) on 3 out of total 1784 platforms (0.17%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  FAILED: zephyr/zephyr_pre0.elf zephyr/zephyr_pre0.map zephyr_pre0.map
+  ld.bfd: region `RAM' overflowed by 48 bytes
+  FATAL ERROR: command exited with status 1: /usr/bin/cmake --build e2e-qemu
+  FAILED on Zephyr: ncs-v3.0.2 ncs-v3.1.1 v4.1.0 v4.2.2 v4.3.2 v4.5.0

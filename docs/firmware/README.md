@@ -92,6 +92,9 @@ Where that heap is missing or small, Tracegale gives Mbed TLS one of its own, 16
 minimal C library, on boards with an MMU, or in user mode on an MPU that needs power-of-two regions. Zephyr's own default for that
 size is 512 bytes, and can win, depending on the order Zephyr reads modules in. The build then stops and says what to set.
 
+If you set that heap yourself, Mbed TLS 3, in Zephyr v3.7 and v4.1 to v4.3, needs about 14,000 bytes for a handshake. The build
+warns below that. Mbed TLS 4, from Zephyr v4.4, works in 12,000.
+
 Until 1.0.0-rc.3, Tracegale always turned that heap on, which changed TLS for the rest of the application too.
 
 </details>
@@ -285,6 +288,37 @@ int main(void)
 Each call is one attempt, with no retry, backoff or schedule of its own: the loop above provides them. Crashes, metrics and logs
 wait until the next call.
 
+#### Or let Tracegale keep the schedule
+
+`tracegale_run_engine()` keeps the same schedule Tracegale's own thread keeps (a check-in at start-up and every
+`CONFIG_TRACEGALE_CHECKIN_INTERVAL_S`, backoff with jitter after failures, nothing while the link is down) and returns how many
+milliseconds to wait before calling it again. Tracegale calls your wake handler when it should run sooner: after
+`tracegale_connect_now()`, when the link comes up, or when new credentials are provisioned.
+
+```c
+static K_SEM_DEFINE(tracegale_wake, 0, 1);
+
+static void wake_tracegale(void *context)
+{
+	k_sem_give(context); /* may be called from any thread or an interrupt: only signal here */
+}
+
+int main(void)
+{
+	tracegale_set_wake_handler(wake_tracegale, &tracegale_wake);
+	for (;;) {
+		uint32_t wait = tracegale_run_engine();
+
+		k_sem_take(&tracegale_wake, wait == TRACEGALE_ENGINE_IDLE ? K_FOREVER : K_MSEC(wait));
+	}
+}
+```
+
+It makes at most one attempt per call, and in this release that attempt runs inside the call: usually seconds, and minutes while
+an update downloads (`CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN` limits that). `tracegale_check_in()` still works alongside it, and
+the schedule then counts from that attempt. With `CONFIG_NET_CONNECTION_MANAGER`, add `CONFIG_TRACEGALE_NET_WAKE=y` to be woken
+when the network comes back after a failure.
+
 | What to know | Details |
 |---|---|
 | **Stack** | The attempt runs on the calling thread. Allow at least 4,096 bytes on Arm and 6,144 elsewhere, for TLS, plus what your own code uses |
@@ -319,6 +353,8 @@ MCUboot and flash layout need no changes, so updates are on wherever MCUboot is.
 |---|---|---|
 | v3.4 (v3.4.2) | Zephyr v4.4 | In CI and locally |
 | v3.3 (v3.3.5) | Zephyr v4.3 | Locally |
+| v3.1 (v3.1.1) | Zephyr v4.1 | Locally |
+| v3.0 (v3.0.2) | Zephyr v4.0 | Locally |
 | v2.9 (v2.9.3) | Zephyr v3.7 | Locally. The update unit tests don't run, because that SDK builds MCUboot its own way |
 
 SDK v2.6 and older aren't supported: their Zephyr is older than v3.7.
@@ -979,8 +1015,11 @@ go ahead.
 | `CONFIG_TRACEGALE_METRICS_HEAP` | on | `heap_free` and `heap_low`. Turns on `CONFIG_SYS_HEAP_RUNTIME_STATS` |
 | `CONFIG_TRACEGALE_METRICS_STACK` | on | `stack_low`. Turns on `CONFIG_INIT_STACKS`, `CONFIG_THREAD_MONITOR` and `CONFIG_THREAD_STACK_INFO` |
 | `CONFIG_TRACEGALE_METRICS_STACK_LOCKED` | off | Measure the stacks with interrupts off. Needed if your application ends threads while it runs |
-| `CONFIG_TRACEGALE_METRICS_CPU` | on, when available | `cpu_load` |
-| `CONFIG_TRACEGALE_METRICS_NET` | on, when available | `net_sent` and `net_received` |
+
+`cpu_load` is reported when the application has `CONFIG_THREAD_RUNTIME_STATS`, which Tracegale doesn't turn on because it adds
+work to every thread switch. `net_sent` and `net_received` are reported when it has `CONFIG_NET_STATISTICS` and
+`CONFIG_NET_STATISTICS_USER_API`; a modem that runs its own network stack isn't counted.
+
 > [!IMPORTANT]
 > **Does your application end threads while it runs?** Turn on `CONFIG_TRACEGALE_METRICS_STACK_LOCKED`. Stacks are otherwise measured
 > with interrupts on, and a thread that ends meanwhile could be read after it's gone.

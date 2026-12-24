@@ -757,6 +757,7 @@ The answer is 204, with no body.
 |---|---|
 | `GET /api/v1/enrollment-keys` | [List enrollment keys](#list-enrollment-keys) |
 | `POST /api/v1/enrollment-keys` | [Make an enrollment key](#make-an-enrollment-key) |
+| `DELETE /api/v1/enrollment-keys/{id}` | [Delete a revoked enrollment key](#delete-a-revoked-enrollment-key) |
 | `POST /api/v1/enrollment-keys/{id}/revoke` | [Revoke an enrollment key](#revoke-an-enrollment-key) |
 
 ### List enrollment keys
@@ -817,6 +818,25 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=a
 ```
 
 </details>
+
+### Delete a revoked enrollment key
+
+`DELETE /api/v1/enrollment-keys/{id}`
+
+Only a revoked key can be deleted. Devices it enrolled keep working; they no longer name it in `enroll_key`.
+
+**Needs:** Administrator.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | Revoke it first |
 
 ### Revoke an enrollment key
 

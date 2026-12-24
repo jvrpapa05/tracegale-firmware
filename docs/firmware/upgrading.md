@@ -44,6 +44,28 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.24 to 1.0.0-rc.25
+
+**Firmware:**
+
+- Delete `CONFIG_TRACEGALE_METRICS_CPU` and `CONFIG_TRACEGALE_METRICS_NET` from your configuration, if you set them: the build
+  stops on options that no longer exist. CPU load is reported when the application has `CONFIG_THREAD_RUNTIME_STATS`, and bytes
+  sent and received when it has `CONFIG_NET_STATISTICS_USER_API`. To leave them out, leave those off.
+- With `CONFIG_TRACEGALE_AUTOSTART=n`, `CONFIG_TRACEGALE_STACK_SIZE` and `CONFIG_TRACEGALE_THREAD_PRIORITY` are no longer
+  offered, and Kconfig warns if you set them, which stops a build made with `KCONFIG_WARNING_AS_ERROR`. Delete them: they never
+  did anything without the thread.
+- Without Tracegale's thread, `tracegale_check_in()`'s timeout used to be ignored. It now limits how long the call waits for a
+  check-in already under way in another thread, after which it returns `-TRACEGALE_ERR_TIMEOUT`; with `K_FOREVER` it waits as
+  before. Once that one ends, the call makes its own.
+- `tracegale_run_engine()` and `tracegale_set_wake_handler()` are new. Nothing else changes for code that uses neither.
+- Zephyr v4.1 to v4.3 and the nRF Connect SDK v3.0 and v3.1 are now supported: an application on one of them can take Tracegale
+  as it is.
+
+**Server:** nothing to change; the database stays at version 19. A server run from a copy of the repository can now move to
+one-click updates: the server guide, "Move to one-click updates". Ticking **Keep me signed in** makes a session last up to 30
+days: to cut someone off at once, disable their account, as before. A server installed with an earlier `install.sh` has a
+`.env` that everyone on the machine can read: in its server folder, run `chmod 600 .env`.
+
 ## From 1.0.0-rc.23 to 1.0.0-rc.24
 
 **Firmware:** nothing to change. `tracegale_mute()` is new, and `struct tracegale_status` has a new last field, `muted_below`.

@@ -14,6 +14,9 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-24 | [One firmware, eleven versions of Zephyr](2026-12-24-eleven-zephyr-versions.md) | The same firmware passes its full check on Zephyr v3.7 and v4.1 to v4.5 and on the nRF Connect SDK v2.9 to v3.4; the five new versions passed their unit tests at once and failed end to end, which found a TLS memory setting that never connects |
+| 2026-12-24 | [A server run from source moves to one-click updates with one command](2026-12-24-move-to-one-click-updates.md) | `install.sh --move` took over a server run from a copy of the repository, kept its devices, accounts and settings, and then updated with one click in 48 s; the test found and fixed a readable `.env` and a misleading Server page during updates |
+| 2026-12-24 | [Cleaning up the firmware's options](2026-12-24-kconfig-cleanup.md) | Tracegale's first `menuconfig` page went from 39 entries to 15 with nothing renamed; every one of its 73 options is read by the code, and two unnecessary ones are gone |
 | 2026-12-20 | [What machine the server needs, measured](2026-12-20-server-sizes.md) | 1 core and 1 GB, no swap, runs everything and checks in 10,000 devices within 30 s; 2 cores and 2 GB answered 100,000 over 2 minutes; building all images at once needed over 1 GB, now fixed |
 | 2026-12-20 | [One click updates a server, and a bad release puts itself back](2026-12-20-one-click-update.md) | One click moved a server to the next release in 42 s with a backup first; a release that wouldn't start went back by itself in 16 s; a release signed with an unknown key was refused |
 | 2026-12-17 | [A customer portal runs Tracegale through its API](2026-12-17-customer-api.md) | Another program signs up, manages and removes customers with no one in the web app, using a token that can't use any call that reaches a fleet |

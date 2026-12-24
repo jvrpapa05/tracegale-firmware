@@ -115,12 +115,33 @@ config TRACEGALE_CORE
 
 if TRACEGALE_CORE
 
+menu "Check-ins"
+
 config TRACEGALE_AUTOSTART
 	bool "Start reporting automatically once provisioned"
 	default y
 	help
 	  Tracegale's own thread checks in on a schedule. Turn it off to check in only when the application calls
 	  tracegale_check_in(), on the calling thread.
+
+config TRACEGALE_STACK_SIZE
+	int "Stack size of the Tracegale thread"
+	depends on TRACEGALE_AUTOSTART
+	default 4096 if TRACEGALE_TLS && ARM
+	default 6144 if TRACEGALE_TLS
+	default 2048
+	help
+	  Measured on emulators: a TLS handshake with certificates, followed by a crash upload, used about
+	  2,800 bytes on Cortex-M3 and 3,000 bytes on 32-bit RISC-V. Other architectures haven't been
+	  measured, so everything but Arm gets the larger default. "tracegale status" shows what is left
+	  when CONFIG_INIT_STACKS is on.
+
+config TRACEGALE_THREAD_PRIORITY
+	int "Priority of the Tracegale thread"
+	depends on TRACEGALE_AUTOSTART
+	default 10
+	help
+	  A preemptible priority, lower than the application's urgent work: a check-in waits on the network most of the time.
 
 config TRACEGALE_LOAD_AT_BOOT
 	bool "Load stored state before main() without Tracegale's thread"
@@ -140,15 +161,41 @@ config TRACEGALE_LINK_UP_AT_BOOT
 	  moment: Tracegale then attempts nothing until tracegale_link_set(true) or tracegale_check_in(), so no attempt fails
 	  for want of a link. See tracegale_link_set() in tracegale.h.
 
+config TRACEGALE_CHECKIN_INTERVAL_S
+	int "Seconds between check-ins"
+	default 3600
+	range 10 604800
+	help
+	  The schedule kept by Tracegale's own thread, and by tracegale_run_engine() when the application calls it. An
+	  application that only calls tracegale_check_in() keeps its own schedule, and this setting does nothing.
+
+config TRACEGALE_BACKOFF_MIN_S
+	int "First wait after a failure, in seconds"
+	default 5
+	range 1 3600
+	help
+	  Each wait doubles, with jitter, up to TRACEGALE_BACKOFF_MAX_S. Used by Tracegale's own thread and by
+	  tracegale_run_engine(); an application that only calls tracegale_check_in() retries on its own schedule, and this
+	  setting does nothing.
+
+config TRACEGALE_BACKOFF_MAX_S
+	int "Longest wait after failures, in seconds"
+	default 3600
+	range 1 86400
+	help
+	  Used by Tracegale's own thread and by tracegale_run_engine(), as TRACEGALE_BACKOFF_MIN_S is.
+
 # Only when the application already uses Zephyr's connection manager. Tracegale never turns it on.
 config TRACEGALE_NET_WAKE
 	bool "Try again soon after the network comes up"
-	default y
-	depends on TRACEGALE_AUTOSTART && NET_CONNECTION_MANAGER && NET_MGMT_EVENT
+	default y if TRACEGALE_AUTOSTART
+	depends on NET_CONNECTION_MANAGER && NET_MGMT_EVENT
 	help
 	  After a failed attempt, Tracegale waits longer each time, up to TRACEGALE_BACKOFF_MAX_S. With this on, it tries
 	  again shortly after the connection manager reports that the network is up, on any link, instead of waiting out
 	  the delay. That matters on links that take a while to come up, such as cellular, and after an outage.
+	  On by default with Tracegale's own thread. An application that calls tracegale_run_engine() itself can turn it on
+	  too: the wake handler is then called when the network comes back.
 
 config TRACEGALE_NET_WAKE_JITTER_S
 	int "Longest random wait after the network comes up, in seconds"
@@ -159,62 +206,9 @@ config TRACEGALE_NET_WAKE_JITTER_S
 	  A random wait, so that devices which all regain the network at once, after a cell or Internet outage, don't
 	  all reach the server at the same moment (threat T11).
 
-config TRACEGALE_STACK_SIZE
-	int "Stack size of the Tracegale thread"
-	default 4096 if TRACEGALE_TLS && ARM
-	default 6144 if TRACEGALE_TLS
-	default 2048
-	help
-	  Measured on emulators: a TLS handshake with certificates, followed by a crash upload, used about
-	  2,800 bytes on Cortex-M3 and 3,000 bytes on 32-bit RISC-V. Other architectures haven't been
-	  measured, so everything but Arm gets the larger default. "tracegale status" shows what is left
-	  when CONFIG_INIT_STACKS is on.
+endmenu
 
-config TRACEGALE_THREAD_PRIORITY
-	int "Priority of the Tracegale thread"
-	default 10
-
-config TRACEGALE_CHECKIN_INTERVAL_S
-	int "Seconds between check-ins"
-	default 3600
-	range 10 604800
-
-config TRACEGALE_BACKOFF_MIN_S
-	int "First wait after a failure, in seconds"
-	default 5
-	range 1 3600
-
-config TRACEGALE_BACKOFF_MAX_S
-	int "Longest wait after failures, in seconds"
-	default 3600
-	range 1 86400
-
-config TRACEGALE_TIMEOUT_MS
-	int "How long to wait for each reply, in milliseconds"
-	default 30000
-
-config TRACEGALE_MAX_MESSAGE
-	int "Largest message sent or received, in bytes"
-	default 1024 if TRACEGALE_OTA
-	default 640 if TRACEGALE_ENROLL
-	default 512 if TRACEGALE_CRASH
-	default 256
-	range 128 65535
-	help
-	  Enrollment needs room for the device's certificate in one reply: TRACEGALE_CRED_MAX_SIZE and 64 bytes.
-	  Also sets the size of each piece of an upload or a download, and one buffer of this size is kept in RAM. With
-	  crash reports on, 512 sends a 2 KB crash in 5 messages, rather than 10. With updates on, 1024 downloads a
-	  250 KB image in about 250 messages, rather than 500. A download falls back to 1 KB pieces until a restart if a
-	  larger piece never arrives before any has, as on networks that cut large replies short.
-
-config TRACEGALE_HARDWARE
-	string "Name of the hardware this firmware is built for"
-	default BOARD_TARGET
-	help
-	  Reported to the server, which shows it for each device, and offers a device only updates that were uploaded
-	  for exactly this name. The default is the board target of the build, such as nrf52840dk/nrf52840, which
-	  includes the board's revision when one is given. Set your own name when products with different firmware
-	  share one board target, or when one firmware serves several. Up to 64 bytes.
+menu "Server and connection"
 
 config TRACEGALE_BINDING_MQTT
 	bool "The connection speaks Tracegale's MQTT binding" if TRACEGALE_TRANSPORT_CUSTOM
@@ -243,6 +237,50 @@ config TRACEGALE_SERVER_PORT
 	default TRACEGALE_SERVER_PORT_HTTPS
 	help
 	  The port used when provisioning doesn't give one: the server's port for this firmware's binding.
+
+config TRACEGALE_TIMEOUT_MS
+	int "How long to wait for each reply, in milliseconds"
+	default 30000
+
+config TRACEGALE_MAX_MESSAGE
+	int "Largest message sent or received, in bytes"
+	default 1024 if TRACEGALE_OTA
+	default 640 if TRACEGALE_ENROLL
+	default 512 if TRACEGALE_CRASH
+	default 256
+	range 128 65535
+	help
+	  Enrollment needs room for the device's certificate in one reply: TRACEGALE_CRED_MAX_SIZE and 64 bytes.
+	  Also sets the size of each piece of an upload or a download, and one buffer of this size is kept in RAM. With
+	  crash reports on, 512 sends a 2 KB crash in 5 messages, rather than 10. With updates on, 1024 downloads a
+	  250 KB image in about 250 messages, rather than 500. A download falls back to 1 KB pieces until a restart if a
+	  larger piece never arrives before any has, as on networks that cut large replies short.
+
+config TRACEGALE_HOST_MAX_LEN
+	int "Longest server host name"
+	default 64
+	range 8 253
+	help
+	  The server's host name is stored in RAM and in settings storage, so it gets a buffer of this size. A longer name is
+	  refused when it's provisioned. DNS allows up to 253.
+
+config TRACEGALE_CRED_MAX_SIZE
+	int "Largest credential, in bytes"
+	default 512
+	help
+	  Each of the CA certificate, device certificate and private key gets a buffer
+	  of this size in RAM, in DER form.
+
+config TRACEGALE_SEC_TAG
+	int "TLS security tag for Tracegale's credentials"
+	default 1414987776
+	help
+	  Must differ from the tags your application uses. Used over HTTPS and MQTT. With a Nordic modem, it is also where the
+	  credentials are kept in the modem's storage.
+
+endmenu
+
+menu "Enrollment on first boot"
 
 config TRACEGALE_SERVER_HOST
 	string "The server's host name, for enrollment"
@@ -298,23 +336,16 @@ config TRACEGALE_ENROLL_TOKEN
 	  can add devices to the key's project, nothing more. Keep it in a file you don't commit, and choose approval for keys
 	  whose images others can get. Or leave it empty, and give each device the token with tracegale enroll <token>.
 
-config TRACEGALE_HOST_MAX_LEN
-	int "Longest server host name"
-	default 64
+endmenu
 
-config TRACEGALE_CRED_MAX_SIZE
-	int "Largest credential, in bytes"
-	default 512
+config TRACEGALE_HARDWARE
+	string "Name of the hardware this firmware is built for"
+	default BOARD_TARGET
 	help
-	  Each of the CA certificate, device certificate and private key gets a buffer
-	  of this size in RAM, in DER form.
-
-config TRACEGALE_SEC_TAG
-	int "TLS security tag for Tracegale's credentials"
-	default 1414987776
-	help
-	  Must differ from the tags your application uses. Used over HTTPS and MQTT. With a Nordic modem, it is also where the
-	  credentials are kept in the modem's storage.
+	  Reported to the server, which shows it for each device, and offers a device only updates that were uploaded
+	  for exactly this name. The default is the board target of the build, such as nrf52840dk/nrf52840, which
+	  includes the board's revision when one is given. Set your own name when products with different firmware
+	  share one board target, or when one firmware serves several. Up to 64 bytes.
 
 config TRACEGALE_RESET_REASON
 	bool "Report why the device last reset"
@@ -400,23 +431,6 @@ config TRACEGALE_METRICS_STACK_LOCKED
 	  stay on meanwhile, and the application mustn't end a thread whose memory is then freed or used again at that
 	  moment. With this on, the list can't change, and interrupts are off for the whole measurement, which can be
 	  more than a millisecond. Turn it on if the application creates and ends threads as it runs.
-
-config TRACEGALE_METRICS_CPU
-	bool "Report how busy the CPU is"
-	default y
-	depends on SCHED_THREAD_USAGE_ALL
-	help
-	  Reports the share of each period that the CPU wasn't idle. On by default when the application has
-	  CONFIG_THREAD_RUNTIME_STATS, which Tracegale doesn't turn on, because it adds work to every thread switch.
-
-config TRACEGALE_METRICS_NET
-	bool "Report the bytes sent and received"
-	default y
-	depends on NET_STATISTICS_USER_API
-	help
-	  Reports the bytes that Zephyr's network stack sent and received in each period, on all interfaces. On by
-	  default when the application has CONFIG_NET_STATISTICS and CONFIG_NET_STATISTICS_USER_API. A modem that runs
-	  its own network stack isn't counted.
 
 endif # TRACEGALE_METRICS
 
@@ -544,6 +558,12 @@ config TRACEGALE_CRASH_REBOOT
 endif # TRACEGALE_CRASH
 
 # Only when the build has MCUboot in a mode that keeps a second slot, which sysbuild sets up. See firmware/sysbuild.
+config TRACEGALE_OTA_REQUIRED
+	bool "Fail the build if over-the-air updates are off"
+	help
+	  Several settings turn updates off with only a warning, such as a missing settings backend or MCUboot's development key.
+	  A device shipped that way can never be updated. Turn this on in a product's configuration, and such a build stops.
+
 config TRACEGALE_OTA
 	bool "Over-the-air updates"
 	default y
@@ -563,12 +583,6 @@ config TRACEGALE_OTA
 	  settings storage. See docs/firmware/README.md.
 
 	  MCUboot alone decides whether an image runs, by checking its signature. The server never has the signing key.
-
-config TRACEGALE_OTA_REQUIRED
-	bool "Fail the build if over-the-air updates are off"
-	help
-	  Several settings turn updates off with only a warning, such as a missing settings backend or MCUboot's development key.
-	  A device shipped that way can never be updated. Turn this on in a product's configuration, and such a build stops.
 
 if TRACEGALE_OTA
 
@@ -737,10 +751,11 @@ config MBEDTLS_CIPHERSUITE_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
 	bool
 	default y
 
-# Zephyr v3.7's name. Later versions call it MBEDTLS_SSL_PROTO_TLS1_2, and warn that this one is deprecated.
+# The name before Zephyr v4.3, which calls it MBEDTLS_SSL_PROTO_TLS1_2 and warns that this one is deprecated. Without it, v4.2
+# and older have no TLS 1.2, so no TLS at all.
 config MBEDTLS_TLS_VERSION_1_2
 	bool
-	default y if $(KERNELVERSION) < 0x4000000
+	default y if $(KERNELVERSION) < 0x4030000
 
 config MBEDTLS_SSL_PROTO_TLS1_2
 	bool

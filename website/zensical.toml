@@ -6,7 +6,7 @@
 
 [project]
 site_name = "Tracegale"
-site_description = "Open-source fleet firmware management for Zephyr RTOS: crash reports, updates, metrics and logs, on your own server."
+site_description = "Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs."
 site_url = "https://jvrpapa05.github.io/tracegale-firmware/"
 copyright = "Copyright 2026 PHITES Embedded Research and Development on Engineering"
 docs_dir = "docs"

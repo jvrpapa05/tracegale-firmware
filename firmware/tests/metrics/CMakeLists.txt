@@ -9,7 +9,7 @@ target_include_directories(app PRIVATE ${ZEPHYR_TRACEGALE_MODULE_DIR}/firmware/s
 target_sources(app PRIVATE src/fake.c)
 if(CONFIG_TRACEGALE_METRICS)
   target_sources(app PRIVATE src/main.c)
-  target_sources_ifdef(CONFIG_TRACEGALE_METRICS_NET app PRIVATE src/net.c)
+  target_sources_ifdef(CONFIG_NET_STATISTICS_USER_API app PRIVATE src/net.c)
 else()
   target_sources(app PRIVATE src/off.c)
 endif()

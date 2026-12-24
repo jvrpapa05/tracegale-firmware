@@ -1,7 +1,9 @@
 # Tracegale firmware
 
-Fleet firmware management for [Zephyr RTOS](https://zephyrproject.org/): crash reports, over-the-air updates, metrics and
-logs, sent to a server you host yourself. One line in `prj.conf` turns it on:
+**Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs.**
+
+This is the firmware: a module for [Zephyr RTOS](https://zephyrproject.org/) that sends them to a server you host yourself. One
+line in `prj.conf` turns it on; updates install through MCUboot:
 
 ```
 CONFIG_TRACEGALE=y
@@ -53,7 +55,7 @@ Then `west update`, add `CONFIG_TRACEGALE=y` to `prj.conf`, build, and give the 
 you add it. The full guide: [docs/firmware/README.md](docs/firmware/README.md). Error codes:
 [docs/firmware/errors.md](docs/firmware/errors.md).
 
-**Supported:** Zephyr v4.5, v4.4 and v3.7 (LTS), and the nRF Connect SDK v3.4, v3.3 and v2.9.
+**Supported:** Zephyr v4.5, v4.4, v4.3, v4.2, v4.1 and v3.7 (LTS), and the nRF Connect SDK v3.4, v3.3, v3.1, v3.0 and v2.9.
 
 **What it costs:** about 118 KB of flash and 47 KB of RAM on top of an application with networking but no TLS, most of it
 TLS; much less when the application already uses TLS, or on the nRF91 series, whose modem does TLS. Every feature can be

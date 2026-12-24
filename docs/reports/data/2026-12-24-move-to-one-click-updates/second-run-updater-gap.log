@@ -1,0 +1,16 @@
+[16:06:36] publishing 9.0.0-rc.1
+[16:11:00] installing from the bundle
+[16:11:54] publishing 9.0.0-rc.2
+Traceback (most recent call last):
+  File "server/test/e2e_update.py", line 340, in <module>
+    main()
+  File "server/test/e2e_update.py", line 235, in main
+    assert f"Updated to {B}" in page, page[-3000:]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+[... the Server page's HTML, trimmed: its Updates section read as follows ...]
+Updates with one click need a server installed from a release, whose updater checks for new versions.
+
+real	10m6.348s
+user	0m16.806s
+sys	0m6.305s
+exit 1

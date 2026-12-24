@@ -102,9 +102,9 @@ west twister \
   --outdir "$out/twister" "${exclude[@]}"
 
 # A device with its own connection, provisioned at runtime, against a real TLS server, on the SDK's Zephyr and Mbed TLS.
-# The SDK's 2.x series is on a Zephyr 3.7, whose simulator settings have other names, as for upstream v3.7.
+# The simulator's options were renamed in Zephyr v4.2, so an SDK on an older Zephyr (2.9 and 3.0) has the older names.
 sim_overlay=overlay-sim.conf
-if grep -q '^VERSION_MAJOR = 3$' "$workspace/zephyr/VERSION"; then
+if [ ! -f "$workspace/zephyr/drivers/ethernet/Kconfig.native_tap" ]; then
   sim_overlay=overlay-sim-v3.conf
 fi
 west build -p always --no-sysbuild -b native_sim -d "$out/e2e" "$sample" -- -DEXTRA_CONF_FILE="$sim_overlay"

@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+#
+# Zephyr v4.2, an older release. Checked by the full local check only, not in CI, so that
+# Tracegale runs on every Zephyr release from the LTS up.
+
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: dbb536326e611dc8e97cc6a322d379ba9cac1ab7 # v4.2.2
+      import:
+        name-allowlist:
+          - cmsis
+          - cmsis_6
+          - hal_nordic
+          - mcuboot
+          - mbedtls
+          - tf-psa-crypto
+          - zcbor
+  self:
+    path: tracegale

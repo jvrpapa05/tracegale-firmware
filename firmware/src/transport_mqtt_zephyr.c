@@ -348,8 +348,8 @@ static int mqtt_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t r
 static void mqtt_close(void)
 {
 	if (connected) {
-#if KERNEL_VERSION_NUMBER >= ZEPHYR_VERSION(4, 2, 0)
-		/* Zephyr v4.2 added the MQTT 5.0 parameters, which NULL leaves out at 3.1.1. */
+#if defined(TG_MQTT_DISCONNECT_PARAM)
+		/* The MQTT 5.0 parameters, from Zephyr v4.2 (earlier in some SDKs), which NULL leaves out at 3.1.1. */
 		(void)mqtt_disconnect(&client, NULL);
 #else
 		(void)mqtt_disconnect(&client);

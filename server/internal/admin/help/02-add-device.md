@@ -65,7 +65,7 @@ enrolling
 > **It worked if:** each device appears under **Devices**, named after its serial number. `tracegale status` shows that number too.
 
 > [!WARNING]
-> **Keep the token secret.** Anyone who has it can add devices to this project, and nothing else. If it leaks, revoke the key on its page and make another. Devices it enrolled keep working.
+> **Keep the token secret.** Anyone who has it can add devices to this project, and nothing else. If it leaks, revoke the key on its page and make another. Devices it enrolled keep working. Once it's revoked, an administrator can delete it from the same page, to take it off the list.
 
 ### Approve a device
 

@@ -10,7 +10,8 @@ Give everyone their own account, so that nobody shares a password, and the audit
 | **Organization** | Members, each with a role, and projects |
 | **Project** | Devices, and everything about them. Nothing in one can be seen from another. Use one for each product |
 
-The top of each page names the organization and project you're in. With more than one, choose another and **Switch**.
+The top of each page names the organization and project you're in. With more than one, choose another from the list, and the
+whole view switches to it.
 
 ## Roles
 
@@ -18,7 +19,7 @@ The top of each page names the organization and project you're in. With more tha
 |---|---|
 | **Viewer** | Read everything about the fleet, but not download coredumps |
 | **Operator** | Also add and revoke devices, set cohorts, upload symbol files and releases, run rollouts, and download coredumps |
-| **Administrator** | Also manage members, projects and signing keys, delete revoked devices, and read the audit log |
+| **Administrator** | Also manage members, projects and signing keys, delete revoked devices and enrollment keys, and read the audit log |
 | **Server administrator** | Work in every project, add organizations, make service tokens, and disable accounts. It's for the whole install, not one organization |
 
 > [!TIP]

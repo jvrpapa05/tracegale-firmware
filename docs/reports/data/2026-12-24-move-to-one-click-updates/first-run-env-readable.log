@@ -1,0 +1,20 @@
+[15:48:28] publishing 9.0.0-rc.1
+[15:50:31] installing from the bundle
+[15:51:21] publishing 9.0.0-rc.2
+[15:54:34] publishing 9.0.0-rc.3 (broken)
+[15:57:52] publishing 9.0.0-rc.4
+[16:01:11] starting a server from a copy of the repository
+[16:02:26] publishing 9.0.0-rc.1
+[16:04:18] moving it to the bundle
+Traceback (most recent call last):
+  File "server/test/e2e_update.py", line 340, in <module>
+    main()
+  File "server/test/e2e_update.py", line 300, in main
+    assert (moved / ".env").stat().st_mode & 0o077 == 0, ".env is readable by others"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: .env is readable by others
+
+real	17m24.832s
+user	0m42.985s
+sys	0m15.917s
+exit 1

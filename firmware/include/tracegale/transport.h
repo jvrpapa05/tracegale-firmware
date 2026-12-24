@@ -21,7 +21,8 @@
  * Threads and stack. With CONFIG_TRACEGALE_AUTOSTART, every call to the transport comes from Tracegale's own thread, whose
  * stack is CONFIG_TRACEGALE_STACK_SIZE: 2048 bytes by default with a custom transport. A driver with line buffers, such as
  * one for AT commands, often needs more; tracegale_get_status() reports what's left in stack_free. Without AUTOSTART, the
- * calls come from the thread that calls tracegale_check_in(), whose stack must hold them. During an update the same thread
+ * calls come from the thread that calls tracegale_check_in() or tracegale_run_engine(), whose stack must hold them, and
+ * CONFIG_TRACEGALE_STACK_SIZE doesn't exist. During an update the same thread
  * also erases and writes flash and hashes the image, so allow about 1.5 KB more than the transport needs by itself.
  *
  * Buffers. A message and its reply are up to CONFIG_TRACEGALE_MAX_MESSAGE bytes, whose default doubles from 512 to 1024

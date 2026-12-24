@@ -66,6 +66,15 @@ static uint32_t next_id;
 static struct tracegale_status status;
 static K_SEM_DEFINE(wake, 0, 1);
 
+/* The engine's schedule; see tracegale_run_engine(). */
+/* Failed attempts in a row, and when the next attempt is due, in uptime milliseconds: at once after boot. */
+static uint32_t failures;
+static int64_t due;
+/* When the network came back, an attempt then, after a random delay; -1 for none. */
+static int64_t forced_at = -1;
+/* Whether anyone has called tracegale_run_engine(), so the status can say when it's due. */
+static bool engine_used;
+
 static void note_error(int error, int detail)
 {
 	status.last_error = -error;
@@ -325,6 +334,11 @@ void tracegale_get_status(struct tracegale_status *out)
 {
 	*out = status;
 	out->muted_below = atomic_get(&muted_below);
+	if (engine_used && (status.state == TRACEGALE_STATE_IDLE || status.state == TRACEGALE_STATE_BACKING_OFF)) {
+		int64_t next = forced_at >= 0 ? MIN(due, forced_at) : due;
+
+		out->next_attempt_s = (uint32_t)DIV_ROUND_UP(MAX(next - k_uptime_get(), 0), MSEC_PER_SEC);
+	}
 	out->reset_reason = reset_reason();
 	out->stack_free = 0;
 #if defined(CONFIG_TRACEGALE_CRASH)
@@ -454,22 +468,160 @@ static int scheduled_attempt(void)
 	return rc;
 }
 
+/*
+ * The engine. tracegale_run_engine() makes an attempt when one is due, and says how long until it should be called again.
+ * Tracegale's own thread, with CONFIG_TRACEGALE_AUTOSTART, is a loop around it; without the thread, the application calls it,
+ * or tracegale_check_in(). Only one context runs it at a time: engine_lock.
+ */
+static K_MUTEX_DEFINE(engine_lock);
+static struct k_spinlock wake_lock;
+static void (*wake_handler)(void *context);
+static void *wake_context;
+
+/* Asks whoever runs the engine to run it now: Tracegale's thread, and the application's wake handler. Any context. */
+static void notify(void)
+{
+	k_spinlock_key_t key = k_spin_lock(&wake_lock);
+	void (*handler)(void *context) = wake_handler;
+	void *context = wake_context;
+
+	k_spin_unlock(&wake_lock, key);
 #if defined(CONFIG_TRACEGALE_AUTOSTART)
+	k_sem_give(&wake);
+#endif
+	if (handler != NULL) {
+		handler(context);
+	}
+}
+
+void tracegale_set_wake_handler(void (*handler)(void *context), void *context)
+{
+	k_spinlock_key_t key = k_spin_lock(&wake_lock);
+
+	wake_handler = handler;
+	wake_context = context;
+	k_spin_unlock(&wake_lock, key);
+}
+
+static void load_once(void)
+{
+	static atomic_t loaded;
+
+	if (atomic_cas(&loaded, 0, 1)) {
+		tg_store_load();
+#if defined(CONFIG_TRACEGALE_ENROLL)
+		tg_enroll_load();
+#endif
+	}
+}
+
+/* Sets when the next attempt is due, from how the last one went. */
+static void schedule_after(int rc)
+{
+	int64_t now = k_uptime_get();
+
+	if (rc == 0) {
+		failures = 0;
+		due = now + CONFIG_TRACEGALE_CHECKIN_INTERVAL_S * (int64_t)MSEC_PER_SEC;
+	} else if (rc == -TRACEGALE_ERR_WAITING_FOR_APPROVAL) {
+		/* Not a failure: a person has to act. The server says when to ask again, with jitter, as for a backoff. */
+		uint32_t wait = CLAMP(enroll_retry_s, 10U, 3600U);
+		uint32_t jittered = (wait * 3) / 4 + sys_rand32_get() % (wait / 2 + 1);
+
+		due = now + jittered * (int64_t)MSEC_PER_SEC;
+	} else {
+		failures++;
+		due = now + tg_core_backoff_s(failures, sys_rand32_get()) * (int64_t)MSEC_PER_SEC;
+	}
+}
+
+/* Milliseconds from now until an uptime, as the engine returns them. */
+static uint32_t ms_until(int64_t when, int64_t now)
+{
+	return (uint32_t)CLAMP(when - now, 0, (int64_t)TRACEGALE_ENGINE_IDLE - 1);
+}
+
+#if defined(CONFIG_TRACEGALE_NET_WAKE)
+/* Set when the network came up while Tracegale was waiting after a failure. */
+static atomic_t network_came_up;
+#endif
+
+/* One run of the engine, with engine_lock held: at most one attempt. */
+static uint32_t engine_step(void)
+{
+	load_once();
+	for (bool attempted = false;; attempted = true) {
+		if (!can_attempt()) {
+			status.state = TRACEGALE_STATE_UNPROVISIONED;
+			return TRACEGALE_ENGINE_IDLE;
+		}
+		int64_t now = k_uptime_get();
+		bool asked_now = atomic_get(&asked) != 0;
+
+#if defined(CONFIG_TRACEGALE_NET_WAKE)
+		if (!asked_now && atomic_clear(&network_came_up)) {
+			uint32_t delay = 0;
+
+			if (CONFIG_TRACEGALE_NET_WAKE_JITTER_S > 0) {
+				delay = sys_rand32_get() % (CONFIG_TRACEGALE_NET_WAKE_JITTER_S + 1U);
+				LOG_INF("Network is up, trying again in %u s", delay);
+			}
+			forced_at = now + delay * (int64_t)MSEC_PER_SEC;
+		}
+#endif
+		if (forced_at >= 0 && now >= forced_at) {
+			asked_now = true;
+		}
+		if (!asked_now && !atomic_get(&link_up)) {
+			/* Nothing is due while the application's link is down: tracegale_link_set(true) wakes the engine. */
+			status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
+			return forced_at >= 0 ? ms_until(forced_at, now) : TRACEGALE_ENGINE_IDLE;
+		}
+		if (!asked_now && now < due) {
+			if (status.state == TRACEGALE_STATE_WAITING_FOR_LINK) {
+				status.state = failures == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
+			}
+			return ms_until(forced_at >= 0 ? MIN(due, forced_at) : due, now);
+		}
+		if (attempted) {
+			/* Asked again during the attempt: one attempt per call, so the caller decides when the next runs. */
+			return 0;
+		}
+		atomic_clear(&asked);
+		forced_at = -1;
+		schedule_after(scheduled_attempt());
+	}
+}
+
+uint32_t tracegale_run_engine(void)
+{
+	/* Another context is running it, such as Tracegale's own thread: the wake handler says when to try again. */
+	if (k_mutex_lock(&engine_lock, K_NO_WAIT) != 0) {
+		return TRACEGALE_ENGINE_IDLE;
+	}
+	engine_used = true;
+	uint32_t wait = engine_step();
+
+	k_mutex_unlock(&engine_lock);
+	return wait;
+}
+
 void tg_core_wake(void)
 {
 	if (atomic_get(&link_up)) {
 		/* New provisioning is tried at once, but only on a link that's up. */
 		atomic_set(&asked, 1);
 	}
-	k_sem_give(&wake);
+	notify();
 }
 
 void tracegale_connect_now(void)
 {
 	atomic_set(&asked, 1);
-	k_sem_give(&wake);
+	notify();
 }
 
+#if defined(CONFIG_TRACEGALE_AUTOSTART)
 int tracegale_check_in(k_timeout_t timeout)
 {
 	k_timepoint_t until = sys_timepoint_calc(timeout);
@@ -510,24 +662,11 @@ void tracegale_link_set(bool up)
 	}
 #endif
 	if (atomic_set(&link_up, up) != up && up) {
-		/* The loop checks whether an attempt came due while the link was down. */
-		k_sem_give(&wake);
+		/* The engine checks whether an attempt came due while the link was down. */
+		notify();
 	}
 }
 #else
-/* Without Tracegale's thread, the application calls tracegale_check_in() whenever it wants an attempt. */
-static void load_once(void)
-{
-	static atomic_t loaded;
-
-	if (atomic_cas(&loaded, 0, 1)) {
-		tg_store_load();
-#if defined(CONFIG_TRACEGALE_ENROLL)
-		tg_enroll_load();
-#endif
-	}
-}
-
 #if defined(CONFIG_TRACEGALE_LOAD_AT_BOOT)
 /* Stored state is loaded before main(), so that a new image's trial starts at boot, not at the first check-in. */
 static int load_at_boot(void)
@@ -539,26 +678,23 @@ static int load_at_boot(void)
 SYS_INIT(load_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 #endif
 
-void tg_core_wake(void)
-{
-}
-
-void tracegale_connect_now(void)
-{
-	atomic_set(&asked, 1);
-}
-
 int tracegale_check_in(k_timeout_t timeout)
 {
-	ARG_UNUSED(timeout);
+	/* The timeout bounds the wait for another caller's attempt, which this one then follows. */
+	if (k_mutex_lock(&engine_lock, timeout) != 0) {
+		return -TRACEGALE_ERR_TIMEOUT;
+	}
 	load_once();
 	atomic_clear(&asked);
 	if (!can_attempt()) {
 		status.state = TRACEGALE_STATE_UNPROVISIONED;
+		k_mutex_unlock(&engine_lock);
 		return -TRACEGALE_ERR_NOT_PROVISIONED;
 	}
 	int rc = scheduled_attempt();
 
+	/* So that tracegale_run_engine(), if the application also calls it, schedules from this attempt. */
+	schedule_after(rc);
 #if defined(CONFIG_INIT_STACKS) && defined(CONFIG_THREAD_STACK_INFO)
 	size_t unused = 0;
 
@@ -569,6 +705,7 @@ int tracegale_check_in(k_timeout_t timeout)
 	if (!atomic_get(&link_up)) {
 		status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
 	}
+	k_mutex_unlock(&engine_lock);
 	return rc;
 }
 
@@ -579,18 +716,19 @@ void tracegale_link_set(bool up)
 		tg_ota_trial_start();
 	}
 #endif
-	atomic_set(&link_up, up);
+	bool was = atomic_set(&link_up, up);
+
 	if (status.state != TRACEGALE_STATE_UNPROVISIONED && status.state != TRACEGALE_STATE_CONNECTING) {
 		status.state = up ? (status.last_error == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF)
 				  : TRACEGALE_STATE_WAITING_FOR_LINK;
+	}
+	if (up && !was) {
+		notify();
 	}
 }
 #endif
 
 #if defined(CONFIG_TRACEGALE_NET_WAKE)
-/* Set when the network came up while Tracegale was waiting after a failure. */
-static atomic_t network_came_up;
-
 static void network_up(tg_net_event_t event, struct net_if *iface, void *info, size_t info_length, void *user_data)
 {
 	ARG_UNUSED(iface);
@@ -602,7 +740,7 @@ static void network_up(tg_net_event_t event, struct net_if *iface, void *info, s
 	 */
 	if (event == NET_EVENT_L4_CONNECTED && status.state == TRACEGALE_STATE_BACKING_OFF) {
 		atomic_set(&network_came_up, 1);
-		k_sem_give(&wake);
+		notify();
 	}
 }
 
@@ -610,79 +748,16 @@ NET_MGMT_REGISTER_EVENT_HANDLER(tracegale_network_up, NET_EVENT_L4_CONNECTED, ne
 #endif
 
 #if defined(CONFIG_TRACEGALE_AUTOSTART)
-/* Waits until the time, or until something wakes the loop. */
-static void wait_until(int64_t due)
-{
-	int64_t left = due - k_uptime_get();
-
-	status.next_attempt_s = (uint32_t)DIV_ROUND_UP(MAX(left, 0), MSEC_PER_SEC);
-	(void)k_sem_take(&wake, K_MSEC(MAX(left, 0)));
-	status.next_attempt_s = 0;
-}
-
+/* Tracegale's own thread: the engine, then a wait for as long as it says, or until something wakes it. */
 static void run(void *a, void *b, void *c)
 {
-	uint32_t failures = 0;
-	/* When the next scheduled attempt is due, in uptime milliseconds: at once after boot. */
-	int64_t due = 0;
-
 	ARG_UNUSED(a);
 	ARG_UNUSED(b);
 	ARG_UNUSED(c);
-	tg_store_load();
-#if defined(CONFIG_TRACEGALE_ENROLL)
-	tg_enroll_load();
-#endif
 	for (;;) {
-		if (!can_attempt()) {
-			status.state = TRACEGALE_STATE_UNPROVISIONED;
-			(void)k_sem_take(&wake, K_FOREVER);
-			continue;
-		}
-		bool now = atomic_clear(&asked);
+		uint32_t wait = tracegale_run_engine();
 
-#if defined(CONFIG_TRACEGALE_NET_WAKE)
-		if (!now && atomic_clear(&network_came_up)) {
-			if (CONFIG_TRACEGALE_NET_WAKE_JITTER_S > 0) {
-				uint32_t delay = sys_rand32_get() % (CONFIG_TRACEGALE_NET_WAKE_JITTER_S + 1U);
-
-				LOG_INF("Network is up, trying again in %u s", delay);
-				status.next_attempt_s = delay;
-				k_sleep(K_SECONDS(delay));
-				status.next_attempt_s = 0;
-			}
-			now = true;
-		}
-#endif
-		if (!now && !atomic_get(&link_up)) {
-			/* Nothing is due while the application's link is down: it wakes this loop when the link is back. */
-			status.state = TRACEGALE_STATE_WAITING_FOR_LINK;
-			(void)k_sem_take(&wake, K_FOREVER);
-			continue;
-		}
-		if (!now && k_uptime_get() < due) {
-			if (status.state == TRACEGALE_STATE_WAITING_FOR_LINK) {
-				status.state = failures == 0 ? TRACEGALE_STATE_IDLE : TRACEGALE_STATE_BACKING_OFF;
-			}
-			wait_until(due);
-			continue;
-		}
-		int rc = scheduled_attempt();
-
-		if (rc == 0) {
-			failures = 0;
-			due = k_uptime_get() + CONFIG_TRACEGALE_CHECKIN_INTERVAL_S * (int64_t)MSEC_PER_SEC;
-		} else if (rc == -TRACEGALE_ERR_WAITING_FOR_APPROVAL) {
-			/* Not a failure: a person has to act. The server says when to ask again, with jitter, as for a backoff. */
-			uint32_t wait = CLAMP(enroll_retry_s, 10U, 3600U);
-
-			uint32_t jittered = (wait * 3) / 4 + sys_rand32_get() % (wait / 2 + 1);
-
-			due = k_uptime_get() + jittered * (int64_t)MSEC_PER_SEC;
-		} else {
-			failures++;
-			due = k_uptime_get() + tg_core_backoff_s(failures, sys_rand32_get()) * (int64_t)MSEC_PER_SEC;
-		}
+		(void)k_sem_take(&wake, wait == TRACEGALE_ENGINE_IDLE ? K_FOREVER : K_MSEC(wait));
 	}
 }
 

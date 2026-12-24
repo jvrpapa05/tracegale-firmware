@@ -236,6 +236,10 @@ class QemuDevice(Device):
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
         self.output = ""
         self.expect("uart:~$", 30)
+        # The emulated UART drops what arrives straight after it starts, as after a reset below: on v4.3 it lost the first
+        # command (2026-12-24).
+        time.sleep(1)
+        self.command("")
 
 
 def run_qemu(elf):

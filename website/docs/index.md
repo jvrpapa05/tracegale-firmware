@@ -1,6 +1,6 @@
 ---
 icon: lucide/house
-description: Crash reports, updates, metrics and logs for Zephyr devices, on your own server.
+description: "Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs."
 hide:
   - navigation
   - toc
@@ -11,9 +11,9 @@ hide:
 <div class="hero" markdown>
 <div markdown>
 
-<p class="hero-lead">Crash reports, firmware updates, metrics and logs for your Zephyr devices, on a server you run yourself.</p>
+<p class="hero-lead">Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs.</p>
 
-One line in your firmware turns it on:
+Firmware and server. One line of Kconfig turns it on; updates install through MCUboot.
 
 ``` ini title="prj.conf"
 CONFIG_TRACEGALE=y
@@ -83,8 +83,8 @@ CONFIG_TRACEGALE=y
 
 | Works with | |
 |---|---|
-| **Zephyr** | v4.5, v4.4 and v3.7 LTS |
-| **nRF Connect SDK** | v3.4, v3.3 and v2.9 |
+| **Zephyr** | v4.5, v4.4, v4.3, v4.2, v4.1 and v3.7 LTS |
+| **nRF Connect SDK** | v3.4, v3.3, v3.1, v3.0 and v2.9 |
 | **Links** | Ethernet, Wi-Fi and cellular, over HTTPS or MQTT |
 
 ??? info "Licences"

@@ -4,6 +4,49 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.25 (2026-12-24)
+
+What to do to move from rc.24: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **`tracegale_run_engine()`: Tracegale's schedule, run from your own loop.** It makes a check-in when one is due and returns
+  the milliseconds until it should be called again. It keeps the same schedule as Tracegale's own thread: the interval,
+  backoff with jitter after failures, and nothing while the link is down. `tracegale_set_wake_handler()` names a function
+  Tracegale calls when it should run sooner, such as after `tracegale_connect_now()` or when the link comes up. Tracegale's own
+  thread is now a loop around the same call. In this release the check-in still runs inside the call.
+- **Tidier Kconfig.** In `menuconfig`, Tracegale's first page went from 39 entries to 15: three menus (Check-ins, Server and
+  connection, Enrollment on first boot), and every feature's settings under its switch. The stack size and priority of
+  Tracegale's thread appear only with the thread. `CONFIG_TRACEGALE_METRICS_CPU` and `CONFIG_TRACEGALE_METRICS_NET` are
+  removed: those metrics are reported whenever the application keeps the statistics.
+- **Checked on more versions:** Zephyr v4.1, v4.2 and v4.3, and the nRF Connect SDK v3.0 and v3.1, beside the six before.
+  Each of the eleven now gets the unit tests and the end-to-end tests on the simulator before each release, and Zephyr v4.1
+  and later also the emulated 64 KB Arm board. Zephyr v4.0 isn't checked.
+- `CONFIG_TRACEGALE_NET_WAKE` also works without Tracegale's thread, calling the wake handler when the network comes back.
+- `tracegale_check_in()` without Tracegale's thread now keeps to its timeout while another call's check-in is under way.
+- The build warns when Mbed TLS 3, in Zephyr v3.7 and v4.1 to v4.3, has its own heap set under 14,000 bytes. Tests found
+  every handshake failed with 12,000 there, while Mbed TLS 4 works in 12,000.
+- One description everywhere: open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air
+  updates, metrics and logs. It's on the server's sign-in and setup pages too.
+- **A server started from a copy of the repository moves to one-click updates** with `./install.sh --move <its server folder>`,
+  run in an unpacked release bundle. It checks the release suits the database, fetches the images first, takes a backup, keeps
+  every device, account and setting, and starts the old server again if the release doesn't start. The server guide explains
+  installing from a bundle, under Upgrade.
+- **The project switcher switches as soon as you choose a project,** without the Switch button. With the keyboard, arrow
+  keys move through the list and Enter switches, so moving through it never jumps to another project by surprise.
+- **Keep me signed in:** a tick box on the sign-in page keeps that browser signed in for 30 days, rather than 12 hours. It
+  counts for single sign-on too. Logging out, changing the password and disabling the account still end it at once, and the
+  Account page can log out every other browser.
+- **Plainer pages:** a record's facts are labelled fields, not words in a sentence. A rollout's page lists its hardware,
+  cohort and share as fields, where its subtitle wrote them into one sentence in three styles. The same goes for new devices,
+  deploy tokens, metrics, projects and the delete and revoke pages. Callout headings sit on their own line.
+- **Delete a revoked enrollment key:** an administrator can now take a revoked key off the list, from its page or with
+  `DELETE /api/v1/enrollment-keys/<id>`. Devices it enrolled keep working, and the audit log keeps its history.
+- Test stacks build their images under their own tags (`TRACEGALE_IMAGE_TAG`), so testing on the machine that runs a server
+  from a copy of the repository never retags the images that server runs.
+- `install.sh` keeps the server folder's `.env` readable only by its owner. It used to leave it readable by everyone on the
+  machine after it set a value. It holds no secrets, but it should stay private.
+- Right after a one-click update, while the updater replaces itself, the Server page says the updater isn't answering and
+  that the page comes back by itself. It used to say, for those few seconds, that the server was built from source.
+
 ## 1.0.0-rc.24 (2026-12-24)
 
 What to do to move from rc.23: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

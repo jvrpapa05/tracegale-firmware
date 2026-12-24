@@ -15,7 +15,7 @@
 #if defined(CONFIG_TRACEGALE_METRICS_HEAP)
 #include <zephyr/sys/sys_heap.h>
 #endif
-#if defined(CONFIG_TRACEGALE_METRICS_NET)
+#if defined(CONFIG_NET_STATISTICS_USER_API)
 #include <zephyr/net/net_mgmt.h>
 #include <zephyr/net/net_stats.h>
 #endif
@@ -118,7 +118,7 @@ static void add(struct tg_metrics_system *out, uint8_t key, uint32_t value)
 	out->count++;
 }
 
-#if defined(CONFIG_TRACEGALE_METRICS_NET)
+#if defined(CONFIG_NET_STATISTICS_USER_API)
 /* The change in a counter of Zephyr's that's 32 bits wide on some versions, where it wraps, and 64 on others. */
 static uint32_t since(uint64_t now, uint64_t before, size_t width)
 {
@@ -165,7 +165,7 @@ static void measure(struct tg_metrics_system *out, struct base *now)
 		add(out, TG_SYS_STACK_LOW, low);
 	}
 #endif
-#if defined(CONFIG_TRACEGALE_METRICS_CPU)
+#if defined(CONFIG_SCHED_THREAD_USAGE_ALL)
 	k_thread_runtime_stats_t cpu;
 
 	if (k_thread_runtime_stats_all_get(&cpu) == 0) {
@@ -185,7 +185,7 @@ static void measure(struct tg_metrics_system *out, struct base *now)
 		}
 	}
 #endif
-#if defined(CONFIG_TRACEGALE_METRICS_NET)
+#if defined(CONFIG_NET_STATISTICS_USER_API)
 	struct net_stats_bytes bytes;
 
 	if (net_mgmt(NET_REQUEST_STATS_GET_BYTES, NULL, &bytes, sizeof(bytes)) == 0) {

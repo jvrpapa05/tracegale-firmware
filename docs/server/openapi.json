@@ -1576,6 +1576,58 @@
     }
    }
   },
+  "/api/v1/enrollment-keys/{id}": {
+   "delete": {
+    "tags": [
+     "Enrollment keys"
+    ],
+    "summary": "Delete a revoked enrollment key",
+    "operationId": "deleteARevokedEnrollmentKey",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Revoke it first",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    },
+    "description": "Only a revoked key can be deleted. Devices it enrolled keep working; they no longer name it in `enroll_key`."
+   }
+  },
   "/api/v1/enrollment-keys/{id}/revoke": {
    "post": {
     "tags": [

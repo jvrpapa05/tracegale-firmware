@@ -84,9 +84,9 @@ ZTEST(metrics, test_a_report_follows_each_check_in)
 	zassert_equal(report->has[TG_SYS_HEAP_FREE], HAVE_HEAP);
 	zassert_equal(report->has[TG_SYS_HEAP_LOW], HAVE_HEAP);
 	zassert_equal(report->has[TG_SYS_STACK_LOW], IS_ENABLED(CONFIG_TRACEGALE_METRICS_STACK));
-	zassert_equal(report->has[TG_SYS_CPU_LOAD], IS_ENABLED(CONFIG_TRACEGALE_METRICS_CPU));
-	zassert_equal(report->has[TG_SYS_NET_SENT], IS_ENABLED(CONFIG_TRACEGALE_METRICS_NET));
-	zassert_equal(report->has[TG_SYS_NET_RECEIVED], IS_ENABLED(CONFIG_TRACEGALE_METRICS_NET));
+	zassert_equal(report->has[TG_SYS_CPU_LOAD], IS_ENABLED(CONFIG_SCHED_THREAD_USAGE_ALL));
+	zassert_equal(report->has[TG_SYS_NET_SENT], IS_ENABLED(CONFIG_NET_STATISTICS_USER_API));
+	zassert_equal(report->has[TG_SYS_NET_RECEIVED], IS_ENABLED(CONFIG_NET_STATISTICS_USER_API));
 	if (IS_ENABLED(CONFIG_TRACEGALE_METRICS_STACK)) {
 		zassert_true(report->system[TG_SYS_STACK_LOW] > 0 && report->system[TG_SYS_STACK_LOW] < 1024 * 1024,
 			     "stack_low is %u", report->system[TG_SYS_STACK_LOW]);

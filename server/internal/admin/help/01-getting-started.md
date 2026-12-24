@@ -47,7 +47,7 @@ disk nearly full or no backup in two days. Nobody else sees it.
 
 | Installed | To update |
 |---|---|
-| From a copy of the source | `./upgrade.sh <version> <backup folder>` on the server, as the page says. It backs up first |
+| From a copy of the source | `./upgrade.sh <version> <backup folder>` on the server, as the page says. It backs up first. To update with one click instead, move it to a bundle install once with `./install.sh --move`: the server guide, "Move to one-click updates" |
 | From a release bundle | **Check now**, then **Update now**. It backs up first, shows each step, and goes back by itself if the new version doesn't start |
 
 Only server administrators see this page, and every update is in the audit log.

@@ -38,6 +38,20 @@ if(CONFIG_TRACEGALE)
       "connection would fail. Set CONFIG_MBEDTLS_HEAP_SIZE=16384, or CONFIG_MBEDTLS_ENABLE_HEAP=n if your application "
       "already gives Mbed TLS the C library's heap.")
   endif()
+  # Mbed TLS 3.6 (Zephyr v3.7 and v4.1 to v4.3) needs more for the handshake itself. On 2026-12-24, with a P-256 key and
+  # Zephyr's default record sizes, a 12,000-byte heap loaded the credentials and then failed every handshake, and 14,000
+  # worked; Mbed TLS 4 worked in 12,000. Smaller TLS records need less, so this only warns.
+  if(CONFIG_TRACEGALE_TLS AND NOT CONFIG_TRACEGALE_MODEM_SOCKETS AND CONFIG_MBEDTLS_ENABLE_HEAP
+     AND CONFIG_MBEDTLS_HEAP_SIZE LESS 14000 AND EXISTS "${ZEPHYR_MBEDTLS_MODULE_DIR}/include/mbedtls/build_info.h")
+    file(STRINGS "${ZEPHYR_MBEDTLS_MODULE_DIR}/include/mbedtls/build_info.h" tg_mbedtls_major
+         REGEX "^#define MBEDTLS_VERSION_MAJOR +3$")
+    if(tg_mbedtls_major)
+      message(WARNING
+        "Tracegale: Mbed TLS's heap is ${CONFIG_MBEDTLS_HEAP_SIZE} bytes. Mbed TLS 3 needed about 14,000 for a TLS handshake "
+        "in Tracegale's tests, and with less every connection may fail with a TLS error. Set CONFIG_MBEDTLS_HEAP_SIZE=16384 "
+        "unless your application makes TLS records smaller.")
+    endif()
+  endif()
   # The key pair is made with Mbed TLS, or its PSA Crypto, whose headers come with its library target. Linked by name: the
   # Mbed TLS module defines the target after this one is read. The nRF Connect SDK's security library
   # puts its headers on the global include path itself.
@@ -50,6 +64,14 @@ if(CONFIG_TRACEGALE)
   endif()
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_MQTT_CLIENT_OWN src/transport_mqtt.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_MQTT_CLIENT_ZEPHYR src/transport_mqtt_zephyr.c)
+  # mqtt_disconnect() took MQTT 5.0's parameters in Zephyr v4.2, and earlier in SDKs built on Zephyr, whose version numbers
+  # can't tell, so its header says which.
+  if(CONFIG_TRACEGALE_MQTT_CLIENT_ZEPHYR)
+    file(STRINGS ${ZEPHYR_BASE}/include/zephyr/net/mqtt.h tg_mqtt_disconnect_param REGEX "struct mqtt_disconnect_param")
+    if(tg_mqtt_disconnect_param)
+      zephyr_library_compile_definitions(TG_MQTT_DISCONNECT_PARAM)
+    endif()
+  endif()
   # Zephyr's MQTT library opens its own TLS connection.
   if(CONFIG_TRACEGALE_TRANSPORT_HTTPS OR CONFIG_TRACEGALE_MQTT_CLIENT_OWN)
     zephyr_library_sources(src/tls_socket.c)

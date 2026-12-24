@@ -89,6 +89,7 @@ The answer has the key's `id`, its `token` and its `build_file`. The server neve
 |---|---|
 | `GET /api/v1/enrollment-keys` | List the keys |
 | `POST /api/v1/enrollment-keys/<id>/revoke` | Stop a key at once. Devices it enrolled keep working |
+| `DELETE /api/v1/enrollment-keys/<id>` | Delete a revoked key (administrators). Devices it enrolled keep working |
 | `POST /api/v1/devices/<id>/approve`, or `/decline` | Decide about a device that waits for approval |
 
 #### One device
@@ -155,7 +156,7 @@ ones included, so a mistake can't take a fleet with it. An organization keeps at
 | Passwords | At least 12 characters, stored with Argon2id |
 | Wrong passwords | After 10, the account waits 15 minutes |
 | Logins | 10 a minute from each address |
-| Sessions | 12 hours |
+| Sessions | 12 hours, or 30 days with **Keep me signed in** ticked |
 
 A request that a role doesn't allow gets 403, and the log says `refused by role`. The last active server administrator can't be
 disabled.
@@ -210,7 +211,7 @@ services:
 |---|---|
 | **The first sign-on** | Makes an account without a password, named after the person's username or email. It's linked to the provider's unchanging ID for them, never to an email address |
 | **Every sign-on** | Sets the role from the groups. An administrator's change lasts until the next one. The last active administrator keeps the role |
-| **Someone leaves** | Take them out of the groups. To stop them at once, disable the account too: an open session lasts up to 12 hours |
+| **Someone leaves** | Take them out of the groups. To stop them at once, disable the account too: an open session lasts up to 30 days |
 | **The provider is down** | The button says so. The server still starts |
 
 It uses the authorization code flow with PKCE, a state and a nonce, and checks the ID token's signature, issuer, audience and expiry.
@@ -547,6 +548,40 @@ from the version before.
 > [!CAUTION]
 > **Never run `docker compose down -v` on a real install.** It deletes the database and the CA keys. Without a backup, every device would
 > have to be provisioned again.
+
+### With one click
+
+A server installed from a release's bundle updates from its **Server** page: **Check now**, then **Update now**. It takes a backup
+first, shows each step, and goes back to the old version by itself if the new one doesn't start. Only server administrators see the
+page, and every update is in the audit log.
+
+To install from a bundle, take it out of the release's image and run `install.sh` in its folder:
+
+```sh
+mkdir tracegale && cd tracegale
+id=$(docker create ghcr.io/jvrpapa05/tracegale-release:<version>)
+docker cp "$id":/release - | tar -x && docker rm "$id"
+tar -xzf release/bundle.tar.gz && rm -r release
+./install.sh <name devices connect to> /var/backups/tracegale
+```
+
+### Move to one-click updates
+
+A server started from a copy of the repository moves to a bundle install with its data and settings. Unpack the bundle of the
+version it runs, or a newer one, into an empty folder as above, then, in place of `install.sh`'s usual arguments:
+
+```sh
+./install.sh --move /path/to/the/copy/server /var/backups/tracegale
+```
+
+It checks that the release can run on this database, fetches its images while the old server runs, takes a backup, copies the
+old server's `.env`, and starts the release in its place, on the same data. The server is down only while its containers restart.
+If the release doesn't start, the old server starts again.
+
+> [!WARNING]
+> **Afterwards, never run `docker compose` in the old folder.** It's the same Compose project, so `up` would bring back the old
+> version and `down -v` would delete the server's data. Point anything that used it, such as a backup job, at the new folder, and
+> delete the old one once you've checked the server.
 
 <details>
 <summary>How do I go back to an older version?</summary>

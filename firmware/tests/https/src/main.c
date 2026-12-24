@@ -16,7 +16,7 @@
 
 #include "compat.h"
 
-#if KERNEL_VERSION_MAJOR < 4
+#if KERNEL_VERSION_NUMBER < ZEPHYR_VERSION(4, 3, 99)
 #define TEST_AF_UNIX AF_UNIX
 #else
 #define TEST_AF_UNIX NET_AF_UNIX

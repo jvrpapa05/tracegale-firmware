@@ -125,10 +125,11 @@ west twister \
   --outdir "$out/twister"
 
 # A device with its own connection, provisioned at runtime, against a real TLS server.
-case "$tag" in
-  v3.*) sim_overlay=overlay-sim-v3.conf ;;
-  *) sim_overlay=overlay-sim.conf ;;
-esac
+# The simulator's options were renamed in Zephyr v4.2; before that, the older names. Found on v4.1 on 2026-12-24.
+sim_overlay=overlay-sim.conf
+if [ ! -f "$ZEPHYR_BASE/drivers/ethernet/Kconfig.native_tap" ]; then
+  sim_overlay=overlay-sim-v3.conf
+fi
 west build -p always --no-sysbuild -b native_sim -d "$out/e2e" "$repo/firmware/samples/connect" -- \
   -DEXTRA_CONF_FILE="$sim_overlay"
 python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e/zephyr/zephyr.exe"
@@ -166,8 +167,15 @@ grep -q '^CONFIG_TRACEGALE_MQTT_CLIENT_ZEPHYR=y' "$out/e2e-mqtt-zephyr/zephyr/.c
 case "$tag" in
   v3.*) ;;
   *)
+    # Mbed TLS 3.6, in Zephyr v4.1 to v4.3, needs a bigger heap for the handshake than Mbed TLS 4 from v4.4. Measured on
+    # 2026-12-24: 12,000 bytes failed the handshake on v4.1 and v4.3, and 14,000 passed on v4.1, v4.2 and v4.3. Giving
+    # every version 14,000 would leave no room on v4.5.
+    qemu_heap=()
+    if grep -qs '^#define MBEDTLS_VERSION_MAJOR  *3$' "$workspace/modules/crypto/mbedtls/include/mbedtls/build_info.h"; then
+      qemu_heap=(-DCONFIG_MBEDTLS_HEAP_SIZE=14000)
+    fi
     west build -p always --no-sysbuild -b qemu_cortex_m3 -d "$out/e2e-qemu" "$repo/firmware/samples/connect" -- \
-      -DEXTRA_CONF_FILE=overlay-qemu.conf
+      -DEXTRA_CONF_FILE=overlay-qemu.conf "${qemu_heap[@]}"
     python3 "$repo/firmware/tests/e2e/run_e2e.py" --qemu "$out/e2e-qemu/zephyr/zephyr.elf"
     ;;
 esac

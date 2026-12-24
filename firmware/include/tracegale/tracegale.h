@@ -315,6 +315,40 @@ void tracegale_link_set(bool up);
  */
 void tracegale_mute(int priority);
 
+/** What tracegale_run_engine() returns when nothing is due until the wake handler is called. */
+#define TRACEGALE_ENGINE_IDLE UINT32_MAX
+
+/**
+ * @brief Do what Tracegale has due, and say when to call again.
+ *
+ * Call it from your own loop, with CONFIG_TRACEGALE_AUTOSTART=n, then wait for as long as it returns or until your wake handler
+ * is called, whichever is first:
+ *
+ * @code
+ * uint32_t wait = tracegale_run_engine();
+ * k_sem_take(&wake, wait == TRACEGALE_ENGINE_IDLE ? K_FOREVER : K_MSEC(wait));
+ * @endcode
+ *
+ * It keeps the schedule that Tracegale's own thread keeps: a check-in at start-up and every CONFIG_TRACEGALE_CHECKIN_INTERVAL_S,
+ * sooner after tracegale_connect_now(), backing off after failures, and nothing while the link is down. It makes at most one
+ * attempt per call. In this release an attempt runs inside the call, which returns when it ends: usually seconds, and minutes
+ * while an update downloads (CONFIG_TRACEGALE_OTA_BYTES_PER_CHECK_IN limits that). Call it from one thread; with
+ * CONFIG_TRACEGALE_AUTOSTART, Tracegale's own thread calls it, and another caller gets TRACEGALE_ENGINE_IDLE.
+ *
+ * @return Milliseconds until it should be called again: 0 for at once, or TRACEGALE_ENGINE_IDLE when nothing is due until the
+ * wake handler is called.
+ */
+uint32_t tracegale_run_engine(void);
+
+/**
+ * @brief Set the function Tracegale calls when tracegale_run_engine() should run sooner than it said.
+ *
+ * Called when the application asks for a check-in, the link comes up, new credentials are provisioned or the network comes back
+ * after a failure. It may be called from any thread or from an interrupt, so it should only signal your loop, for example with
+ * k_sem_give(), and never call tracegale_run_engine() itself. NULL removes it.
+ */
+void tracegale_set_wake_handler(void (*handler)(void *context), void *context);
+
 /** @brief Get the current state, for debugging or display. */
 void tracegale_get_status(struct tracegale_status *status);
 

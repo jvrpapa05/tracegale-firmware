@@ -1,0 +1,314 @@
+== Firmware: Zephyr ncs-v3.0.2
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 97.80 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 929 platforms (0.22%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr ncs-v3.1.1
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 114.08 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 1106 platforms (0.18%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr v4.1.0
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 143.88 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 948 platforms (0.32%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  RAM:       63032 B        64 KB     96.18%
+  PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 2024 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS a crash survives the restart and arrives complete: 1534 bytes, flags 1, with the build ID it crashed in. Stack left after sending it: 2024 bytes
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr v4.2.2
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 144.76 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 1115 platforms (0.27%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  RAM:       63528 B        64 KB     96.94%
+  PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 2024 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS a crash survives the restart and arrives complete: 630 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 2024 bytes
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr v4.3.2
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 142.74 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 1259 platforms (0.24%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  RAM:       64064 B        64 KB     97.75%
+  PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 2080 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS a crash survives the restart and arrives complete: 630 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 2092 bytes
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr ncs-v2.9.3
+  INFO    - 33 of 66 test configurations passed (100.00%), 0 failed, 0 errored, 33 skipped with 0 warnings in 83.30 seconds
+  INFO    - In total 314 test cases were executed, 1440 skipped on 2 out of total 3 platforms (66.67%)
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr ncs-v3.3.5
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 124.92 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 1386 platforms (0.14%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr ncs-v3.4.2
+  INFO    - 40 of 42 executed test configurations passed (95.24%), 2 built (not run), 0 failed, 0 errored, with no warnings in 134.89 seconds.
+  INFO    - 646 of 646 executed test cases passed (100.00%) on 2 out of total 1514 platforms (0.13%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840.
+  Sysbuild check passed for nrf54l15dk/nrf54l15/cpuapp.
+  Sysbuild check passed for nrf9151dk/nrf9151/ns.
+== Firmware: Zephyr v3.7.2
+  INFO    - 52 of 99 test configurations passed (100.00%), 0 failed, 0 errored, 47 skipped with 0 warnings in 105.64 seconds
+  INFO    - In total 766 test cases were executed, 1600 skipped on 3 out of total 7 platforms (42.86%)
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr v4.4.2
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 179.06 seconds.
+  INFO    - 766 of 766 executed test cases passed (100.00%) on 3 out of total 1473 platforms (0.20%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  RAM:       63328 B        64 KB     96.63%
+  PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 1760 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS a crash survives the restart and arrives complete: 646 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 1632 bytes
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+== Firmware: Zephyr v4.5.0
+  INFO    - 50 of 52 executed test configurations passed (96.15%), 2 built (not run), 0 failed, 0 errored, with no warnings in 206.60 seconds.
+  INFO    - 767 of 767 executed test cases passed (100.00%) on 3 out of total 1784 platforms (0.17%).
+  PASS a new device waits to be provisioned, and doesn't connect
+  PASS commit refuses a credential that TLS can't load, and says which
+  PASS with no server, it reports a connection error and backs off
+  PASS once the server is up, it connects using runtime credentials, and the strict server accepts it
+  PASS it sends the server's name at the start of TLS (SNI), so a proxy routing by name can route it
+  PASS status doesn't show the private key
+  PASS after a restart, it reconnects from stored credentials, with nothing sent again
+  PASS a server with the wrong certificate gets a TLS error, and no messages
+  PASS erase forgets everything, including after a restart
+  All 9 end-to-end checks passed.
+  RAM:         63 KB        64 KB     98.44%
+  PASS Zephyr's own TCP stack on Arm Cortex-M3 with 64 KB of RAM connects. Stack left: 1768 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS a crash survives the restart and arrives complete: 654 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 1624 bytes
+  Sysbuild check passed for nrf52840dk/nrf52840 (MCUboot expected: yes).
+  Sysbuild check passed for qemu_cortex_m3 (MCUboot expected: no).
+  Sysbuild check passed for native_sim (MCUboot expected: no).
+  Sysbuild check passed for nrf52840dongle/nrf52840 (MCUboot expected: no).
+  PASS Zephyr's own TCP stack on RISC-V connects. Stack left: 3724 bytes
+  PASS the device reports the build ID that its ELF file has
+  PASS the log records from just before the crash are still waiting after the restart
+  PASS a crash survives the restart and arrives complete: 990 bytes, flags 0, with the build ID it crashed in. Stack left after sending it: 3540 bytes
+== The update test: offset, with MCUboot's swap using offset
+== The update test: move, with MCUboot's swap using move
+== The MCP server for AI agents (tools/mcp)
+  ok  	tools/mcp	1.240s
+== Server: tests against a real database
+  ok  	server/cmd/tracegale	0.058s
+  ok  	server/internal/admin	11.548s
+  ok  	server/internal/auth	0.146s
+  ok  	server/internal/bridge	0.005s
+  ok  	server/internal/crash	0.004s
+  ok  	server/internal/decoder	2.035s
+  ok  	server/internal/device	0.161s
+  ok  	server/internal/image	0.067s
+  ok  	server/internal/live	0.153s
+  ok  	server/internal/monitor	0.002s
+  ok  	server/internal/pki	0.012s
+  ok  	server/internal/release	0.006s
+  ok  	server/internal/revocation	0.009s
+  ok  	server/internal/store	32.371s
+  ok  	server/internal/updater	0.066s
+  ok  	server/internal/version	0.002s
+  ok  	server/internal/wire	0.003s
+== Server: short fuzz run
+  ok  	server/internal/wire	10.144s
+  ok  	server/internal/device	11.060s
+  ok  	server/internal/device	11.045s
+  ok  	server/internal/crash	10.117s
+  ok  	server/internal/image	11.087s
+== Server: the whole stack, with real firmware
+  PASS docker compose up works from nothing, with no secrets to prepare
+  PASS TRACEGALE_NGINX_WORKERS sets how many nginx workers run
+  PASS first-time setup needs a code from the server, then gives an account and an API token
+  PASS server-ca prints the CA that verifies the admin side, for tools such as curl
+  PASS the admin API refuses a missing or wrong token
+  PASS a client can't fake its address with X-Forwarded-For unless a trusted proxy is configured
+  PASS a customer portal signs up a customer with the commands in the API reference, and asking twice makes nothing twice
+  PASS a service token can't read a fleet, the audit log or the accounts, or change a server administrator
+  PASS a project or an organization with a device can't be deleted, and an empty one goes with all it held
+  PASS a revoked service token stops at once, and all it did is in the audit log under its name
+  PASS a new device is registered and offline, and its key appears only in the creation reply
+  PASS the real firmware connects, and the device appears online with its reported details
+  PASS one message ID traces from the device's status to the server's log and registry
+  PASS the firmware reports its metrics with each check-in, for the device and the fleet, with nothing turned on by hand
+  PASS the firmware's log records arrive with its check-ins, placed in time, once each, and can be searched
+  PASS over MQTT with Tracegale's own client, the real firmware checks in through the broker, and one message ID still traces it
+  PASS metrics and logs arrive over MQTT with Tracegale's own client as they do over HTTPS
+  PASS over MQTT with Tracegale's own client, a device can't publish to another device's topic
+  PASS a revoked device is refused over MQTT with Tracegale's own client too
+  PASS the broker refuses a revoked device's certificate at the handshake (Tracegale's own client): Error: The connection was lost.
+  PASS over MQTT with Tracegale's own client, a 1564-byte image downloads whole and in order with several requests in flight, in 0.5 s, and the rollout shows it downloaded
+  PASS over MQTT with Zephyr's MQTT library, the real firmware checks in through the broker, and one message ID still traces it
+  PASS metrics and logs arrive over MQTT with Zephyr's MQTT library as they do over HTTPS
+  PASS over MQTT with Zephyr's MQTT library, a device can't publish to another device's topic
+  PASS a revoked device is refused over MQTT with Zephyr's MQTT library too
+  PASS the broker refuses a revoked device's certificate at the handshake (Zephyr's MQTT library): Error: The connection was lost.
+  PASS over MQTT with Zephyr's MQTT library, a 1564-byte image downloads whole and in order with several requests in flight, in 0.5 s, and the rollout shows it downloaded
+  PASS a CI workflow's deploy step, with a deploy token, uploads a build and its ELF file, marked as from CI, and rolls it out to its cohort only; a real device downloads it over MQTT in 0.5 s; a re-run changes nothing; the status s
+  PASS a device built with an enrollment key enrolls on first boot, with its own key, and checks in, with no command typed
+  PASS a known device asking with a new key, after an erase, waits for approval, then keeps its identity
+  PASS over MQTT, a token typed into the shell enrolls a device that waits for approval, and once approved it checks in
+  PASS a deleted device is refused, and can't enroll again even after an erase, until an administrator allows it; it's then a new device
+  PASS a revoked enrollment key enrolls nothing more, while the devices it enrolled keep working
+  PASS every enrollment, approval and key change is in the audit log
+  PASS the specification's test server enrolls real firmware after an approval, and the device then checks in as itself
+  PASS the server's own measurements, for Prometheus, count every device message and need a server administrator's token
+  PASS an AI agent, through the MCP server, adds a device without seeing its key and reads the fleet, over the server's own TLS
+  PASS a connection with no device certificate is refused
+  PASS a certificate from another CA is refused, even naming a real device
+  PASS a device can't pose as another by sending the identity header
+  PASS malformed messages and unknown types get the documented errors
+  PASS nginx and the broker can't see the CA keys, the sockets are closed to others, and the database isn't published
+  PASS the web view needs a login, and shows the overview and the device online
+  PASS devices added through the API and logins through the web view are in the audit log, with who and from where
+  PASS a crash from real firmware survives the restart, arrives with its build ID, and waits for its symbol file
+  PASS a 3936 KB ELF file uploads through the web view's form and nginx, with no command line
+  PASS uploading the symbol file decodes it into a backtrace of 10 frames, with functions, files and lines
+  PASS the same crash again joins the same issue
+  PASS a different crash becomes a different issue, and a stopped decoder only delays decoding
+  PASS a call through a null pointer is shown as one, with its caller
+  PASS an upload resumes after a server restart, and an issue counts each device
+  PASS a register with its top bit set keeps its 32 bits
+  PASS junk and broken dumps are kept but not decoded, oversized ones are refused, and the decoder stays up
+  PASS the decoder has no network, no capability but changing users, a read-only root, limits, and only the symbol files and its socket
+  PASS GDB runs as a user of its own that can write nowhere and can't reach the decoder, and nothing a dump starts outlives it
+  PASS the web view lists the issues, and shows a crash's backtrace
+  PASS a symbol file deleted in the web view leaves the server's disk, decoded crashes keep their backtraces, and it uploads again
+  PASS with no rollout, a device is told nothing is waiting
+  PASS an upload that isn't an image, isn't signed, or is signed with a published development key is refused
+  PASS once a signing key is registered, only an image it signed is accepted
+  PASS a rollout reaches only the devices in its cohort, with the hardware it's for
+  PASS a device the rollout doesn't reach can't download its image
+  PASS a paused rollout stops a download in the middle, and a resumed one lets it continue to the same bytes
+  PASS the device's result shows on the rollout, and the device isn't offered the image again
+  PASS a device that went back to its old firmware three times isn't offered the image a fourth time
+  PASS an ended rollout gives out nothing more and can't be started again
+  PASS after a full restart, the registry, keys, accounts and releases survive, and the device reconnects by itself
+  PASS a revoked device is refused at its next message, and shows as not online
+  PASS with the database down, devices are told server_busy, and it recovers by itself
+  All 69 server end-to-end checks passed.
+== Server: back up, lose the host, restore
+  PASS backup.sh writes a backup while the server runs, encrypted to a public key, with a plain manifest, and records it for the overview and Prometheus
+  PASS a backup without a recipient key is refused, so nothing is written unencrypted
+  PASS restore.sh brings back the CA, the account and its API token, devices, symbol files and releases
+  PASS the same device, with the credentials it already had, checks in to the restored server
+  PASS a restore onto an install that has run is refused, so a working CA can't be replaced
+  PASS a backup with the wrong key, or from a newer server, is refused before anything is written
+  All 6 restore drill checks passed.
+  All local checks passed.

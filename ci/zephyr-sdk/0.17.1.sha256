@@ -1,0 +1,4 @@
+b9c5c86cf3ca7fe6066c20b4956712e811a46228f4232ca9dfd02bc31da2b1d6  hosttools_linux-x86_64.tar.xz
+2405a493a06505a3592b80b83fe8b89752c9beb5af7bc714ff2c879a731ccd68  toolchain_linux-x86_64_arm-zephyr-eabi.tar.xz
+b7ecf008631bc94b942fe4af9977f40b5709322b372acd6fab4137a3476d64fd  toolchain_linux-x86_64_riscv64-zephyr-elf.tar.xz
+0eec8ce2dc7be99fa6bee07c4fc087ee67b8fb1e5b1e8a2b1703c253c8f48a15  zephyr-sdk-0.17.1_linux-x86_64_minimal.tar.xz
