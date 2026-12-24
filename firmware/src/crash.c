@@ -20,6 +20,7 @@
 
 #include "build_id.h"
 #include "crash.h"
+#include "service.h"
 #include "sha256.h"
 #include "wire.h"
 
@@ -246,3 +247,28 @@ int tg_crash_send(const struct tg_transport *transport, uint8_t *buf, size_t cap
 	erase();
 	return 0;
 }
+
+/* Crashes sent since boot, for status. */
+static uint32_t crashes_sent;
+
+uint32_t tg_crash_sent(void)
+{
+	return crashes_sent;
+}
+
+/* There can be two: the newest in RAM, then an older one that was kept in flash. */
+static int crash_service(struct tg_session *session, int *detail)
+{
+	int rc = 0;
+
+	for (int i = 0; rc == 0 && i < 2 && tg_crash_pending() > 0; i++) {
+		rc = tg_crash_send(session->transport, session->buf, session->cap, session->new_id, detail);
+		if (rc == 0) {
+			crashes_sent++;
+		}
+	}
+	return rc;
+}
+
+TG_SERVICE_DEFINE(10, crash, .name = "Crash", .priority = TRACEGALE_PRIORITY_HIGH, .flags = TG_SERVICE_SHOWS_ID,
+		  .run = crash_service);

@@ -100,6 +100,33 @@ ZTEST(metrics, test_a_report_follows_each_check_in)
 	zassert_equal(after.last_message_id, srv.hello_id, "the check-in's ID, which the server's registry shows for the device");
 }
 
+ZTEST(metrics, test_muted_reports_wait_for_the_next_check_in)
+{
+	struct tracegale_status status;
+
+	TRACEGALE_METRIC_ADD(door_opened, 3);
+	tracegale_mute(TRACEGALE_PRIORITY_HIGH);
+	tracegale_get_status(&status);
+	zassert_equal(status.muted_below, TRACEGALE_PRIORITY_HIGH);
+	fake_reset();
+	zassert_ok(tg_core_attempt(), "a muted report doesn't fail the check-in");
+	zassert_equal(srv.hellos, 1, "check-ins go on");
+	zassert_equal(srv.metrics, 0);
+
+	/* Metrics are of low priority, so muting below it holds nothing back. */
+	tracegale_mute(TRACEGALE_PRIORITY_LOW);
+	check_in();
+	zassert_equal(srv.metrics, 1);
+
+	int32_t value = 0;
+
+	zassert_equal(times("door_opened", false, &value), 1);
+	zassert_equal(value, 3, "what was counted while muted is sent once allowed");
+	tracegale_mute(0);
+	tracegale_get_status(&status);
+	zassert_equal(status.muted_below, 0);
+}
+
 ZTEST(metrics, test_heap_is_measured)
 {
 #if HAVE_HEAP

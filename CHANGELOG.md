@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.24 (2026-12-24)
+
+What to do to move from rc.23: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Mute by priority:** `tracegale_mute(TRACEGALE_PRIORITY_HIGH)` holds back metrics and logs, for example on a costly link,
+  while check-ins, crash reports and updates go on; `tracegale mute` in the shell does the same.
+- **Recommended for products: check in from your own code.** The guides now show `CONFIG_TRACEGALE_AUTOSTART=n` with a
+  `tracegale_check_in()` loop as the way to use Tracegale in a product, so each check-in can be seen, logged and debugged in the
+  application's code. The one line alone still works, with Tracegale's own thread, and stays the quickest way to try it.
+- Inside the firmware, each feature that talks to the server is now a service the core runs in turn, rather than code in the
+  core. Nothing changes on the wire. A failure's log line now reads, for example, `Metrics not finished: error 6 (timeout)`.
+- Fixed: a build without Tracegale's thread and with the default shell stack warned that `link_refused` was unused.
+
 ## 1.0.0-rc.23 (2026-12-21)
 
 What to do to move from rc.22: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

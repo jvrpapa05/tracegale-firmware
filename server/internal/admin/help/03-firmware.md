@@ -50,6 +50,48 @@ In your application's `prj.conf`:
 CONFIG_TRACEGALE=y
 ```
 
+That one line starts a thread of Tracegale's own that checks in at start-up and every hour: the quickest way to try it.
+
+> [!TIP]
+> **Recommended for products: check in from your own code.** Turn the thread off and call `tracegale_check_in()` where your
+> application decides. The check-in is then a line you can see, log, step through in a debugger and time around your own work,
+> rather than something that happens on its own thread, out of sight.
+
+```ini
+CONFIG_TRACEGALE=y
+CONFIG_TRACEGALE_AUTOSTART=n
+CONFIG_MAIN_STACK_SIZE=4096
+```
+
+```c
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/random/random.h>
+#include <tracegale/tracegale.h>
+
+LOG_MODULE_REGISTER(app);
+
+int main(void)
+{
+	/* Bring up your own network link first. */
+
+	for (;;) {
+		int rc = tracegale_check_in(K_SECONDS(120)); /* one attempt: check-in, crashes, metrics, logs, updates */
+
+		if (rc != 0) {
+			LOG_WRN("Tracegale check-in failed: %d", rc);
+		}
+		/* Retry sooner after a failure, with a random spread, so a fleet doesn't reconnect all at once after an outage. */
+		k_sleep(rc == 0 ? K_HOURS(1) : K_SECONDS(300 + sys_rand32_get() % 300));
+	}
+	return 0;
+}
+```
+
+Each call is one attempt that sends whatever is waiting, and returns 0 or a negative error code, listed in
+[When something goes wrong](12-troubleshooting.md). It runs on the calling thread, so give that thread at least 4,096 bytes of
+stack on Arm and 6,144 elsewhere. A call that downloads an update can take minutes.
+
 <details>
 <summary>What should the rest of prj.conf have?</summary>
 
@@ -176,7 +218,7 @@ build id: 370d2c970cfe021fd7aab77ffcf07727f40d45e6
 
 | Line | What it tells you |
 |---|---|
-| `state` | `idle` between check-ins, which are hourly. `tracegale connect` checks in now |
+| `state` | `idle` between check-ins. `tracegale checkin` checks in now; with Tracegale's own thread, `tracegale connect` does too |
 | `last error` | Why the last attempt failed. See [When something goes wrong](12-troubleshooting.md) |
 | `build id` | The server needs a symbol file with this ID to decode crashes |
 

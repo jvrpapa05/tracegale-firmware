@@ -34,6 +34,7 @@
 #include "compat.h"
 #include "core.h"
 #include "ota.h"
+#include "service.h"
 #include "sha256.h"
 #include "wire.h"
 
@@ -1613,3 +1614,37 @@ void tg_ota_status(struct tracegale_status *out)
 		out->update_offset = offset;
 	}
 }
+
+static int ota_service(struct tg_session *session, int *detail)
+{
+	int rc = tg_ota_run(session->transport, session->buf, session->cap, session->new_id, session->pending, detail);
+
+	if (rc != 0 && tg_ota_fell_back()) {
+		/* A large piece never came, and smaller ones are asked for from now on: on a new connection, since the old one may
+		 * still be waiting for the rest of it.
+		 */
+		session->transport->close();
+		rc = session->transport->open(detail);
+		if (rc != 0) {
+			session->open = false;
+			tg_core_log_open_failure(rc, *detail);
+			return rc;
+		}
+		rc = tg_ota_run(session->transport, session->buf, session->cap, session->new_id, session->pending, detail);
+	}
+	return rc;
+}
+
+static void ota_checked_in(uint32_t ms)
+{
+	ARG_UNUSED(ms);
+	tg_ota_connected();
+}
+
+/* After the crashes, which matter more and are much smaller. A report of metrics or logs lost with its connection doesn't
+ * hold it back: on a link that connects for each message, the next one may well get through, and an update stored in this
+ * check-in is still worth a restart.
+ */
+TG_SERVICE_DEFINE(90, ota, .name = "Update", .priority = TRACEGALE_PRIORITY_HIGH,
+		  .flags = TG_SERVICE_AFTER_LOST_REPORT | TG_SERVICE_SHOWS_ID, .run = ota_service, .checked_in = ota_checked_in,
+		  .closed = tg_ota_closed);

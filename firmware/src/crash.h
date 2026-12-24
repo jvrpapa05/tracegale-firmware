@@ -23,6 +23,9 @@
 /** @return the size of a stored crash waiting to be sent, or 0. */
 size_t tg_crash_pending(void);
 
+/** Crashes sent since boot. */
+uint32_t tg_crash_sent(void);
+
 /**
  * Sends a stored crash on an open connection, and erases it once the server has all of it.
  *

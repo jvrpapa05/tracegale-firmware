@@ -7,6 +7,11 @@ if(CONFIG_TRACEGALE)
   zephyr_library()
   zephyr_library_sources(src/version.c)
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CORE src/core.c src/der.c src/store.c src/wire.c)
+  if(CONFIG_TRACEGALE_CORE)
+    # The services the core runs on each check-in's connection are collected by the linker, in the order of their names.
+    zephyr_linker_sources(SECTIONS service.ld)
+    zephyr_iterable_section(NAME tg_service KVMA RAM_REGION GROUP RODATA_REGION SUBALIGN ${CONFIG_LINKER_ITERABLE_SUBALIGN})
+  endif()
   # core.c reports the application's version from this generated header, so it must exist first.
   if(TARGET app_version_h)
     add_dependencies(${ZEPHYR_CURRENT_LIBRARY} app_version_h)

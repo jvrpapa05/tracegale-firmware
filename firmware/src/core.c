@@ -37,6 +37,7 @@
 #if defined(CONFIG_TRACEGALE_OTA)
 #include "ota.h"
 #endif
+#include "service.h"
 #include "store.h"
 #if defined(CONFIG_TRACEGALE_ENROLL)
 #include "enroll.h"
@@ -132,6 +133,43 @@ static int check_reply(const uint8_t *data, size_t len, uint32_t id, uint32_t *p
 	return 0;
 }
 
+/* tracegale_mute(): services below this priority wait. */
+static atomic_t muted_below;
+
+void tracegale_mute(int priority)
+{
+	(void)atomic_set(&muted_below, MAX(priority, 0));
+}
+
+/* Runs one service on the open connection. *rc and *report_rc follow the rules of TG_SERVICE_REPORT in service.h. */
+static void run_service(const struct tg_service *svc, struct tg_session *session, int *rc, int *report_rc)
+{
+	uint32_t before = next_id;
+	int detail = 0;
+	int r = svc->run(session, &detail);
+
+	if (r != 0) {
+		if (r == -TRACEGALE_ERR_SERVER) {
+			status.last_server_error = detail;
+		}
+		note_error(r, detail);
+		LOG_WRN("%s not finished: error %d (%s), detail %d, message %u", svc->name, -r, tg_error_name(r), detail, next_id);
+		if (r == -TRACEGALE_ERR_SERVER && (svc->flags & TG_SERVICE_REFUSAL_OK)) {
+			/* The server answered, so the connection is good. */
+			r = 0;
+		} else if (svc->flags & TG_SERVICE_REPORT) {
+			*report_rc = r;
+		}
+	}
+	if ((svc->flags & TG_SERVICE_SHOWS_ID) && next_id != before) {
+		status.last_message_id = next_id;
+	}
+	*rc = r;
+	if (*rc == 0 && (svc->flags & TG_SERVICE_AFTER_LOST_REPORT)) {
+		*rc = *report_rc;
+	}
+}
+
 static int attempt(void)
 {
 	const struct tg_transport *transport = tg_transport_get();
@@ -140,14 +178,13 @@ static int attempt(void)
 	struct tg_writer w;
 	uint32_t id = new_id();
 	size_t reply_len = 0;
-	uint32_t pending = 0;
 	uint32_t started = k_uptime_get_32();
-	/* A report that was lost with its connection: the check-in fails for it, but the update is asked for first. */
+	struct tg_session session = {.transport = transport, .buf = buffer, .cap = sizeof(buffer), .new_id = new_id};
+	/* A report that was lost with its connection: the check-in fails for it, but an update is still asked for. */
 	int report_rc = 0;
 	int detail = 0;
 	int rc;
 
-	ARG_UNUSED(report_rc);
 	status.attempts++;
 	status.last_message_id = id;
 	rc = transport->open(&detail);
@@ -156,6 +193,7 @@ static int attempt(void)
 		log_open_failure(rc, detail);
 		return rc;
 	}
+	session.open = true;
 	reached = true;
 	tg_write_begin(&w, buffer, sizeof(buffer), TG_HELLO, id, 5);
 	tg_write_text(&w, 0, TG_FW_VERSION);
@@ -171,128 +209,59 @@ static int attempt(void)
 	LOG_DBG("Sending HELLO, message %u", id);
 	rc = transport->exchange(buffer, w.len, buffer, sizeof(buffer), &reply_len, &detail);
 	if (rc == 0) {
-		rc = check_reply(buffer, reply_len, id, &pending);
+		rc = check_reply(buffer, reply_len, id, &session.pending);
 	} else {
 		note_error(rc, detail);
 		LOG_WRN("Message %u failed: error %d, detail %d", id, -rc, detail);
 	}
 	if (rc == 0) {
 		status.checkins_answered++;
-	}
-#if defined(CONFIG_TRACEGALE_METRICS)
-	if (rc == 0) {
-		tg_metrics_checkin(k_uptime_get_32() - started);
-	}
-#else
-	ARG_UNUSED(started);
-#endif
-#if defined(CONFIG_TRACEGALE_OTA)
-	if (rc == 0) {
-		tg_ota_connected();
-	}
-#endif
-#if defined(CONFIG_TRACEGALE_CRASH)
-	/* On the same connection: a crash is sent once the server has seen which firmware is running now. There can be two:
-	 * the newest in RAM, then an older one that was kept in flash.
-	 */
-	for (int sent = 0; rc == 0 && sent < 2 && tg_crash_pending() > 0; sent++) {
-		rc = tg_crash_send(transport, buffer, sizeof(buffer), new_id, &detail);
-		if (rc == 0) {
-			status.crashes_sent++;
-		} else {
-			if (rc == -TRACEGALE_ERR_SERVER) {
-				status.last_server_error = detail;
-			}
-			note_error(rc, detail);
-			LOG_WRN("Crash not sent yet: error %d, detail %d", -rc, detail);
-		}
-		status.last_message_id = next_id;
-	}
-#endif
-#if defined(CONFIG_TRACEGALE_METRICS)
-	/* Before an update, which can take long and ends in a restart. */
-	if (rc == 0) {
-		rc = tg_metrics_send(transport, buffer, sizeof(buffer), new_id, &detail);
-		if (rc != 0) {
-			note_error(rc, detail);
-			LOG_WRN("Metrics not sent: error %d, detail %d, message %u", -rc, detail, next_id);
-			if (rc == -TRACEGALE_ERR_SERVER) {
-				/* The server answered, so the connection is good. A report it refuses must never hold back
-				 * an update, which may be what repairs the device.
-				 */
-				status.last_server_error = detail;
-				rc = 0;
-			} else {
-				report_rc = rc;
-			}
-		}
-		/* last_message_id stays the check-in's, which the server's registry shows for the device. */
-	}
-#endif
-#if defined(CONFIG_TRACEGALE_LOGS)
-	if (rc == 0) {
-		rc = tg_logs_send(transport, buffer, sizeof(buffer), new_id, &detail);
-		if (rc != 0) {
-			note_error(rc, detail);
-			LOG_WRN("Logs not sent: error %d, detail %d, message %u", -rc, detail, next_id);
-			if (rc == -TRACEGALE_ERR_SERVER) {
-				/* As for metrics: logs never hold back an update. */
-				status.last_server_error = detail;
-				rc = 0;
-			} else {
-				report_rc = rc;
+		STRUCT_SECTION_FOREACH(tg_service, svc) {
+			if (svc->checked_in != NULL) {
+				svc->checked_in(k_uptime_get_32() - started);
 			}
 		}
 	}
-#endif
-#if defined(CONFIG_TRACEGALE_OTA)
-	/* After the crashes, which matter more and are much smaller. A report of metrics or logs lost with its connection doesn't
-	 * hold it back either: on a link that connects for each message, the next one may well get through. An update stored in
-	 * this check-in is still worth a restart then.
-	 */
-	if (rc == 0 || report_rc != 0) {
-		uint32_t before = next_id;
-
-		rc = tg_ota_run(transport, buffer, sizeof(buffer), new_id, pending, &detail);
-		if (rc != 0 && tg_ota_fell_back()) {
-			/* A large piece never came, and smaller ones are asked for from now on: on a new connection, since the
-			 * old one may still be waiting for the rest of it.
-			 */
-			transport->close();
-			rc = transport->open(&detail);
-			if (rc != 0) {
-				note_error(rc, detail);
-				log_open_failure(rc, detail);
-				tg_ota_closed();
-				return rc;
-			}
-			rc = tg_ota_run(transport, buffer, sizeof(buffer), new_id, pending, &detail);
+	/* On the same connection, once the server has seen which firmware is running now, in the order of service.h. */
+	STRUCT_SECTION_FOREACH(tg_service, svc) {
+		if (!session.open) {
+			break;
 		}
-		if (rc != 0) {
-			if (rc == -TRACEGALE_ERR_SERVER) {
-				status.last_server_error = detail;
-			}
-			note_error(rc, detail);
-			LOG_WRN("Update not finished yet: error %d, detail %d", -rc, detail);
+		if (svc->run == NULL || svc->priority < atomic_get(&muted_below)) {
+			continue;
 		}
-		/* Only an update message changes it, so with nothing to update it stays the check-in's. */
-		if (next_id != before) {
-			status.last_message_id = next_id;
-		}
-		if (rc == 0) {
-			rc = report_rc;
+		if (rc == 0 || ((svc->flags & TG_SERVICE_AFTER_LOST_REPORT) && report_rc != 0)) {
+			run_service(svc, &session, &rc, &report_rc);
 		}
 	}
-#endif
-	transport->close();
+	if (session.open) {
+		transport->close();
+	}
 	if (rc == 0) {
 		status.successes++;
 		LOG_INF("Connected to the server, message %u", id);
 	}
-#if defined(CONFIG_TRACEGALE_OTA)
-	tg_ota_closed();
-#endif
+	STRUCT_SECTION_FOREACH(tg_service, svc) {
+		if (svc->closed != NULL) {
+			svc->closed();
+		}
+	}
 	return rc;
+}
+
+void tg_core_note_error(int error, int detail)
+{
+	note_error(error, detail);
+}
+
+void tg_core_server_error(uint32_t code)
+{
+	status.last_server_error = code;
+}
+
+void tg_core_log_open_failure(int rc, int detail)
+{
+	log_open_failure(rc, detail);
 }
 
 int tg_core_attempt(void)
@@ -355,10 +324,12 @@ static uint32_t caller_stack_least = UINT32_MAX;
 void tracegale_get_status(struct tracegale_status *out)
 {
 	*out = status;
+	out->muted_below = atomic_get(&muted_below);
 	out->reset_reason = reset_reason();
 	out->stack_free = 0;
 #if defined(CONFIG_TRACEGALE_CRASH)
 	out->crash_pending = tg_crash_pending();
+	out->crashes_sent = tg_crash_sent();
 #endif
 #if defined(CONFIG_TRACEGALE_OTA)
 	tg_ota_status(out);

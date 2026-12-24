@@ -56,6 +56,12 @@ With that line, sysbuild doesn't see Tracegale. It's enough for everything but M
 2. Add `CONFIG_TRACEGALE=y` to `prj.conf`.
 3. For over-the-air updates, run `west config build.sysbuild true` once, and give the application settings storage.
 
+> [!TIP]
+> **Recommended for products: check in from your own code**, with `CONFIG_TRACEGALE_AUTOSTART=n` and a call to
+> `tracegale_check_in()` where your application decides. The check-in is then visible in your code: you can log its result, step
+> through it in a debugger, and time it around your own work. The one line alone starts a thread of Tracegale's own, which is the
+> quickest way to try it. See [Checking in from your code](#checking-in-from-your-code).
+
 That's enough if the application has `CONFIG_NETWORKING` and `CONFIG_NET_TCP`. Without them, the build warns that the device
 can't report anything. To move to a newer version, see [Upgrading Tracegale](upgrading.md).
 
@@ -75,7 +81,7 @@ Each of these is a default, which a line in your `prj.conf` overrides.
 | **Crash reports** | On, on Arm Cortex-M and RISC-V. See [Crash reports](#crash-reports) | `CONFIG_TRACEGALE_CRASH=n` |
 | **Shell** | A `tracegale` command, if the application has a shell. The ones that change credentials are [off](#provisioning-by-hand) | `CONFIG_TRACEGALE_SHELL=n` |
 | **Reset cause** | Read and cleared early in boot. Get it with `tracegale_reset_cause()` | `CONFIG_TRACEGALE_RESET_REASON_CLEAR=n`, and pass your own reading to `tracegale_set_reset_cause()` |
-| **Check-ins** | At start-up and every hour, from a thread of Tracegale's own | [Checking in only when asked](#checking-in-only-when-asked) |
+| **Check-ins** | At start-up and every hour, from a thread of Tracegale's own | [Checking in from your code](#checking-in-from-your-code), recommended for products |
 
 <details>
 <summary>Where does TLS get its memory?</summary>
@@ -224,15 +230,60 @@ While the link is down, Tracegale makes no attempts, so none fail, and `tracegal
 
 If your firmware can tell a good image sooner than a check-in can, [confirm it yourself](#updates-and-your-application).
 
-### Checking in only when asked
+### Keeping reports off a costly link
 
-With no thread of Tracegale's own, nothing happens until your application calls `tracegale_check_in()`:
+`tracegale_mute(TRACEGALE_PRIORITY_HIGH)` holds back metrics and logs, for example while on a roaming SIM, and check-ins,
+crash reports and updates go on. `tracegale_mute(0)` lets them go again, and what waited goes at the next check-in: metrics
+keep counting, and log records wait in the log buffer, which drops the oldest once full. Nothing is stored, so each boot
+starts with nothing muted. `tracegale mute 2` in the shell does the same, and `tracegale status` shows it.
+
+| Priority | Work |
+|---|---|
+| `TRACEGALE_PRIORITY_HIGH` (2) | Crash reports and updates |
+| `TRACEGALE_PRIORITY_LOW` (1) | Metrics and logs |
+
+`tracegale_mute(3)` holds back crash reports and updates as well; an image on trial is still confirmed once a check-in
+reaches the server.
+
+### Checking in from your code
+
+The recommended way for products. With no thread of Tracegale's own, nothing happens until your application calls
+`tracegale_check_in()`, so every check-in is a line in your code: you see when it runs and what it returned, can step through it
+in a debugger, and can time it around your own work, such as after the link is up or outside a busy period.
 
 ```ini
+CONFIG_TRACEGALE=y
 CONFIG_TRACEGALE_AUTOSTART=n
+CONFIG_MAIN_STACK_SIZE=4096
 ```
 
-Each call is one attempt, with no retry, backoff or schedule. Crashes, metrics and logs wait until the next.
+```c
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/random/random.h>
+#include <tracegale/tracegale.h>
+
+LOG_MODULE_REGISTER(app);
+
+int main(void)
+{
+	/* Bring up your own network link first. */
+
+	for (;;) {
+		int rc = tracegale_check_in(K_SECONDS(120)); /* one attempt: check-in, crashes, metrics, logs, updates */
+
+		if (rc != 0) {
+			LOG_WRN("Tracegale check-in failed: %d", rc);
+		}
+		/* Retry sooner after a failure, with a random spread, so a fleet doesn't reconnect all at once after an outage. */
+		k_sleep(rc == 0 ? K_HOURS(1) : K_SECONDS(300 + sys_rand32_get() % 300));
+	}
+	return 0;
+}
+```
+
+Each call is one attempt, with no retry, backoff or schedule of its own: the loop above provides them. Crashes, metrics and logs
+wait until the next call.
 
 | What to know | Details |
 |---|---|

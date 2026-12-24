@@ -103,6 +103,14 @@ enum tracegale_update_result {
 	TRACEGALE_UPDATE_UNSUPPORTED_KIND = 9,
 };
 
+/** How much each kind of work matters, for tracegale_mute(). Each value is stable. */
+enum tracegale_priority {
+	/** Reports that can wait: metrics and logs. */
+	TRACEGALE_PRIORITY_LOW = 1,
+	/** Work that can repair or explain a device: crash reports and updates. */
+	TRACEGALE_PRIORITY_HIGH = 2,
+};
+
 /** Why Tracegale wants the device restarted. */
 enum tracegale_restart_reason {
 	/** A new image is downloaded, and the bootloader installs it at the restart. */
@@ -159,6 +167,8 @@ struct tracegale_status {
 	 *  the server is reached, waits for this to leave 0.
 	 */
 	uint32_t checkins_answered;
+	/** Work below this tracegale_priority waits, from tracegale_mute(), or 0 when nothing is muted. */
+	int muted_below;
 };
 
 /**
@@ -291,6 +301,19 @@ int tracegale_check_in(k_timeout_t timeout);
  * Use it for a link the application powers or shares, such as a cellular modem. Zephyr's connection manager isn't needed.
  */
 void tracegale_link_set(bool up);
+
+/**
+ * @brief Hold back work below a priority, or let everything run again with 0.
+ *
+ * Check-ins go on as usual, and an image on trial is still confirmed once the server is reached. Muted work waits, and is
+ * sent at the first check-in after it's allowed again: for example, tracegale_mute(TRACEGALE_PRIORITY_HIGH) keeps metrics
+ * and logs off a costly link while crash reports and updates still go. Log records made meanwhile wait in the log buffer,
+ * which drops the oldest once full, and metrics keep counting. Not stored: every boot starts with nothing muted. May be
+ * called from any thread, and takes effect at the next check-in.
+ *
+ * @param priority A tracegale_priority, or 0.
+ */
+void tracegale_mute(int priority);
 
 /** @brief Get the current state, for debugging or display. */
 void tracegale_get_status(struct tracegale_status *status);

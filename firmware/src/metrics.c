@@ -24,6 +24,7 @@
 
 #include "ack.h"
 #include "metrics.h"
+#include "service.h"
 #include "wire.h"
 
 /* The metric has a value that no acknowledged report holds. */
@@ -343,3 +344,12 @@ int tg_metrics_send(const struct tg_transport *transport, uint8_t *buf, size_t c
 	}
 	return rc;
 }
+
+static int metrics_service(struct tg_session *session, int *detail)
+{
+	return tg_metrics_send(session->transport, session->buf, session->cap, session->new_id, detail);
+}
+
+/* Before an update, which can take long and ends in a restart. */
+TG_SERVICE_DEFINE(20, metrics, .name = "Metrics", .priority = TRACEGALE_PRIORITY_LOW,
+		  .flags = TG_SERVICE_REFUSAL_OK | TG_SERVICE_REPORT, .run = metrics_service, .checked_in = tg_metrics_checkin);

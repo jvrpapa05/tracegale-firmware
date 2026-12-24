@@ -42,9 +42,10 @@ static const char *name_of(const char *const names[], size_t count, unsigned int
 }
 
 /* The shell's own attempts are refused while the application says its link is down: on a link it powers, such as a modem,
- * they could only fail, and the failure would stay in last_error.
+ * they could only fail, and the failure would stay in last_error. Unused in a build with neither of the shell's attempts: no
+ * Tracegale thread, and a shell stack too small for TLS.
  */
-static bool link_refused(const struct shell *sh)
+static __maybe_unused bool link_refused(const struct shell *sh)
 {
 	if (tg_core_link_up()) {
 		return false;
@@ -85,6 +86,9 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 
 	if (len > 0) {
 		(void)bin2hex(id, len, hex, sizeof(hex));
+	}
+	if (s.muted_below > 0) {
+		shell_print(sh, "muted below priority: %d", s.muted_below);
 	}
 #if defined(CONFIG_TRACEGALE_CRASH)
 	shell_print(sh, "crash waiting: %u bytes", s.crash_pending);
@@ -308,6 +312,19 @@ static int cmd_enroll(const struct shell *sh, size_t argc, char **argv)
 #define HAS_CHECKIN 1
 #endif
 
+static int cmd_mute(const struct shell *sh, size_t argc, char **argv)
+{
+	ARG_UNUSED(argc);
+	char level = argv[1][0];
+
+	if (argv[1][1] != '\0' || level < '0' || level > '3') {
+		shell_error(sh, "use 0 (none), 2 (metrics and logs) or 3 (all reports)");
+		return -EINVAL;
+	}
+	tracegale_mute(level - '0');
+	return 0;
+}
+
 static int cmd_connect(const struct shell *sh, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
@@ -424,6 +441,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(tracegale_cmds,
 		      cmd_enroll, 2, 1),
 #endif
 	SHELL_CMD_ARG(connect, NULL, "Attempt now", cmd_connect, 1, 0),
+	SHELL_CMD_ARG(mute, NULL, "Hold back reports: 2 metrics and logs, 3 all, 0 none", cmd_mute, 2, 0),
 #if defined(HAS_CHECKIN)
 	SHELL_CMD_ARG(checkin, NULL, "Attempt now, wait for it, and say how it went", cmd_check_in, 1, 0),
 #endif

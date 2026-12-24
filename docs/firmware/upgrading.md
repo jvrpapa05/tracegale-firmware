@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.23 to 1.0.0-rc.24
+
+**Firmware:** nothing to change. `tracegale_mute()` is new, and `struct tracegale_status` has a new last field, `muted_below`.
+If you search device logs for the old warnings `Crash not sent yet`, `Metrics not sent`, `Logs not sent` or
+`Update not finished yet`, look for `<name> not finished` instead.
+
+**Server:** nothing to change; the database stays at version 19.
+
 ## From 1.0.0-rc.22 to 1.0.0-rc.23
 
 **Firmware:**

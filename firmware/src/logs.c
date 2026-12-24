@@ -32,6 +32,7 @@
 
 #include "ack.h"
 #include "logs.h"
+#include "service.h"
 #include "wire.h"
 
 #define CAPACITY       CONFIG_TRACEGALE_LOGS_BUFFER_SIZE
@@ -602,3 +603,11 @@ void tg_logs_corrupt(void)
 	b.crc ^= 1;
 }
 #endif
+
+static int logs_service(struct tg_session *session, int *detail)
+{
+	return tg_logs_send(session->transport, session->buf, session->cap, session->new_id, detail);
+}
+
+TG_SERVICE_DEFINE(30, logs, .name = "Logs", .priority = TRACEGALE_PRIORITY_LOW,
+		  .flags = TG_SERVICE_REFUSAL_OK | TG_SERVICE_REPORT, .run = logs_service);
