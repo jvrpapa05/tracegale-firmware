@@ -32,6 +32,13 @@ int tg_tls_send(int sock, const void *head, size_t head_len, const void *body, s
 ssize_t tg_tls_receive(int sock, uint8_t *data, size_t cap);
 
 /**
+ * What a link's receive() reads in one call, beside the largest reply that fits the buffer: a reply's head, and whatever small things
+ * come with it. Then it gives the turn back, even if more has come. Otherwise a server that never stops sending, such as one that's been
+ * broken into, would hold up the application that runs the engine, and nothing would look at the reply's deadline.
+ */
+#define TG_TLS_BESIDE_REPLY 512
+
+/**
  * How long a wait for something to read sleeps before it looks again, in milliseconds. Never zsock_poll(): on a TLS socket it goes round
  * and round, without giving any other thread a turn, once the other end has closed the connection without a goodbye, unless the socket
  * below reports that by itself. Zephyr's own TCP does. Sockets of a network module, or the simulator's, may not (v4.5, 2026-12-25).

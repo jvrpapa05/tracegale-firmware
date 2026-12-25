@@ -417,6 +417,9 @@ int flash_get_page_info_by_offs(const struct device *slot, off_t at, struct flas
 #define boot_request_upgrade(permanent) tg_port_install_request()
 #define boot_is_img_confirmed()         tg_port_confirmed()
 #define boot_write_img_confirmed()      tg_port_confirm()
+#define BOOT_SWAP_TYPE_NONE             1
+#define BOOT_SWAP_TYPE_REVERT           4
+#define mcuboot_swap_type()             (tg_port_confirmed() ? BOOT_SWAP_TYPE_NONE : BOOT_SWAP_TYPE_REVERT)
 
 /* --- Stored crashes --- */
 

@@ -438,6 +438,20 @@ ZTEST(crash_upload, test_stalled_server_is_a_bad_reply)
 	zassert_equal(tg_crash_pending(), dump_len + MARK);
 }
 
+/* Always a little progress, but at this rate the device would send its crash hundreds of times over. */
+ZTEST(crash_upload, test_grudging_server_is_a_bad_reply)
+{
+	store_dump();
+	srv.grudging = true;
+	zassert_equal(send_crash(), -TRACEGALE_ERR_BAD_REPLY);
+	zassert_true(srv.chunks <= (int)(dump_len + MARK) / 64 + 8, "gives up rather than send forever: %d", srv.chunks);
+	zassert_equal(tg_crash_pending(), dump_len + MARK);
+	/* What it took still counts, once it behaves. */
+	srv.grudging = false;
+	zassert_ok(send_crash());
+	zassert_true(srv.complete);
+}
+
 ZTEST(crash_upload, test_garbage_reply_keeps_it)
 {
 	store_dump();

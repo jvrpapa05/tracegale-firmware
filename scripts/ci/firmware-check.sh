@@ -391,8 +391,11 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
   # the application's own loop runs Tracegale; in the others, Tracegale's thread does.
   for mode in offset move encrypted; do
     swap=$mode
+    # Where MCUboot looks for a new image in the second slot: swap using offset keeps the first sector free.
+    image_start=4096
     own_loop=""
     if [ "$mode" = move ]; then
+      image_start=0
       own_loop=yes
     fi
     signed=zephyr.signed.bin
@@ -423,6 +426,7 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
       --base "$out/ota/base-$mode/src-base-$mode/zephyr/zephyr.signed.bin" \
       --next "$out/ota/next-$mode/src-next-$mode/zephyr/$signed" \
       --bad "$out/ota/bad-$mode/src-bad-$mode/zephyr/$signed" \
-      --wrong-key "$out/ota/wrong-key-$mode.bin"
+      --wrong-key "$out/ota/wrong-key-$mode.bin" \
+      --image-start "$image_start"
   done
 fi

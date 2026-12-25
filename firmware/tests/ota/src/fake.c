@@ -506,6 +506,7 @@ static void bootloader(void)
 			return;
 		}
 		read_image(SLOT1, image_start(), moving);
+		zassert_equal(sys_get_le32(moving), 0x96f3b83dU, "an install was asked for, but there's no image where MCUboot looks");
 		decrypt(moving);
 		read_image(SLOT0, 0, previous);
 		erase_slot(SLOT0);
@@ -515,7 +516,8 @@ static void bootloader(void)
 			/* Nothing is kept of the previous image, and the new one isn't on trial. */
 			return;
 		}
-		scribble(SLOT1, image_start(), previous, IMAGE_MAX);
+		/* The image to go back to, which starts at the slot's beginning in every mode. */
+		scribble(SLOT1, 0, previous, IMAGE_MAX);
 		trailer_write(SLOT0, TRAILER_MAGIC, magic, sizeof(magic));
 		trailer_write(SLOT0, TRAILER_COPY_DONE, &set, 1);
 		return;
@@ -543,6 +545,14 @@ void device_restart(void)
 	tracegale_update_pause(false);
 	tg_ota_test_forget_pieces();
 	tg_ota_boot();
+}
+
+void other_updater_installs(const uint8_t *image, size_t len)
+{
+	erase_slot(SLOT1);
+	scribble(SLOT1, image_start(), image, len);
+	zassert_ok(boot_request_upgrade(BOOT_UPGRADE_TEST));
+	device_restart();
 }
 
 void device_reset(const uint8_t *running, size_t len)

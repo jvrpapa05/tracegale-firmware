@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.29 |
+| **Matches release** | Tracegale 1.0.0-rc.30 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -887,6 +887,9 @@ complete. Tracegale's firmware puts a crash counter in every coredump for this r
 **Repeats and gaps.** A server MUST NOT change an upload for a chunk it already has, or one that starts beyond
 `next_offset`, and MUST still reply with the correct `next_offset`. A lost reply therefore costs one repeated chunk.
 
+**Progress.** `chunk_max` MUST be at least 64, and a server MUST take every chunk it accepts whole. A device MAY give an upload up
+after more chunks than that needs, so that a server can't keep it sending without end.
+
 **A bad hash.** If the whole upload's SHA-256 doesn't match, the server replies `hash_mismatch` and discards the upload.
 
 ### 5.3 Firmware update
@@ -1229,6 +1232,7 @@ bounded time, so that an image that can't reach the server doesn't stay. Tracega
 | Largest message | 1,024 bytes with updates on | Device, `CONFIG_TRACEGALE_MAX_MESSAGE` |
 | Largest `IMG_DATA` piece | 4,096 bytes | Server |
 | `chunk_max` for uploads | 4,096 bytes | Server |
+| Most `XFER_CHUNK`s in one upload | `total_len` / 64, plus 8 | Device |
 | `retry_after_s` with `server_busy` | 30 s | Server |
 | Bytes around the data in `IMG_DATA` or `XFER_CHUNK` | 17 to 25 | Measured; about 3% of a 512-byte piece |
 

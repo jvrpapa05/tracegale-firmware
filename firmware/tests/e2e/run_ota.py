@@ -17,15 +17,21 @@ What it proves:
 4. An image that can't reach the server is rolled back, and the old image reports it.
 5. An image signed with another key never runs.
 6. A download whose connection drops continues, and one with a damaged piece is reported and never installed.
+7. An image on trial that another updater installed gets the same trial: it's kept once it has reached the server, with an update
+   waiting there, and goes back if it can't.
+8. A power cut at any moment while MCUboot swaps two images, or while it takes up a swap that was cut before, leaves a device that
+   starts and checks in.
 
 With encrypted images (--next, --bad and --wrong-key), all of it holds although MCUboot decrypts what was downloaded: the
 device still knows which image it runs. The first image isn't encrypted, as one programmed at the factory isn't.
 
-Usage: run_ota.py --mcuboot BIN --base BIN --next BIN --bad BIN --wrong-key BIN
+Usage: run_ota.py --mcuboot BIN --base BIN --next BIN --bad BIN --wrong-key BIN [--image-start BYTES]
+--image-start is where MCUboot expects a new image in the second slot: 4096 for swap using offset, which keeps the first sector free.
 """
 
 import argparse
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -37,7 +43,9 @@ import run_e2e as e  # noqa: E402
 
 # The layout in ota/flash.dtsi.
 FLASH_SIZE = 16 << 20
-SLOT0 = 0x20000
+SLOT0, SLOT1, SLOT_SIZE = 0x20000, 0x120000, 0x100000
+# The end of a slot whose image MCUboot should try.
+BOOT_MAGIC = bytes.fromhex("77c295f360d2ef7f3552500f2cb67980")
 # The address of the emulator's host, as the device sees it.
 HOST = "10.0.2.2"
 
@@ -46,9 +54,9 @@ INSTALLED, NOT_STARTED, REVERTED, DAMAGED, DOWNGRADE = 1, 2, 3, 4, 7
 
 class Rig(e.Device):
     """The board. Its flash is the file, which outlives the emulator. network is what connects it, for QEMU: straight to this machine,
-    unless it's something else, such as cable.py's Cable."""
+    unless it's something else, such as cable.py's Cable. until is what its console says once it's ready."""
 
-    def __init__(self, folder, flash, network=("-nic", "user,model=lan9118")):
+    def __init__(self, folder, flash, network=("-nic", "user,model=lan9118"), until="uart:~$"):
         command = [e.find_qemu("qemu-system-arm"), "-cpu", "cortex-m3", "-machine", "mps2-an385,memory-backend=flash",
                    "-object", f"memory-backend-file,id=flash,size={FLASH_SIZE},mem-path={flash},share=on",
                    # The CPU reads its first stack pointer and address at 0, where this board has other memory.
@@ -57,7 +65,27 @@ class Rig(e.Device):
         self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      bufsize=0)
         self.output = ""
-        self.expect("uart:~$", 30)
+        self.expect(until, 30)
+
+
+def first_slot(flash, size):
+    """While the board is off: the first bytes of the slot that runs."""
+    with open(flash, "rb") as f:
+        f.seek(SLOT0)
+        return f.read(size)
+
+
+def cut_in_swap(folder, flash, seconds, images):
+    """Starts the board, and cuts its power this long after MCUboot begins to swap the images. True if that was in the middle of it: the
+    first slot then holds none of them whole."""
+    board = Rig(folder, flash, until="Swap type: ")
+    end = time.time() + 30
+    while "Starting swap" not in board.output and "Jumping to" not in board.output:
+        assert time.time() < end, board.output[-1500:]
+        board.pump(0.02)
+    time.sleep(seconds)
+    board.stop()
+    return not any(first_slot(flash, len(image)) == image for image in images)
 
 
 def wait_device(device, check, seconds, kick=False):
@@ -112,6 +140,16 @@ def held(server, device):
     successes = int(device.status()["successes"])
     wait_device(device, lambda s: int(s["successes"]) > successes, 30, kick=True)
     return server.stats()["image_checks"] == 0
+
+
+def other_updater_installs(flash, image, start):
+    """While the board is off: what another updater, such as MCUmgr, leaves behind. Tracegale has no record of it."""
+    slot = bytearray(b"\xff" * SLOT_SIZE)
+    slot[start:start + len(image)] = image
+    slot[-len(BOOT_MAGIC):] = BOOT_MAGIC
+    with open(flash, "r+b") as f:
+        f.seek(SLOT1)
+        f.write(slot)
 
 
 def outcomes(stats):
@@ -249,6 +287,45 @@ def run(args):
                 # The application's own loop runs it. The emulated flash takes no time, so this finds only a call that waited.
                 assert int(status["longest step"].split()[0]) < 500, status
                 print(f"ok: through the last download, the application's own loop was held up for {status['longest step']} at the most")
+
+            # 7. Another updater's images: the first, with a newer one waiting on the server, and one that can't reach it.
+            server.stop()
+            device.stop()
+            other_updater_installs(flash, args.base.read_bytes(), args.image_start)
+            device = Rig(folder, flash)
+            status = wait_device(device, lambda s: s.get("update", "").startswith("testing"), 30)
+            assert status["firmware"] == "1.2.0", status
+            server = serve(args.next)
+            stats = kick_until_result(server, device, 240)
+            assert outcomes(stats) == [INSTALLED], (stats, device.output[-3000:])
+            status = wait_device(device, lambda s: s["update"].startswith("none"), 30)
+            assert status["firmware"] == "1.3.0", status
+            print("ok: an image that another updater put on trial was kept once it reached the server, and then updated")
+            device.stop()
+            other_updater_installs(flash, args.bad.read_bytes(), args.image_start)
+            device = Rig(folder, flash)
+            status = wait_device(device, lambda s: s.get("firmware") == "1.4.0", 60)
+            assert status["update"].startswith("testing"), status
+            wait_device(device, lambda s: s.get("firmware") == "1.3.0" and s["update"].startswith("none"), 120)
+            print("ok: one that couldn't reach the server went back to the image before it")
+
+            # 8. The power goes while MCUboot swaps the images, which takes about half a second with flash as slow as a real one's.
+            device.stop()
+            # Read back, since an encrypted image is another one once it's installed.
+            images = (base, first_slot(flash, len(newer)))
+            dice, cuts = random.Random(1), 0
+            for n in range(12):
+                other_updater_installs(flash, (args.next if n % 2 else args.base).read_bytes(), args.image_start)
+                for _ in range(1 + n % 3):
+                    cuts += cut_in_swap(folder, flash, dice.uniform(0, 0.5), images)
+                device = Rig(folder, flash)
+                status = wait_device(device, lambda s: "firmware" in s, 30)
+                assert status["firmware"] in ("1.2.0", "1.3.0"), status
+                device.stop()
+            assert cuts > 5, f"only {cuts} of the cuts came during a swap"
+            device = Rig(folder, flash)
+            wait_device(device, lambda s: s.get("successes", "0") != "0", 90, kick=True)
+            print(f"ok: {cuts} power cuts in the middle of MCUboot's swap, and the device always started, and checks in")
         finally:
             device.stop()
             server.stop()
@@ -259,6 +336,7 @@ def main():
     p = argparse.ArgumentParser()
     for name in ("mcuboot", "base", "next", "bad", "wrong-key"):
         p.add_argument(f"--{name}", type=Path, required=True)
+    p.add_argument("--image-start", type=int, default=0)
     run(p.parse_args())
 
 

@@ -131,7 +131,7 @@ From here on, [the firmware guide](README.md) applies: the same functions, metri
 | **Everything** | `tg_port_uptime_ms()`, `tg_port_sleep_ms()`, `tg_port_random()`, `tg_port_critical_begin()` and `_end()`, `tg_port_log()`, `tg_port_restart()`, `tg_port_reset_reason()`, `tg_port_build_id()` | The clock has 64 bits, and never goes back |
 | **Storage** | `tg_port_storage_write()`, `_read()`, `_delete()` | A power cut leaves the old value or the new one, nothing in between. It holds the device's private key |
 | **HTTPS or MQTT** | `tg_port_tls_open()`, `_send()`, `_receive()`, `_close()` | Always verify the server: its certificate's chain, and its name |
-| **Updates** | `tg_port_slot_...()`, `tg_port_install_request()`, `tg_port_confirmed()`, `tg_port_confirm()` | The bootloader checks signatures, and brings the previous image back unless the new one is confirmed |
+| **Updates** | `tg_port_slot_...()`, `tg_port_install_request()`, `tg_port_confirmed()`, `tg_port_confirm()` | The bootloader checks signatures, and brings the previous image back unless the new one is confirmed. An image that was never on trial, such as the first, counts as confirmed |
 | **Crash reports** | `tg_port_crash_...()` | Zephyr's coredump format, with 8 random bytes at the end |
 | **Enrollment** | `tg_port_device_id()` | It differs on each device, and never changes |
 | **Several threads** | `tg_port_mutex_lock()` and `_unlock()`, `tg_port_thread()` | The thread that has a mutex can lock it again |

@@ -269,6 +269,9 @@ connection or a reboot returns the existing `xfer_id` and progress. The device k
 **Repeats and gaps:** a chunk the server already has, or one beyond `next_offset`, changes nothing. The reply still gives
 the correct `next_offset`, and the device continues from there. A lost reply therefore costs one repeated chunk.
 
+**Progress:** `chunk_max` is at least 64. A device gives an upload up after `total_len` / 64 + 8 chunks, so a server can't keep it
+sending without end.
+
 **A bad hash:** the server replies `hash_mismatch` and discards the transfer.
 
 ### Server to device: firmware images
@@ -510,7 +513,7 @@ sends anything. Then `refused` in `state.json` goes up, and `connections` stays 
 |---|---|
 | `--impostor name` | From the right CA, for another server's name |
 | `--impostor ca` | For the right name, from another CA |
-| `--impostor device` | One of a device's own, from the right CA: whoever takes one device apart has its key |
+| `--impostor device` | A device's, from the right CA. A real server's devices have a CA of their own, so there the chain alone tells them apart |
 
 > [!WARNING]
 > **For tests only.** Every private key is in the `creds` folder, and anyone who reaches the port can talk to it.

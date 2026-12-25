@@ -15,7 +15,10 @@ machine is chosen from the ELF file. It also crashes the device on purpose and c
 restart. These targets have no flash, so the device is provisioned again after restarting.
 """
 import base64
+import collections
 import json
+import random
+import re
 import select
 import shutil
 import socket
@@ -215,6 +218,53 @@ def check_link(device, seconds=60):
         assert part in device.output, (part, device.output[-3000:])
 
 
+def damage(data, dice):
+    """Changes a device's flash as a fault may, somewhere among what's stored: a bit turned over, some bytes that mean nothing, a piece
+    that was never written, or a hundred single bits."""
+    used = [at for at, byte in enumerate(data) if byte != 0xff]
+    at = dice.choice(used)
+    kind = dice.randrange(4)
+    if kind == 0:
+        data[at] ^= 1 << dice.randrange(8)
+    elif kind == 3:
+        for at in dice.choices(used, k=100):
+            data[at] ^= 1 << dice.randrange(8)
+    else:
+        size = dice.randrange(1, 300)
+        data[at:at + size] = dice.randbytes(size) if kind == 1 else b"\xff" * size
+    return ("one bit", "random bytes", "bytes missing", "100 bits")[kind]
+
+
+def check_damage(exe, flash, port, creds, rounds, seed=1):
+    """Whatever a fault leaves in its storage, a device starts, tries its server or waits to be provisioned, and can be provisioned again.
+    One that crashed at every start would be lost for good."""
+    dice = random.Random(seed)
+    whole, damaged = Path(flash).read_bytes(), Path(flash).with_name("damaged.bin")
+    ended = collections.Counter()
+    for n in range(rounds):
+        data = bytearray(whole)
+        kind = damage(data, dice)
+        damaged.write_bytes(data[:len(whole)])
+        device = None
+        try:
+            device = Device(exe, damaged)
+            status = device.wait_status(lambda s: s["state"] in ("unprovisioned", "idle", "backing off"), 60)
+            ended[status["state"]] += 1
+            if n % 4 == 0:
+                device.command("tracegale erase", "erased")
+                device.stop()
+                device = Device(exe, damaged)
+                assert device.status()["state"] == "unprovisioned"
+                provision(device, port, creds)
+                device.wait_status(lambda s: s["successes"] != "0", 60, kick=True)
+        except AssertionError as error:
+            raise AssertionError(f"round {n}, {kind}: {error}\n{device.output[-3000:] if device else ''}") from error
+        finally:
+            if device:
+                device.stop()
+    return dict(ended)
+
+
 class Server:
     def __init__(self, folder, port, name, extra=()):
         self.state = folder / f"state-{name}-{port}.json"
@@ -239,6 +289,29 @@ class Server:
         self.proc.wait()
 
 
+def enter(device, name, data):
+    """Types a credential in pieces. The device reports its running total after each, so a piece that came in short shows at once: on a busy
+    machine, an emulated serial port loses some of what's typed. @return False then, to enter it again from the start, as a person would."""
+    for start in range(0, len(data), CHUNK):
+        piece = base64.b64encode(data[start:start + CHUNK]).decode()
+        total = min(start + CHUNK, len(data))
+        try:
+            output = device.command(f"tracegale cred {name} {piece}", f"{name}: ")
+        except AssertionError:
+            # Not even the end of the line came through. This ends it, whatever is on it.
+            output = device.command("")
+        end = time.time() + 5
+        while not re.search(rf"{name}: \d+ bytes", output) and time.time() < end:
+            device.pump(0.1)
+            output = device.output
+        assert piece[:16] not in output, f"the shell echoed a piece of the {name}"
+        if f"{name}: {total} bytes" not in output:
+            print(f"  the {name} came in short, so it's entered again")
+            device.command(f"tracegale cred {name} clear", f"{name}: 0 bytes")
+            return False
+    return True
+
+
 def provision(device, port, creds, host="localhost", expect="provisioned"):
     # As the web app's commands do: the shell then shows nothing of it, so the key stays out of the terminal's scroll-back.
     device.command("tracegale hide", "hidden until")
@@ -247,12 +320,7 @@ def provision(device, port, creds, host="localhost", expect="provisioned"):
         device.command(f"tracegale cred {name} clear", f"{name}: 0 bytes")
     device.command(f"tracegale server {host} {port}")
     for name, data in creds.items():
-        for start in range(0, len(data), CHUNK):
-            piece = base64.b64encode(data[start:start + CHUNK]).decode()
-            total = min(start + CHUNK, len(data))
-            # The device reports its running total, which also catches a piece being cut off.
-            output = device.command(f"tracegale cred {name} {piece}", f"{name}: {total} bytes")
-            assert piece[:16] not in output, f"the shell echoed a piece of the {name}"
+        assert any(enter(device, name, data) for _ in range(3)), f"the {name} came in short three times: {device.output[-500:]}"
     return device.command("tracegale commit", expect)
 
 
@@ -534,6 +602,15 @@ def main():
                 # The application's own loop runs it, and none of its calls waited for the network.
                 assert int(status["longest step"].split()[0]) < 100, status
                 passed.append(f"the application's own loop was held up for {status['longest step']} at the most")
+
+            device.stop()
+            server = Server(folder, port, "good")
+            try:
+                ended = check_damage(exe, flash, port, creds, 24)
+            finally:
+                server.stop()
+            passed.append(f"with its storage damaged in 24 ways, it starts every time, and can be provisioned again ({ended})")
+            device = Device(exe, flash)
 
             device.command("tracegale erase", "erased")
             device.stop()

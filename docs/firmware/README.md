@@ -181,7 +181,7 @@ a failure.
 | A message sent, or a reply read | Encrypting or decrypting about 1 KB: [3 to 5 ms](../reports/2026-12-25-longest-step.md) on a 64 MHz chip |
 | Hashing an image or a crash | 4 KB at a time: up to 8 ms there |
 | Erasing flash for an update | One page, as long as your chip takes for it: often under 100 ms, and up to 2 s for the largest pages |
-| Saving Tracegale's state | A write to settings storage, which now and then erases a page of its own |
+| Saving Tracegale's state | A write to settings storage, which now and then erases a page of its own. Keep some of it free: when it's full, Zephyr's NVS erases all of its pages at every try |
 | Enrolling, once in a device's life | Making a key pair |
 
 `longest step` in `tracegale status`, or `longest_step_ms` in `tracegale_get_status()`, is the longest on your device since boot.
@@ -261,7 +261,7 @@ HTTPS is the default. For MQTT, add `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Every f
 |---|---|---|
 | **Option** | `CONFIG_TRACEGALE_TRANSPORT_HTTPS` | `CONFIG_TRACEGALE_TRANSPORT_MQTT` |
 | **Server port** | 8443, or 443 behind a proxy | 8883 |
-| **Flash** on `nrf52840dk`, Zephyr v4.5 | 117,668 bytes | 118,664 bytes |
+| **Flash** on `nrf52840dk`, Zephyr v4.5 | 117,752 bytes | 118,756 bytes |
 | **Firewalls** | Port 443 passes almost everywhere | Some networks block port 8883 |
 | **Downloads** | Several pieces at once, so [faster](#how-long-an-update-takes) | The same |
 
@@ -333,10 +333,9 @@ stable between releases. You never need Tracegale's internal source.
   Sending it again yourself can count metrics, or a failed update, twice.
 
 > [!CAUTION]
-> **Can your modem check the host name?** If not, checking the chain isn't enough. The same CA signs every device's certificate, so
-> someone with one device's key could pose as the server. It's safe if the modem refuses a server whose certificate is for client
-> authentication only. [The test server](../protocol/README.md#check-your-own-device-code) plays that part with `--impostor device`. If
-> the modem connects, use it as a plain TCP link, and let Tracegale do TLS on the device.
+> **Does your modem check the chain, or only encrypt?** Many need a setting for it, and connect to anyone without it. The CA that
+> devices get signs nothing but your server's certificate, so a modem that can check the chain but not the host name is still safe. One that
+> can't check the chain isn't: use it as a plain TCP link, and let Tracegale do TLS on the device.
 
 Even an impostor can't make a device run its firmware, since MCUboot checks the signature. But it would receive logs and crashes.
 
@@ -717,6 +716,13 @@ With `CONFIG_SETTINGS`, they're stored, and survive a reset. Otherwise, the appl
 Settings storage isn't encrypted, unless your hardware does it. Someone with the device in hand could read its key. That exposes
 only this device, since each has its own, and you can revoke it.
 
+> [!IMPORTANT]
+> **Turn on your chip's readout protection before a product leaves you.** Without it, anyone with a debugger reads the device's key and
+> your firmware, and with an enrollment token built in, that too.
+
+A crash report holds the crashing thread's registers and stack, and so whatever your application had there. Tracegale leaves no keys on a
+stack. Leave `CONFIG_DEBUG_COREDUMP_MEMORY_DUMP_LINKER_RAM` off, though: it sends all of the RAM, and the device's key with it.
+
 ### Random numbers
 
 TLS is only as safe as its random numbers. Where upstream Zephyr has no driver for a chip's generator, such as on the nRF5340's
@@ -805,7 +811,8 @@ Updates are on by default when the build has all of these. If not, the build war
 
 - [ ] MCUboot with two image slots. With sysbuild, Tracegale adds it on every board that has a `boot_partition`
 - [ ] A signing key of your own
-- [ ] Settings storage: `CONFIG_SETTINGS` with a backend, `CONFIG_FLASH` and `CONFIG_FLASH_MAP`
+- [ ] Settings storage: `CONFIG_SETTINGS` with a backend, `CONFIG_FLASH` and `CONFIG_FLASH_MAP`. If your application fills it, updates stop until
+  there's room again, and the server shows them as failed for storage
 
 > [!CAUTION]
 > **In a product, set `CONFIG_TRACEGALE_OTA_REQUIRED=y`.** The build then fails if updates are off, instead of printing a warning that's
@@ -879,34 +886,17 @@ SB_CONFIG_BOOT_ENCRYPTION_KEY_FILE="/path/outside/the/repository/encryption-key.
 
 ### Moving from another updater
 
-The first image with Tracegale arrives some other way, so Tracegale can't put it on trial. If your old updater asks MCUboot for a test
-rather than a permanent install, give that first image a trial of your own:
+The first image with Tracegale arrives through your old updater. If that asks MCUboot for a test rather than a permanent install,
+Tracegale looks after the trial as if the image were its own:
 
-```c
-#include <zephyr/dfu/mcuboot.h>
-#include <zephyr/sys/reboot.h>
+- **It keeps the image** after the first check-in that works. With `CONFIG_TRACEGALE_OTA_CONFIRM=n`, your code does.
+- **Or it brings the old one back:** after `CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S` without that, it restarts the device. One that isn't
+  provisioned yet, or still waits to be approved, is left alone.
+- **Until then the second slot isn't touched,** since it holds the image to go back to. An update that waits on the server comes after.
 
-/* After the first check-in, or after 15 minutes, whichever comes first. Needs CONFIG_TRACEGALE_OTA=y. */
-static void first_image_trial(struct k_work *work)
-{
-	struct tracegale_status status;
+The log calls it update 0. If the old updater stays, with a rule of its own for keeping an image, set `CONFIG_TRACEGALE_OTA_CONFIRM=n` and
+confirm images in your own code.
 
-	tracegale_get_status(&status);
-	if (mcuboot_swap_type() != BOOT_SWAP_TYPE_REVERT || status.update_state != TRACEGALE_UPDATE_NONE) {
-		return; /* Not on trial, or Tracegale is looking after it. */
-	}
-	if (status.checkins_answered > 0) {
-		(void)boot_write_img_confirmed();
-	} else if (k_uptime_get() > 15 * 60 * MSEC_PER_SEC) {
-		sys_reboot(SYS_REBOOT_WARM); /* MCUboot brings the old image back. */
-	} else {
-		(void)k_work_reschedule(k_work_delayable_from_work(work), K_SECONDS(10));
-	}
-}
-
-K_WORK_DELAYABLE_DEFINE(first_image_work, first_image_trial);
-/* In main(): k_work_schedule(&first_image_work, K_SECONDS(10)); */
-```
 Keep `CONFIG_TRACEGALE_HARDWARE` and the signing key as the devices' bootloaders expect. Stop the old updater from writing the second
 slot, or [share it](#updates-and-your-application).
 
@@ -1264,25 +1254,25 @@ included. CI fails if a figure grows by more than 32 bytes, so growth is always 
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 117,668 bytes | 34,408 bytes |
-| v4.4 | 114,292 bytes | 34,696 bytes |
-| v3.7 | 115,728 bytes | 31,994 bytes |
+| v4.5 | 117,752 bytes | 34,416 bytes |
+| v4.4 | 114,376 bytes | 34,704 bytes |
+| v3.7 | 115,816 bytes | 32,002 bytes |
 
 #### MQTT
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 118,664 bytes | 34,093 bytes |
-| v4.4 | 115,284 bytes | 34,381 bytes |
-| v3.7 | 116,720 bytes | 31,679 bytes |
+| v4.5 | 118,756 bytes | 34,101 bytes |
+| v4.4 | 115,376 bytes | 34,389 bytes |
+| v3.7 | 116,816 bytes | 31,687 bytes |
 
 #### Updates, added to either
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 10,760 bytes | 1,000 bytes |
-| v4.4 | 10,816 bytes | 1,000 bytes |
-| v3.7 | 10,004 bytes | 992 bytes |
+| v4.5 | 10,888 bytes | 1,001 bytes |
+| v4.4 | 10,940 bytes | 1,001 bytes |
+| v3.7 | 10,732 bytes | 993 bytes |
 
 MCUboot and the second image slot cost more than this, and are the same with any update system.
 

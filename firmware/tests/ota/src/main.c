@@ -7,6 +7,7 @@
  * the bootloader itself is a stand-in.
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -17,6 +18,7 @@
 #include <tracegale/tracegale.h>
 
 #include "fake.h"
+#include "fake_creds.h"
 #include "store.h"
 #include "wire.h"
 
@@ -39,6 +41,33 @@ static uint8_t older[LEN_NEXT];
 static uint8_t equal[LEN_NEXT];
 static const uint8_t garbage[16] = {0xde, 0xad, 0xbe, 0xef, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 
+/* The application fills the storage that it shares with Tracegale, until nothing more fits, and makes room again. */
+static int filled;
+
+static void fill_storage(void)
+{
+	static const uint8_t value[48] = {1};
+	char name[16];
+
+	/* With large values first, and then the last bytes with small ones. */
+	for (size_t len = sizeof(value); len > 0; len /= 4) {
+		do {
+			snprintf(name, sizeof(name), "app/%d", filled);
+		} while (settings_save_one(name, value, len) == 0 && ++filled < 2000);
+	}
+	zassert_true(filled < 2000, "the storage never fills up");
+}
+
+static void free_storage(void)
+{
+	char name[16];
+
+	for (; filled > 0; filled--) {
+		snprintf(name, sizeof(name), "app/%d", filled - 1);
+		(void)settings_delete(name);
+	}
+}
+
 static void *setup(void)
 {
 	make_image(base, sizeof(base), 2, 1);
@@ -55,6 +84,8 @@ static void before(void *fixture)
 {
 	ARG_UNUSED(fixture);
 	fake_server_reset();
+	/* If the last test failed with it full. */
+	free_storage();
 	device_reset(base, sizeof(base));
 	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
 	zassert_equal(update_result(), TRACEGALE_UPDATE_NO_RESULT);
@@ -690,6 +721,51 @@ ZTEST(ota, test_the_trial_waits_for_a_link_that_is_down_at_boot)
 	zassert_equal(restarts.revert, 1);
 }
 
+/* An image on trial that another updater installed, as the first image with Tracegale is in a product that had one before. */
+ZTEST(ota, test_another_updaters_trial)
+{
+	if (!swaps()) {
+		ztest_test_skip();
+	}
+	other_updater_installs(next, sizeof(next));
+	zassert_true(in_slot(SLOT0, 0, next, sizeof(next)));
+	zassert_equal(update_state(), TRACEGALE_UPDATE_TESTING);
+	offer(other, sizeof(other), 6);
+	srv.offline = true;
+	zassert_equal(checkin(), -TRACEGALE_ERR_CONNECT);
+	zassert_true(in_slot(SLOT1, 0, base, sizeof(base)), "the image to go back to is still there");
+
+	/* The first check-in that works keeps the new one, and only then is the slot free for the update that waits. */
+	srv.offline = false;
+	zassert_ok(checkin());
+	zassert_equal(srv.results, 0, "the server knows nothing of that update");
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(other, sizeof(other), 6);
+	k_sleep(K_SECONDS(TRIAL + 1));
+	zassert_equal(restarts.revert, 0);
+}
+
+ZTEST(ota, test_another_updaters_trial_that_fails)
+{
+	if (!swaps()) {
+		ztest_test_skip();
+	}
+	/* Not provisioned, so that it can't check in says nothing about the image. */
+	other_updater_installs(next, sizeof(next));
+	k_sleep(K_SECONDS(TRIAL + 1));
+	zassert_equal(restarts.revert, 0);
+
+	FAKE_PROVISION();
+	srv.offline = true;
+	k_sleep(K_SECONDS(61));
+	zassert_equal(restarts.revert, 1, "the previous image comes back at the restart that Tracegale asks for");
+	device_restart();
+	zassert_true(in_slot(SLOT0, 0, base, sizeof(base)));
+	zassert_equal(update_state(), TRACEGALE_UPDATE_NONE);
+	zassert_ok(tracegale_provision_erase());
+}
+
 ZTEST(ota, test_abandon_a_partial_download)
 {
 	offer(next, sizeof(next), 5);
@@ -1240,6 +1316,155 @@ ZTEST(ota, test_stored_values_are_not_called_unknown)
 	zassert_equal(settings_runtime_set("tracegale/nothing", garbage, sizeof(garbage)), -ENOENT);
 }
 #endif
+
+ZTEST(ota, test_full_storage)
+{
+	if (IS_ENABLED(CONFIG_FLASH_SIMULATOR_SIMULATE_TIMING)) {
+		/* At the speed of slow flash, NVS takes minutes to tidy up after a thousand values, also in the tests that follow. */
+		ztest_test_skip();
+	}
+	fill_storage();
+	offer(next, sizeof(next), 5);
+	zassert_ok(checkin());
+	zassert_equal(srv.gets, 0, "an update that couldn't be continued isn't begun");
+	zassert_equal(last_outcome(), TRACEGALE_UPDATE_STORAGE);
+	zassert_ok(checkin(), "the device goes on without it");
+
+	free_storage();
+	k_sleep(K_SECONDS(2 * HOLD + 1));
+	zassert_ok(checkin());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+static int full_at;
+
+static void fill_at(void)
+{
+	if (srv.gets == full_at) {
+		fill_storage();
+	}
+}
+
+/* From whichever piece on nothing can be stored, the device never gets stuck, and the update is through once there's room again. */
+ZTEST(ota, test_storage_that_fills_up)
+{
+	if (IS_ENABLED(CONFIG_FLASH_SIMULATOR_SIMULATE_TIMING)) {
+		ztest_test_skip();
+	}
+	for (full_at = 1; full_at <= GETS_NEXT; full_at += 7) {
+		fake_server_reset();
+		device_reset(base, sizeof(base));
+		offer(next, sizeof(next), 5);
+		srv.on_get = fill_at;
+		(void)checkin();
+		srv.on_get = NULL;
+		device_restart();
+		(void)checkin();
+		device_restart();
+		free_storage();
+		for (int tries = 0; !in_slot(SLOT0, 0, next, sizeof(next)) || update_state() != TRACEGALE_UPDATE_NONE; tries++) {
+			zassert_true(tries < 6, "full from piece %d: no update gets through, state %d", full_at, update_state());
+			(void)checkin();
+			if (update_state() == TRACEGALE_UPDATE_RESTART_PENDING) {
+				device_restart();
+			} else {
+				k_sleep(K_SECONDS(4 * HOLD + 1));
+			}
+		}
+	}
+}
+
+/* The same numbers at every run, so that a round that fails can be looked at again. */
+static uint32_t dice(uint32_t sides)
+{
+	static uint32_t x = 2463534242U;
+
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	return x % sides;
+}
+
+struct stored {
+	uint8_t bytes[96];
+	size_t len;
+};
+
+static int read_stored(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg, void *param)
+{
+	struct stored *out = param;
+
+	if ((key == NULL || key[0] == '\0') && len <= sizeof(out->bytes) && read_cb(cb_arg, out->bytes, len) == (ssize_t)len) {
+		out->len = len;
+	}
+	return 0;
+}
+
+/* Changes a stored record as a fault may: a bit turned over, bytes that mean nothing, or a wrong length. */
+static void damage(const char *name)
+{
+	struct stored value = {.len = 0};
+
+	zassert_ok(settings_load_subtree_direct(name, read_stored, &value));
+	if (value.len > 0 && dice(3) > 0) {
+		value.bytes[dice(value.len)] ^= BIT(dice(8));
+	} else {
+		value.len = dice(4) > 0 && value.len > 0 ? value.len : 1 + dice(sizeof(value.bytes));
+		for (size_t i = 0; i < value.len; i++) {
+			value.bytes[i] = dice(256);
+		}
+	}
+	zassert_ok(settings_save_one(name, value.bytes, value.len));
+}
+
+/* A value that stopped the device at every start would be the end of it. So whatever its records of updates say, it starts, and a new
+ * image gets through: at worst after the longest wait that follows failed updates, a day.
+ */
+ZTEST(ota, test_damaged_records)
+{
+	static const char *const names[] = {"tracegale/ota",      "tracegale/ota_wait",   "tracegale/ota_erased",
+					    "tracegale/ota_head", "tracegale/ota_known0", "tracegale/ota_known1"};
+
+	for (uint32_t round = 0; round < 300; round++) {
+		int tries = 0;
+
+		fake_server_reset();
+		device_reset(base, sizeof(base));
+		/* Nothing under way, a download that was cut off, or one that waits for its restart. */
+		offer(next, sizeof(next), 5);
+		if (round % 3 == 1) {
+			srv.drop_get_at = 1 + dice(GETS_NEXT);
+		}
+		if (round % 3 != 0) {
+			(void)checkin();
+		}
+		if (dice(4) == 0 && swaps()) {
+			/* Or an image on trial, whose record is about to be damaged. */
+			device_restart();
+		}
+		for (size_t i = 0; i < ARRAY_SIZE(names); i++) {
+			if (dice(3) == 0) {
+				damage(names[i]);
+			}
+		}
+		device_restart();
+		srv.drop_get_at = 0;
+		offer(other, sizeof(other), 6);
+		while (!in_slot(SLOT0, 0, other, sizeof(other))) {
+			zassert_true(++tries <= 8, "round %u: no update gets through", round);
+			(void)checkin();
+			if (update_state() == TRACEGALE_UPDATE_RESTART_PENDING) {
+				device_restart();
+			} else if (tries > 2) {
+				k_sleep(K_HOURS(25));
+			}
+		}
+		zassert_ok(checkin(), "round %u", round);
+		zassert_equal(update_result(), TRACEGALE_UPDATE_INSTALLED, "round %u", round);
+	}
+}
 
 #if defined(CONFIG_TRACEGALE_OTA_ENCRYPTED)
 

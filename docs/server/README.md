@@ -153,10 +153,10 @@ ones included, so a mistake can't take a fleet with it. An organization keeps at
 
 | Limit | Value |
 |---|---|
-| Passwords | At least 12 characters, stored with Argon2id |
-| Wrong passwords | After 10, the account waits 15 minutes |
+| Passwords | At least 12 characters, and none of the 10,000 most common of that length. Stored with Argon2id |
+| Wrong passwords | After 10, at the login or when changing it, the account waits 15 minutes |
 | Logins | 10 a minute from each address |
-| Sessions | 12 hours, or 30 days with **Keep me signed in** ticked |
+| Sessions | 12 hours, or 30 days with **Keep me signed in** ticked. After single sign-on, always 12 hours |
 
 A request that a role doesn't allow gets 403, and the log says `refused by role`. The last active server administrator can't be
 disabled.
@@ -490,6 +490,8 @@ Put them in `server/.env`, then run `docker compose up -d`.
 |---|---|---|
 | `TRACEGALE_METRICS_MAX_NAMES` | `1000` | How many different metric names the fleet may have, from 20 to 100,000. Values of names beyond it are dropped |
 | `TRACEGALE_LOGS_MAX_PER_DEVICE_DAY` | `10000` | Log records each device may store a day, from 100 to 10,000,000 |
+| `TRACEGALE_CRASHES_MAX_PER_DEVICE_DAY` | `50` | Crashes each device may upload a day, from 1 to 10,000. The device keeps the next one, and sends it later |
+| `TRACEGALE_ENROLL_MAX_PER_KEY_DAY` | `10000` | New devices each enrollment key may add a day, from 1 to 1,000,000. Raise it before a larger production run |
 | `TRACEGALE_SYMBOL_MAX_MB` | `256` | Largest ELF file accepted |
 | `TRACEGALE_IMAGE_MAX_MB` | `16` | Largest firmware image accepted, from 1 to 1024 |
 | `TRACEGALE_IMAGE_QUOTA_MB` | `2048` | Most space all of a project's firmware images may take together, in the database. An upload past it is refused; delete old releases |

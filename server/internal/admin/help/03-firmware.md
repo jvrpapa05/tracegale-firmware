@@ -250,6 +250,8 @@ Settings storage needs room for one value of `CONFIG_TRACEGALE_CRASH_RAM_SIZE` +
 
 - [ ] `CONFIG_TRACEGALE_SHELL_TEST` and `CONFIG_TRACEGALE_SHELL_PROVISION` are off, if anyone untrusted can reach the shell
 - [ ] The image is signed with your own key. With MCUboot's public development key, updates stay off
+- [ ] The chip's readout protection is on, so nobody with a debugger can read the device's key
+- [ ] If an enrollment token is built in, and others can get the image, the token's key waits for approval
 - [ ] The release build's ELF file is uploaded, and you keep a copy
 - [ ] Your existing log lines hold no private data, since logs are sent to the server
 

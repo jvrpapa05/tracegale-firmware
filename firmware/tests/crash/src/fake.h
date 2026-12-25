@@ -47,6 +47,8 @@ struct fake_server {
 	uint32_t error_on_start;
 	bool forget_once;
 	bool stall;
+	/* Takes one byte of each chunk. */
+	bool grudging;
 	bool garbage;
 	/* The device can't connect at all. */
 	bool offline;

@@ -37,6 +37,7 @@
 #include "ota.h"
 #include "service.h"
 #include "sha256.h"
+#include "store.h"
 #include "wire.h"
 
 LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
@@ -178,6 +179,16 @@ static uint32_t waited_before;
 static int64_t hold_from;
 /* The trial of a new image has begun counting. */
 static bool trial_started;
+/* The running image is on trial, but not by this record: another updater installed it, or the record was damaged. It gets the same trial
+ * as one of Tracegale's own, and shows as update 0. Until it's kept, the second slot holds the image to go back to, so nothing is
+ * written there. In MCUboot's swap using offset, a new image also belongs at another place in the slot until then.
+ */
+static bool others_trial;
+
+static uint32_t trial_ref(void)
+{
+	return others_trial ? 0 : st.image_ref;
+}
 /* For the progress line: the tenth of the image last logged. */
 static uint32_t tenth_logged;
 /* Least free stack seen on the thread that ran the download, or UINT32_MAX. */
@@ -1661,7 +1672,7 @@ static int ota_start(struct tg_session *session)
 		/* Only this, in this check-in. A failed image is then not downloaded again straight away. */
 		return send_result(session);
 	}
-	if (st.phase == PHASE_INSTALLING || st.phase == PHASE_TESTING || atomic_get(&paused) != 0 ||
+	if (st.phase == PHASE_INSTALLING || st.phase == PHASE_TESTING || others_trial || atomic_get(&paused) != 0 ||
 	    (session->pending & TG_PENDING_UPDATE) == 0U) {
 		/* An unfinished download stays as it is. It continues when the server offers the same image again. */
 		return TG_STEP_DONE;
@@ -1687,7 +1698,7 @@ void tg_ota_test_forget_pieces(void)
 
 void tg_ota_connected(void)
 {
-	if (st.phase != PHASE_TESTING) {
+	if (st.phase != PHASE_TESTING && !others_trial) {
 		return;
 	}
 #if defined(CONFIG_TRACEGALE_OTA_CONFIRM)
@@ -1697,8 +1708,12 @@ void tg_ota_connected(void)
 	}
 #endif
 	if (boot_is_img_confirmed()) {
-		LOG_INF("Update %u: confirmed, so this image stays", st.image_ref);
-		conclude(TRACEGALE_UPDATE_INSTALLED);
+		LOG_INF("Update %u: confirmed, so this image stays", trial_ref());
+		if (others_trial) {
+			others_trial = false;
+		} else {
+			conclude(TRACEGALE_UPDATE_INSTALLED);
+		}
 	}
 }
 
@@ -1711,15 +1726,24 @@ void tg_ota_closed(void)
 }
 
 #if CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S > 0
+static bool on_trial(void)
+{
+	return (st.phase == PHASE_TESTING || others_trial) && !boot_is_img_confirmed();
+}
+
 static void revert(struct k_work *work)
 {
-	if (st.phase == PHASE_TESTING && !boot_is_img_confirmed()) {
-		LOG_ERR("Update %u: not confirmed after %d s. Restarting, so the bootloader brings the previous image back",
-			st.image_ref, CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S);
-		tracegale_update_restart(TRACEGALE_RESTART_REVERT);
-		/* Still here: the application put it off, so it's asked again later. */
-		(void)k_work_reschedule(k_work_delayable_from_work(work), K_SECONDS(REVERT_AGAIN_S));
+	if (!on_trial()) {
+		return;
 	}
+	/* A device that isn't provisioned can't check in, which says nothing about the image that another updater installed. */
+	if (!others_trial || tg_store_ready()) {
+		LOG_ERR("Update %u: not confirmed after %d s. Restarting, so the bootloader brings the previous image back",
+			trial_ref(), CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S);
+		tracegale_update_restart(TRACEGALE_RESTART_REVERT);
+	}
+	/* Still here: the application put it off, so it's asked again later. */
+	(void)k_work_reschedule(k_work_delayable_from_work(work), K_SECONDS(REVERT_AGAIN_S));
 }
 
 static K_WORK_DELAYABLE_DEFINE(revert_work, revert);
@@ -1781,6 +1805,7 @@ void tg_ota_boot(void)
 			conclude(TRACEGALE_UPDATE_NOT_STARTED);
 		}
 	}
+	others_trial = st.phase != PHASE_TESTING && mcuboot_swap_type() == BOOT_SWAP_TYPE_REVERT;
 #if CONFIG_TRACEGALE_OTA_HOLD_S > 0
 	if (held()) {
 		(void)k_work_reschedule(&wait_work, K_SECONDS(WAIT_SAVE_S));
@@ -1795,7 +1820,7 @@ void tg_ota_trial_start(void)
 {
 #if CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S > 0
 	/* On a link that's down at boot, counted from when the application first has it, or first checks in. */
-	if (!trial_started && st.phase == PHASE_TESTING && !boot_is_img_confirmed()) {
+	if (!trial_started && on_trial()) {
 		trial_started = true;
 		(void)k_work_reschedule(&revert_work, K_SECONDS(CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S));
 	}
@@ -1839,7 +1864,7 @@ enum tracegale_update_result tg_ota_ended(void)
 
 void tg_ota_status(struct tracegale_status *out)
 {
-	out->update_state = (enum tracegale_update_state)st.phase;
+	out->update_state = others_trial && st.phase == PHASE_NONE ? TRACEGALE_UPDATE_TESTING : (enum tracegale_update_state)st.phase;
 	out->update_result = (enum tracegale_update_result)st.outcome;
 	out->update_total = st.phase == PHASE_DOWNLOADING || st.phase == PHASE_INSTALLING ? st.total_len : 0;
 	out->update_offset = 0;

@@ -44,6 +44,31 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.29 to 1.0.0-rc.30
+
+**Firmware**
+
+| If your application | Then |
+|---|---|
+| Has `first_image_trial()` from the guide, for the first image with Tracegale | Delete it. Tracegale does the same by itself, and the old code steps aside for it |
+| Runs without Zephyr, with updates | `tg_port_confirmed()` must be true for an image that was never on trial, such as the first one. Tracegale now takes any other for one on trial |
+| Has another updater too, with a rule of its own for keeping an image | Set `CONFIG_TRACEGALE_OTA_CONFIRM=n`, and confirm images in your own code, Tracegale's updates included. `CONFIG_TRACEGALE_OTA_CONFIRM_TIMEOUT_S` is how long that may take, or 0 for as long as you like. Until now, Tracegale left that updater's images alone |
+
+**CI**
+
+- **Use `actions/deploy@v1.0.0-rc.30`** and `actions/status` of the same version. If your server is behind a login gate, make a new deploy
+  token and revoke the old one: until now, the gate's redirect got it.
+
+**Server:** the database stays at version 21.
+
+| If you | Then |
+|---|---|
+| Enroll more than 10,000 devices a day with one key | Raise `TRACEGALE_ENROLL_MAX_PER_KEY_DAY` first |
+| Have a device that crashes more than 50 times a day | It keeps the newest crash, and sends it the next day. `TRACEGALE_CRASHES_MAX_PER_DEVICE_DAY` raises the limit |
+| Log in with single sign-on | You do so again after 12 hours, whatever **Keep me signed in** said |
+| Upgrade after December 26 | Everyone logs in once more, since the session's cookie has a new name |
+| Wrote an MQTT client of your own | It must offer one of the ciphers for HTTPS with TLS 1.2: ECDHE-ECDSA with AES-GCM or ChaCha20-Poly1305. Tracegale's firmware does |
+
 ## From 1.0.0-rc.28 to 1.0.0-rc.29
 
 **Firmware**

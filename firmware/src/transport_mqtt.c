@@ -52,6 +52,9 @@ static uint16_t packet_id;
 static size_t sent;
 static bool sending;
 
+/* What this call may still read: see TG_TLS_BESIDE_REPLY. */
+static size_t budget;
+
 /* Which part of an incoming packet comes next. */
 enum part {
 	PART_FIRST,
@@ -98,14 +101,18 @@ static int read_part(uint8_t *data, size_t len)
 	uint8_t sink[32];
 
 	while (packet.have < len) {
-		size_t want = len - packet.have;
-		ssize_t got = data != NULL ? tg_tls_receive(sock, &data[packet.have], want)
-					   : tg_tls_receive(sock, sink, MIN(want, sizeof(sink)));
+		size_t want = MIN(len - packet.have, budget);
+		ssize_t got;
 
+		if (want == 0) {
+			return -EAGAIN;
+		}
+		got = data != NULL ? tg_tls_receive(sock, &data[packet.have], want) : tg_tls_receive(sock, sink, MIN(want, sizeof(sink)));
 		if (got < 0) {
 			return (int)got;
 		}
 		packet.have += got;
+		budget -= got;
 	}
 	packet.have = 0;
 	return 0;
@@ -195,6 +202,8 @@ static int send_packet(const uint8_t *data, size_t len, k_timepoint_t deadline)
 static int await_packet(uint8_t kind, uint8_t *data, size_t len, k_timepoint_t deadline)
 {
 	for (;;) {
+		budget = TG_TLS_BESIDE_REPLY;
+
 		int rc = packet.part == PART_REST ? read_part(data, len) : read_header();
 
 		if (rc == 0 && packet.part == PART_REST) {
@@ -385,6 +394,7 @@ static int mqtt_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
 	if (sock < 0) {
 		return -TRACEGALE_ERR_SEND;
 	}
+	budget = rx_cap + TG_TLS_BESIDE_REPLY;
 	for (;;) {
 		int rc = next_part(rx, rx_cap);
 

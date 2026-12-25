@@ -37,8 +37,8 @@ Tracegale is maintained by a small team with no bug bounty.
 
 ## Supported versions
 
-Tracegale hasn't reached version 1. Until it does, only the newest commit on `main` gets security fixes. This policy will list
-supported releases from v1.
+Tracegale hasn't reached version 1. Until it does, only the newest release gets security fixes. This policy will list supported
+releases from v1.
 
 ## Scope
 

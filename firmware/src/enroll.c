@@ -25,6 +25,7 @@
 #include "enroll.h"
 #include "identity.h"
 #include "store.h"
+#include "wipe.h"
 #include "wire.h"
 
 /* With the nRF91 series' modem, the modem makes the device's key pair, and the claim's public key is in its certificate, so
@@ -206,7 +207,7 @@ static int parse_token(const char *text, uint8_t out[SCALAR_LEN])
 	b64[43] = '=';
 	b64[44] = '\0';
 	if (base64_decode(out, SCALAR_LEN, &len, b64, 44) != 0 || len != SCALAR_LEN) {
-		memset(out, 0, SCALAR_LEN);
+		tg_wipe(out, SCALAR_LEN);
 		return -EINVAL;
 	}
 	return 0;
@@ -296,7 +297,7 @@ int tracegale_enroll(const char *token)
 #else
 	if (parse_token(token, value) != 0 || keypair(value, q, false) != 0) {
 #endif
-		memset(value, 0, sizeof(value));
+		tg_wipe(value, sizeof(value));
 		return -TRACEGALE_ERR_BAD_ARGUMENT;
 	}
 	tg_enroll_load();
@@ -308,7 +309,7 @@ int tracegale_enroll(const char *token)
 		st.have_token = true;
 	}
 	k_mutex_unlock(&lock);
-	memset(value, 0, sizeof(value));
+	tg_wipe(value, sizeof(value));
 	if (rc == 0) {
 		tg_core_wake();
 	}
@@ -344,7 +345,7 @@ void tg_enroll_forget(void)
 	k_mutex_lock(&lock, K_FOREVER);
 	(void)settings_delete("tracegale/enroll/token");
 	(void)settings_delete("tracegale/enroll/key");
-	memset(st.key, 0, sizeof(st.key));
+	tg_wipe(st.key, sizeof(st.key));
 	st.have_key = false;
 #if defined(TG_ENROLL_MODEM)
 	/* The next enrollment has the modem make a new pair. */
@@ -400,7 +401,7 @@ static int use_certificate(const struct tg_message *reply, int *detail)
 	if (rc == 0) {
 		rc = tracegale_provision_credential(TRACEGALE_CREDENTIAL_DEVICE_KEY, key, sizeof(key));
 	}
-	memset(key, 0, sizeof(key));
+	tg_wipe(key, sizeof(key));
 	if (rc == 0) {
 		rc = tg_store_commit();
 	}
@@ -470,21 +471,21 @@ int tg_enroll_prepare(uint8_t *buf, size_t cap, int *detail)
 	if (rc == 0) {
 		rc = keypair(st.key, st.point, false);
 	}
-	memset(scalar, 0, sizeof(scalar));
+	tg_wipe(scalar, sizeof(scalar));
 #endif
 	k_mutex_unlock(&lock);
 	if (rc != 0) {
 #if defined(TG_ENROLL_MODEM)
 		tg_cred_hold_offline(false);
 #endif
-		memset(claim_key, 0, sizeof(claim_key));
+		tg_wipe(claim_key, sizeof(claim_key));
 		LOG_ERR("Can't make or keep the device's key pair: %d", rc);
 		*detail = rc;
 		return -TRACEGALE_ERR_STORAGE;
 	}
 	rc = tg_store_use_claim(CONFIG_TRACEGALE_SERVER_HOST, CONFIG_TRACEGALE_SERVER_PORT, CONFIG_TRACEGALE_SERVER_CA,
 				CONFIG_TRACEGALE_ENROLL_CERT, claim_key, sizeof(claim_key));
-	memset(claim_key, 0, sizeof(claim_key));
+	tg_wipe(claim_key, sizeof(claim_key));
 #if defined(TG_ENROLL_MODEM)
 	/* Back online. If LTE isn't up again yet the connection below fails, and the device tries again as soon as it is. */
 	tg_cred_hold_offline(false);

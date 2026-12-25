@@ -14,7 +14,8 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
   emulated board.
 - Enrollment.
 - Crash capture surviving a reset with MCUboot on a real chip, and a power cut while a crash is being saved.
-- Zephyr's own cellular driver with PPP; cellular has run only through a modem that does TLS itself.
+- Zephyr's own cellular driver with PPP. In every release's check it runs through a [simulated modem](../reports/2026-12-25-bad-networks.md);
+  real cellular links have been used only with a modem that does TLS itself.
 - Zephyr v3.7 on its own TCP stack.
 
 **Meanwhile:** try updates on a few devices in a test cohort before the fleet; that's what cohorts are for.
@@ -35,7 +36,7 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
   that clears RAM at a reset.
 - **Without Zephyr,** the firmware is tested on Linux and on an emulated Cortex-M4, not on a real chip, and no port to another RTOS comes with
   it. [What you write yourself](without-zephyr.md#the-functions-to-write) includes crash capture.
-- **Keys are kept in plain flash** unless the chip encrypts it. One device's key exposes only that device.
+- **Keys are kept in plain flash** unless the chip encrypts it, so turn on its readout protection. One device's key exposes only that device.
 - **Without a transport,** nothing is kept: crash capture, metrics and logs need a link.
 - **Only the application's image is updated.** A separate network core isn't. MCUboot's direct-XIP, RAM-load and single-slot
   modes turn updates off.
@@ -65,6 +66,7 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
   wasn't kept. The server still refuses everything it sends. Devices added since, enrolled devices and enrollment keys are.
 - **Device certificates can't be rotated remotely.** If a device's key leaks, revoke the device and provision it again.
 - **Symbol files have no total limit.** Delete those of builds no device runs any more.
+- **An account's API tokens have no end date.** Revoke those you don't use. Deploy and service tokens do end.
 - **Metrics:** a counter can be counted twice when a reply is lost, and fleet figures go in the hour a report arrived.
 - **Secrets are files on Docker volumes,** protected by permissions. Someone with root on the host can read them; backups hold
   them encrypted.

@@ -77,6 +77,25 @@ static void after(void *fixture)
 	zsock_close(pair[1]);
 }
 
+/* A server that sends more than fits, or never stops, can't hold the caller up: one call reads what a reply takes, and the next goes on
+ * from there. The stream stays in step.
+ */
+ZTEST(https, test_more_than_a_reply)
+{
+	static char body[901];
+	uint8_t rx[64];
+	size_t len = 0;
+	int detail = 0;
+
+	memset(body, 'x', sizeof(body) - 1);
+	put("HTTP/1.1 200 OK\r\nContent-Length: 900\r\n\r\n");
+	put(body);
+	zassert_equal(t->receive(rx, sizeof(rx), &len, &detail), TG_LINK_BUSY, "it read everything in one call");
+	zassert_equal(t->receive(rx, sizeof(rx), &len, &detail), -TRACEGALE_ERR_TOO_LARGE);
+	put("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+	expect(0, "ok", 0);
+}
+
 /* A response that comes a byte at a time, with a call after each: only the last finds it whole. */
 static void expect_bytewise(const char *response, int want_rc, const char *want_body)
 {

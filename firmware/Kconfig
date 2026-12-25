@@ -628,8 +628,9 @@ config TRACEGALE_OTA_CONFIRM
 	default y
 	help
 	  A new image runs on trial at first. With this on, Tracegale confirms it after its first check-in that works,
-	  which shows it can start, join the network and reach the server, and so can be updated again. Turn it off to
-	  confirm in your own code with boot_write_img_confirmed(), after your own checks.
+	  which shows it can start, join the network and reach the server, and so can be updated again. That goes for an
+	  image that another updater put on trial too. Turn it off to confirm in your own code with
+	  boot_write_img_confirmed(), after your own checks.
 
 config TRACEGALE_OTA_CONFIRM_TIMEOUT_S
 	int "Seconds a new image has to be confirmed"

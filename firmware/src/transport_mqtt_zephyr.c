@@ -61,11 +61,19 @@ static struct {
 	size_t *rx_len;
 } seen;
 
+/* The most of a payload that's read only to be thrown away. A larger one, which this server never sends, ends the connection: nothing
+ * looks at the deadline until all of a payload has come.
+ */
+#define DISCARD_MAX 8192
+
 /* Reads and throws away len bytes of a publication's payload. */
 static int discard(struct mqtt_client *c, size_t len)
 {
 	uint8_t sink[32];
 
+	if (len > DISCARD_MAX) {
+		return -EMSGSIZE;
+	}
 	while (len > 0) {
 		int got = mqtt_read_publish_payload_blocking(c, sink, MIN(len, sizeof(sink)));
 

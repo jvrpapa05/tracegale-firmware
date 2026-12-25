@@ -301,7 +301,10 @@ int tg_port_install_request(void)
 
 bool tg_port_confirmed(void)
 {
-	return slots[TG_PORT_SLOT_RUNNING][SLOT_SIZE - FROM_END_IMAGE_OK] == 1;
+	const uint8_t *slot = slots[TG_PORT_SLOT_RUNNING];
+
+	/* An image without MCUboot's mark at its end was never on trial. */
+	return memcmp(&slot[SLOT_SIZE - FROM_END_MAGIC], magic, sizeof(magic)) != 0 || slot[SLOT_SIZE - FROM_END_IMAGE_OK] == 1;
 }
 
 int tg_port_confirm(void)

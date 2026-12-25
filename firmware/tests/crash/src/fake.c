@@ -108,6 +108,7 @@ static int fake_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t c
 	zassert_true(tg_read_bytes(&m, 2, &bytes, &len));
 	zassert_true(len <= srv.chunk_max, "a chunk larger than the server allows");
 	srv.bytes_received += len;
+	len = srv.grudging ? 1 : len;
 	if (!srv.stall && value == srv.have && value + len <= srv.total) {
 		memcpy(&srv.data[srv.have], bytes, len);
 		srv.have += len;

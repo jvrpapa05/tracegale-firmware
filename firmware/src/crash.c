@@ -31,6 +31,11 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 #define CHUNK_OVERHEAD 25
 /* Give up on a dump the server keeps refusing as damaged, rather than send it forever. */
 #define MAX_HASH_MISMATCHES 3
+/* The most chunks one upload takes, so that a server that's been broken into can't keep a device sending: it has to take this much of
+ * each, and a few more are for chunks whose reply was lost.
+ */
+#define CHUNK_LEAST 64
+#define CHUNKS_SPARE 8
 
 static uint8_t hash_mismatches;
 
@@ -106,6 +111,7 @@ static struct {
 	/* The chunk that was sent, once the server has said where to start. */
 	bool sending;
 	uint32_t offset;
+	uint32_t chunks;
 	uint8_t stalled;
 	bool restarted;
 	/* Uploads finished on this connection. */
@@ -147,6 +153,7 @@ static int write_start(struct tg_session *session)
 
 	up.id = session->new_id();
 	up.sending = false;
+	up.chunks = 0;
 	tg_write_begin(&w, session->buf, session->cap, TG_XFER_START, up.id, 3 + (build_id_len > 0) + (flags != 0));
 	tg_write_uint(&w, 0, TG_XFER_KIND_COREDUMP);
 	tg_write_uint(&w, 1, up.size);
@@ -166,8 +173,8 @@ static int write_chunk(struct tg_session *session, const struct xfer_status *sta
 	uint32_t offset = status->next_offset;
 	struct tg_writer w;
 
-	if (offset >= up.size || status->chunk_max == 0 || up.stalled > 2) {
-		/* The server has all of it but hasn't accepted it, or isn't making progress. */
+	if (offset >= up.size || status->chunk_max == 0 || up.stalled > 2 || up.chunks >= up.size / CHUNK_LEAST + CHUNKS_SPARE) {
+		/* The server has all of it but hasn't accepted it, or isn't making progress, or hardly any. */
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	size_t len = MIN(MIN((size_t)status->chunk_max, session->cap - CHUNK_OVERHEAD), up.size - offset);
@@ -175,6 +182,7 @@ static int write_chunk(struct tg_session *session, const struct xfer_status *sta
 	up.id = session->new_id();
 	up.sending = true;
 	up.offset = offset;
+	up.chunks++;
 	tg_write_begin(&w, session->buf, session->cap, TG_XFER_CHUNK, up.id, 3);
 	tg_write_uint(&w, 0, status->xfer_id);
 	tg_write_uint(&w, 1, offset);

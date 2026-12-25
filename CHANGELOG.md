@@ -4,6 +4,30 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.30 (2026-12-25)
+
+What to do to move from rc.29: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **A security review of everything, before version 1.** Eighteen weaknesses found and fixed. None let a stranger in.
+  [The report](docs/reports/2026-12-25-security-review.md) lists them all, and the [threat model](docs/security/threat-model.md) is
+  rewritten. The ones to know of:
+  - **The CI script sends its token nowhere else.** Behind a login gate, a redirect took the deploy token along to the gate.
+  - **A server that's been broken into can't hold up your application** by never ending an answer, nor keep a crash's upload going.
+  - **Projects can't touch each other's symbol files** any more, not even with the same build.
+  - **One device, or one leaked enrollment token, can't fill the server:** 50 crashes a day for each device, and 10,000 new devices a day
+    for each key. Both are settings.
+  - **Accounts:** the 10,000 most common passwords are refused, wrong tries count wherever they're made, and single sign-on lasts 12
+    hours at most.
+- **Tracegale looks after an image that another updater put on trial,** such as the first one with Tracegale. It keeps it after a check-in
+  that works, or brings the old image back. The code for that in the guide is gone: you don't need it any more.
+- Fixed: **an update could erase the image to go back to,** when a check-in found one while such an image was still on trial. In MCUboot's
+  default mode, that update didn't start either.
+- **Whatever a fault leaves in a device's storage, the device starts, and updates go on.** More than 1,200 devices with damaged flash, full
+  storage, and 534 power cuts in the middle of a swap of two images: [the report](docs/reports/2026-12-25-damaged-storage.md). That's how
+  the fault above was found.
+- **Every image of the server carries the licences of all it holds,** in `/usr/share/licenses`: each package with its licence and where its source is,
+  and the full texts. A package that comes in without one stops the build.
+
 ## 1.0.0-rc.29 (2026-12-25)
 
 What to do to move from rc.28: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

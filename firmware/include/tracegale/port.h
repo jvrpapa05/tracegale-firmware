@@ -182,7 +182,10 @@ int tg_port_slot_write(enum tg_port_slot slot, size_t at, const void *data, size
 int tg_port_slot_erase(enum tg_port_slot slot, size_t at, size_t len);
 /** Has the bootloader try the image in the update slot at the next restart. */
 int tg_port_install_request(void);
-/** Whether the running image stays after a restart. */
+/**
+ * Whether the running image stays after a restart. That's also so for one that was never on trial, such as the first. Any other is on
+ * trial, whoever installed it, and Tracegale looks after it: it's confirmed after a check-in that works, or the device restarts.
+ */
 bool tg_port_confirmed(void);
 int tg_port_confirm(void);
 

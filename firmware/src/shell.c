@@ -28,6 +28,7 @@
 #if defined(CONFIG_TRACEGALE_ENROLL)
 #include "enroll.h"
 #endif
+#include "wipe.h"
 
 static const char *const state_names[] = {"unprovisioned", "connecting", "idle", "backing off", "waiting for link"};
 
@@ -204,13 +205,14 @@ static int cmd_cred(const struct shell *sh, size_t argc, char **argv)
 		return 0;
 	}
 	if (base64_decode(decoded, sizeof(decoded), &len, argv[2], strlen(argv[2])) != 0) {
+		tg_wipe(decoded, sizeof(decoded));
 		shell_error(sh, "not valid base64, or a piece over %u bytes", (unsigned int)sizeof(decoded));
 		return -EINVAL;
 	}
 	int rc = tg_store_append(type, decoded, len);
 
 	/* The buffer held key material. */
-	memset(decoded, 0, sizeof(decoded));
+	tg_wipe(decoded, sizeof(decoded));
 	if (rc != 0) {
 		shell_error(sh, "error %d: credential too large", -rc);
 		return rc;

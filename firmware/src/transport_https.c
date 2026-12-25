@@ -39,6 +39,9 @@ static size_t in_end;
 /* How much of the request under way has gone. */
 static size_t sent;
 
+/* What this call may still read: see TG_TLS_BESIDE_REPLY. */
+static size_t budget;
+
 /* Which part of the response comes next. */
 enum part {
 	PART_STATUS,
@@ -72,6 +75,14 @@ static void forget_input(void)
 	memset(&response, 0, sizeof(response));
 }
 
+static ssize_t take(uint8_t *data, size_t cap)
+{
+	ssize_t got = budget > 0 ? tg_tls_receive(sock, data, MIN(cap, budget)) : -EAGAIN;
+
+	budget -= MAX(got, 0);
+	return got;
+}
+
 /*
  * The next line of a response's head, without its CRLF, as a string in the buffer, valid until the next read.
  *
@@ -98,7 +109,7 @@ static int read_line(char **line)
 		if (in_end == sizeof(in)) {
 			return -E2BIG;
 		}
-		ssize_t got = tg_tls_receive(sock, &in[in_end], sizeof(in) - in_end);
+		ssize_t got = take(&in[in_end], sizeof(in) - in_end);
 
 		if (got < 0) {
 			return (int)got;
@@ -131,7 +142,7 @@ static int read_body(uint8_t *rx)
 			memcpy(to, &in[in_start], got);
 			in_start += got;
 		} else {
-			got = tg_tls_receive(sock, to, want);
+			got = take(to, want);
 			if (got < 0) {
 				return (int)got;
 			}
@@ -276,6 +287,7 @@ static int https_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail
 	char *line = NULL;
 	int rc;
 
+	budget = rx_cap + TG_TLS_BESIDE_REPLY;
 	do {
 		rc = response.part == PART_BODY || response.part == PART_CHUNK ? read_body(rx) : read_line(&line);
 		if (rc == -EAGAIN) {

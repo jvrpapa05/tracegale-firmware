@@ -121,6 +121,18 @@ struct outcome {
 	uint8_t rx[EXCHANGES][256];
 };
 
+/* One call of receive(), which must give the turn back once it has read what a reply takes, however much more there is. */
+static int receive(const struct tg_link *link, uint8_t *rx, size_t cap, size_t *len, int *detail)
+{
+	size_t before = input_left;
+	int rc = link->receive(rx, cap, len, detail);
+
+	if (before - input_left > cap + TG_TLS_BESIDE_REPLY) {
+		__builtin_trap();
+	}
+	return rc;
+}
+
 static void session(const uint8_t *data, size_t len, bool pieces, struct outcome *out)
 {
 	static const uint8_t hello[] = {0x84, 0x01, 0x01, 0x01, 0xa0};
@@ -143,7 +155,7 @@ static void session(const uint8_t *data, size_t len, bool pieces, struct outcome
 		while ((rc = link->send(hello, sizeof(hello), &detail)) == TG_LINK_BUSY) {
 		}
 		if (rc == 0) {
-			while ((rc = link->receive(out->rx[i], sizeof(out->rx[i]), &got, &detail)) == TG_LINK_BUSY) {
+			while ((rc = receive(link, out->rx[i], sizeof(out->rx[i]), &got, &detail)) == TG_LINK_BUSY) {
 			}
 		}
 		out->rc[i] = rc;

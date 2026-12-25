@@ -89,6 +89,24 @@ ZTEST(ota_options, test_application_does_not_confirm)
 	zassert_equal(last_outcome(), TRACEGALE_UPDATE_REVERTED);
 }
 
+/* While an image that another updater installed is on trial, the second slot holds the one to go back to. */
+ZTEST(ota_options, test_another_updaters_trial_keeps_the_slot)
+{
+	other_updater_installs(next, sizeof(next));
+	zassert_equal(update_state(), TRACEGALE_UPDATE_TESTING);
+	offer(older, sizeof(older), 5);
+	zassert_ok(checkin());
+	zassert_ok(checkin());
+	zassert_equal(srv.checks, 0, "no update is taken during a trial, whoever's it is");
+	zassert_true(in_slot(SLOT1, 0, base, sizeof(base)));
+
+	confirm_running();
+	zassert_ok(checkin());
+	zassert_equal(update_state(), TRACEGALE_UPDATE_RESTART_PENDING);
+	device_restart();
+	zassert_true(in_slot(SLOT0, 0, older, sizeof(older)));
+}
+
 ZTEST(ota_options, test_older_image_taken)
 {
 	offer(older, sizeof(older), 5);

@@ -117,6 +117,9 @@ extern bool bootloader_refuses;
  */
 void device_restart(void);
 
+/* Another updater, such as MCUmgr, writes this image to the second slot and has MCUboot try it. Tracegale has no record of it. */
+void other_updater_installs(const uint8_t *image, size_t len);
+
 /* Puts the device back as new: this image in the first slot, an empty second slot, and no record of any update. */
 void device_reset(const uint8_t *running, size_t len);
 

@@ -55,8 +55,8 @@
  *   again after it returned an error. On a link with one connection for the whole attempt, fail that call at once.
  *
  * The server must always be verified: its certificate chain and signature, against the CA from tg_store_credential(), and
- * the host name. A modem that can't check the name must at least refuse a certificate that isn't for server authentication,
- * since the same CA signs the devices' certificates: see "Your own connection" in docs/firmware/README.md. Checking expiry needs the time, which a device without a clock doesn't have before it connects. Tracegale's
+ * the host name. That CA signs nothing but the server's own certificate, so a modem that can't check the name is still safe with the
+ * chain alone. Checking expiry needs the time, which a device without a clock doesn't have before it connects. Tracegale's
  * own TLS on Zephyr checks expiry only if the application turns on CONFIG_MBEDTLS_HAVE_TIME_DATE and keeps the clock set.
  * The server's CA is private to one server, so an expired certificate isn't one a stranger could have obtained. A modem that
  * refuses to connect without a clock can be told the time, or have its expiry check turned off; the chain, signature and

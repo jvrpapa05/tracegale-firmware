@@ -38,6 +38,14 @@ GATE = ("the server answered with a web page, not Tracegale's API. Is a login ga
         "server from inside, with a self-hosted runner")
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """Tracegale's API never redirects. A login gate in front of it does, to a page of its own, and urllib would hand the token to that
+    page's host, whoever's it is."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class Api:
     def __init__(self, server, token, ca_pem=None, ca_file=None):
         url = urllib.parse.urlsplit(server.strip())
@@ -52,6 +60,7 @@ class Api:
             self.context = ssl.create_default_context(cafile=ca_file)
         elif ca_pem and ca_pem.strip():
             self.context = ssl.create_default_context(cadata=ca_pem.strip() + "\n")
+        self.opener = urllib.request.build_opener(_NoRedirects, urllib.request.HTTPSHandler(context=self.context))
 
     def call(self, method, path, body=None, content_type=None, ok=(200, 201, 204)):
         """Makes one request, trying again when the server or the network is briefly away. Returns (status, JSON)."""
@@ -61,13 +70,15 @@ class Api:
         for attempt in range(1, ATTEMPTS + 1):
             request = urllib.request.Request(self.base + path, data=body, method=method, headers=headers)
             try:
-                with urllib.request.urlopen(request, timeout=TIMEOUT_S, context=self.context) as response:
+                with self.opener.open(request, timeout=TIMEOUT_S) as response:
                     raw = response.read()
                     answer = _json(raw)
                     if answer is None:
                         raise Failed(GATE)
                     return response.status, answer
             except urllib.error.HTTPError as e:
+                if 300 <= e.code < 400:
+                    raise Failed(f"{method} {path}: {e.code}, which sends this elsewhere: {GATE}") from None
                 raw = e.read()
                 answer = _json(raw)
                 if answer is None:

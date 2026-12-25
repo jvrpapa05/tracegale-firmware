@@ -3,11 +3,13 @@
 """Tests for tracegale_deploy.py that need no server. server/test/e2e_compose.py runs it against a real one."""
 
 import contextlib
+import http.server
 import io
 import json
 import os
 import ssl
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -81,7 +83,7 @@ class Certificates(unittest.TestCase):
         error = ssl.SSLCertVerificationError(1, "certificate verify failed")
         error.verify_message = "unable to get local issuer certificate"
         api = td.Api("https://fleet.test", "t")
-        with mock.patch.object(td.urllib.request, "urlopen", side_effect=td.urllib.error.URLError(error)) as opened:
+        with mock.patch.object(api.opener, "open", side_effect=td.urllib.error.URLError(error)) as opened:
             with self.assertRaises(td.Failed) as raised:
                 api.call("GET", "/api/v1/rollouts")
         self.assertEqual(opened.call_count, 1)
@@ -103,7 +105,7 @@ class Answers(unittest.TestCase):
     def test_a_web_page_that_answers_200_points_at_a_login_gate(self):
         api = td.Api("https://fleet.test", "t")
         page = self.Page(b"<!DOCTYPE html><html><body>Sign in</body></html>")
-        with mock.patch.object(td.urllib.request, "urlopen", return_value=page):
+        with mock.patch.object(api.opener, "open", return_value=page):
             with self.assertRaises(td.Failed) as raised:
                 api.call("POST", "/api/v1/releases?hardware=b", b"image", "application/octet-stream")
         self.assertIn("login gate", str(raised.exception))
@@ -111,7 +113,7 @@ class Answers(unittest.TestCase):
     def test_a_web_page_with_an_error_status_points_at_a_login_gate(self):
         api = td.Api("https://fleet.test", "t")
         error = td.urllib.error.HTTPError("https://fleet.test/api/v1/rollouts", 401, "Unauthorized", {}, io.BytesIO(b"<html>Log in</html>"))
-        with mock.patch.object(td.urllib.request, "urlopen", side_effect=error):
+        with mock.patch.object(api.opener, "open", side_effect=error):
             with self.assertRaises(td.Failed) as raised:
                 api.call("GET", "/api/v1/rollouts")
         self.assertIn("401", str(raised.exception))
@@ -119,8 +121,39 @@ class Answers(unittest.TestCase):
 
     def test_an_empty_answer_is_fine(self):
         api = td.Api("https://fleet.test", "t")
-        with mock.patch.object(td.urllib.request, "urlopen", return_value=self.Page(b"")):
+        with mock.patch.object(api.opener, "open", return_value=self.Page(b"")):
             self.assertEqual(api.call("DELETE", "/api/v1/releases/3"), (200, {}))
+
+    def test_the_token_never_follows_a_redirect(self):
+        # The gate redirects to its own host, which would see the token: real servers, since what urllib does by itself is the point.
+        seen = []
+
+        class Gate(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.server.name, self.headers.get("Authorization")))
+                self.send_response(302 if self.server.name == "gate" else 200)
+                self.send_header("Location", f"http://127.0.0.1:{other.server_port}/sign-in")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            do_POST = do_GET
+
+            def log_message(self, *_):
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Gate) as gate, http.server.HTTPServer(("127.0.0.1", 0), Gate) as other:
+            gate.name, other.name = "gate", "other"
+            for server in (gate, other):
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            api = td.Api("https://fleet.test", "secret")
+            api.base = f"http://127.0.0.1:{gate.server_port}"
+            for method in ("GET", "POST"):
+                with self.assertRaises(td.Failed) as raised:
+                    api.call(method, "/api/v1/rollouts", b"{}" if method == "POST" else None)
+                self.assertIn("login gate", str(raised.exception))
+            gate.shutdown()
+            other.shutdown()
+        self.assertEqual(seen, [("gate", "Bearer secret")] * 2)
 
 
 class Deploy(unittest.TestCase):
