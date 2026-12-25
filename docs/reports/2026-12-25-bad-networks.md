@@ -1,7 +1,7 @@
 # Fifteen bad networks, and a modem that hangs
 
-**2026-12-25, on 1.0.0-rc.29. Over every network simulated, from weak Wi-Fi to NB-IoT, a device enrolled, sent its crash and updated
-itself. Of 1,355 log records, none was lost and none arrived twice.** The same runs in every release's check now.
+**Headline:** over every network simulated, from weak Wi-Fi to NB-IoT, a device enrolled, sent its crash and updated itself. Of 1,355 log
+records, none was lost and none arrived twice. The same runs in every release's check now.
 
 ## What was tested
 
@@ -52,7 +52,7 @@ in the table; installs it, and reports it.
 
 ## Setup
 
-QEMU's `mps2-an385` board (Arm Cortex-M3) with Zephyr v4.5.0; the server from the same source; [the usual
+Tracegale 1.0.0-rc.29. QEMU's `mps2-an385` board (Arm Cortex-M3) with Zephyr v4.5.0; the server from the same source; [the usual
 machine](README.md#the-test-machine). The raw figures are in [`data/2026-12-25-bad-networks.json`](data/2026-12-25-bad-networks.json).
 
 ## How to repeat it
