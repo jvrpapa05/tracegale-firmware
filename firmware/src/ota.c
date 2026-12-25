@@ -30,6 +30,7 @@
 
 #include <tracegale/tracegale.h>
 
+#include "ack.h"
 #include "build_id.h"
 #include "compat.h"
 #include "core.h"
@@ -796,17 +797,10 @@ static int hash_step(struct tg_session *session, uint8_t digest[TG_SHA256_SIZE])
 /* Reads the reply to the message o.id. Bad data can only fail this attempt. */
 static int read_reply(struct tg_session *session, struct tg_message *reply)
 {
-	uint32_t code = 0;
-
 	if (tg_read_message(session->buf, session->len, reply) != 0 || reply->id != o.id) {
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
-	if (reply->type == TG_ERROR) {
-		(void)tg_read_uint(reply, 0, &code);
-		session->detail = code;
-		return -TRACEGALE_ERR_SERVER;
-	}
-	return 0;
+	return reply->type == TG_ERROR ? tg_read_refusal(session, reply) : 0;
 }
 
 /* @return true for a refusal that isn't worth failing the check-in for, because asking again soon can't help. */
@@ -1209,11 +1203,8 @@ static int piece_step(struct tg_session *session)
 		return next_piece(session);
 	}
 	if (reply.type == TG_ERROR) {
-		uint32_t code = 0;
-
-		(void)tg_read_uint(&reply, 0, &code);
-		o.failure = -TRACEGALE_ERR_SERVER;
-		o.failure_detail = code;
+		o.failure = tg_read_refusal(session, &reply);
+		o.failure_detail = session->detail;
 		o.draining = true;
 		return next_piece(session);
 	}

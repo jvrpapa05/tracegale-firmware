@@ -25,7 +25,7 @@ class Cable:
         self.delay, self.jitter, self.loss, self.reorder, self.repeat, self.damage = delay, jitter, loss, reorder, repeat, damage
         self.rate, self.queue = rate, queue
         self.random = random.Random(seed)
-        self.counts = {"frames": 0, "lost": 0, "queue full": 0, "reordered": 0, "repeated": 0, "damaged": 0, "cut": 0, "bytes": 0}
+        self.counts = {"frames": 0, "lost": 0, "queue full": 0, "reordered": 0, "repeated": 0, "damaged": 0, "cut": 0, "bytes": 0, "ip bytes": 0}
         self.cut_until = 0.0
         self.sockets, self.ports = [], []
         for _ in range(4):
@@ -92,6 +92,9 @@ class Cable:
                     continue
                 self.counts["frames"] += 1
                 self.counts["bytes"] += len(frame)
+                if frame[12:14] == b"\x08\x00":
+                    # What a mobile operator counts: the IP packet's own length, without Ethernet's header and padding.
+                    self.counts["ip bytes"] += int.from_bytes(frame[16:18], "big")
                 if now < self.cut_until:
                     self.counts["cut"] += 1
                     continue

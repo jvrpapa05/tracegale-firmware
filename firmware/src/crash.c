@@ -18,6 +18,7 @@
 
 #include <tracegale/tracegale.h>
 
+#include "ack.h"
 #include "build_id.h"
 #include "crash.h"
 #include "event.h"
@@ -125,15 +126,12 @@ static struct {
 static int read_status(struct tg_session *session, struct xfer_status *status)
 {
 	struct tg_message reply;
-	uint32_t code = 0;
 
 	if (tg_read_message(session->buf, session->len, &reply) != 0 || reply.id != up.id) {
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	if (reply.type == TG_ERROR) {
-		(void)tg_read_uint(&reply, 0, &code);
-		session->detail = code;
-		return -TRACEGALE_ERR_SERVER;
+		return tg_read_refusal(session, &reply);
 	}
 	if (reply.type != TG_XFER_STATUS || !tg_read_uint(&reply, 0, &status->xfer_id) ||
 	    !tg_read_uint(&reply, 1, &status->next_offset) || !tg_read_uint(&reply, 2, &status->chunk_max) ||

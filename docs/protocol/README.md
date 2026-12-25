@@ -559,5 +559,8 @@ Both bindings:
   because the server trusts the identity in a topic only because of those rules.
 - A device's identity is its certificate's subject common name, and it connects with that as its client ID, with a clean
   session. The broker must take the identity from the certificate, not from what the client says.
+- A device may send `SUBSCRIBE` and its first message straight after `CONNECT`, without waiting for the broker's answers, as MQTT
+  allows. That saves two round trips. **Do it when you enroll:** devices with the same enrollment key share an identity, and the
+  broker keeps only the newest connection of each, so a device that waits for every answer is easily pushed off by the next one.
 - The reply to a message published on `up` is a `PUBLISH` on `down`, with the same message ID inside. A device has one
   message outstanding at a time, except during a download, which may have several; their replies may come in any order.

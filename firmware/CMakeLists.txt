@@ -6,7 +6,7 @@ if(CONFIG_TRACEGALE)
 
   zephyr_library()
   zephyr_library_sources(src/version.c)
-  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CORE src/core.c src/der.c src/event.c src/store.c src/wire.c)
+  zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CORE src/ack.c src/core.c src/der.c src/event.c src/store.c src/wire.c)
   # Connections whose calls wait, each a tg_transport, used through the contract of the ones that don't.
   if(CONFIG_TRACEGALE_TRANSPORT_CUSTOM OR CONFIG_TRACEGALE_MQTT_CLIENT_ZEPHYR)
     zephyr_library_sources(src/link_v1.c)
@@ -93,9 +93,6 @@ if(CONFIG_TRACEGALE)
     zephyr_library_sources(src/sha256.c)
   endif()
   zephyr_library_sources_ifdef(CONFIG_TRACEGALE_CRASH_RAM src/crash_ram.c)
-  if(CONFIG_TRACEGALE_METRICS OR CONFIG_TRACEGALE_LOGS)
-    zephyr_library_sources(src/ack.c)
-  endif()
   if(CONFIG_TRACEGALE_METRICS)
     zephyr_library_sources(src/metrics.c)
     # The application's metrics are collected by the linker, so defining one needs no registration at run time.

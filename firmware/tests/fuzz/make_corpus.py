@@ -48,6 +48,9 @@ elif target == "mqtt":
     (out / "other-topic").write_bytes(connack + suback + publish(b"tg/v1/other/down", replies[0]) + publish(down, replies[0]))
     (out / "qos0").write_bytes(connack + suback + publish(down, replies[0], qos=0))
     (out / "refused").write_bytes(bytes([0x20, 2, 0, 5]))
+    (out / "subscription-refused").write_bytes(connack + bytes([0x90, 3, 0, 1, 0x80]) + publish(down, replies[0]))
+    (out / "reply-before-suback").write_bytes(connack + publish(down, replies[0]) + suback + publish(down, replies[0]))
+    (out / "no-connack").write_bytes(suback + publish(down, replies[0]))
     (out / "too-large").write_bytes(connack + suback + publish(down, bytes(300)))
 elif target == "https":
     def response(body, status="200 OK", extra=b""):

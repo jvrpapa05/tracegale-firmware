@@ -154,6 +154,8 @@ Its first project is made with it. You choose the slug, so it can be your own re
 
 **Needs:** Server administrator, or a service token.
 
+**Send:** `name`, `project`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations" \
   -d '{"name": "Acme", "project": {"name": "Pumps", "slug": "acme-pumps"}}'
@@ -192,6 +194,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations" \
 `POST /api/v1/organizations/{id}/name`
 
 **Needs:** Server administrator, or a service token.
+
+**Send:** `name`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>/name" \
@@ -275,6 +279,8 @@ It's added to the organization of the project named in `?project=`.
 
 **Needs:** Administrator, or a service token.
 
+**Send:** `name`, `slug`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects?project=acme-pumps" \
   -d '{"name": "Valves", "slug": "acme-valves"}'
@@ -309,6 +315,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects?project=acme-pum
 `{project}` is the slug, which stays the same.
 
 **Needs:** Administrator, or a service token.
+
+**Send:** `name`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects/acme-pumps/name" \
@@ -390,6 +398,8 @@ Makes an account. `role` is `viewer`, `operator` or `admin`. They choose their o
 
 **Needs:** Administrator, or a service token.
 
+**Send:** `username`, `role`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pumps" \
   -d '{"username": "ana", "role": "operator"}'
@@ -422,6 +432,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pump
 A server administrator or a service token can also use this to add an account that's already in another organization.
 
 **Needs:** Administrator, or a service token.
+
+**Send:** `role`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members/<id>/role?project=acme-pumps" \
@@ -578,6 +590,8 @@ The answer holds the device's credentials. The private key is given only this on
 
 **Needs:** Operator.
 
+**Send:** `name`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pumps" \
   -d '{"name": "pump 1"}'
@@ -607,6 +621,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pump
 
 **Needs:** Operator.
 
+**Send:** `name`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/name?project=acme-pumps" \
   -d '{"name": "pump 1"}'
@@ -625,6 +641,8 @@ The answer is 204, with no body.
 An empty name takes it out of its cohort.
 
 **Needs:** Operator.
+
+**Send:** `cohort`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/cohort?project=acme-pumps" \
@@ -846,6 +864,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=a
 `approve` makes each device wait for someone to approve it. The token is given only this once.
 
 **Needs:** Operator.
+
+**Send:** `name`, and if you like `approve`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=acme-pumps" \
@@ -1149,6 +1169,8 @@ An empty `cohort` means every device. `replace` ends other rollouts of the same 
 
 **Needs:** Operator, or a deploy token.
 
+**Send:** `release_id`, `percent`, and if you like `cohort`, `replace`, `pause_after_failures`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pumps" \
   -d '{"release_id": 7, "cohort": "beta", "percent": 10, "pause_after_failures": 5, "replace": false}'
@@ -1304,6 +1326,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/devices/<id
 `POST /api/v1/rollouts/{id}/percent`
 
 **Needs:** Operator, or a deploy token.
+
+**Send:** `percent`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/percent?project=acme-pumps" \
@@ -1535,6 +1559,8 @@ Only the public half. Once a project has a key, it accepts only images signed wi
 
 **Needs:** Administrator.
 
+**Send:** `name`, `public_key`.
+
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys?project=acme-pumps" \
   -d '{"name": "product key", "public_key": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"}'
@@ -1632,6 +1658,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acm
 Each cohort must be one a device in the project has, spelled exactly: otherwise the answer is 400, with `cohorts` listing the cohorts there are. `days` is 30, 90, 180 or 365. The token is given only this once.
 
 **Needs:** Administrator.
+
+**Send:** `name`, `cohorts`, `days`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acme-pumps" \

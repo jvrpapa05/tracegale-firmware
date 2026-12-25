@@ -5,6 +5,4 @@
 
 #include <tracegale/port.h>
 
-#if defined(CONFIG_TRACEGALE_METRICS) || defined(CONFIG_TRACEGALE_LOGS)
 #include "../../src/ack.c"
-#endif

@@ -143,6 +143,11 @@ def call(path, method, op, common):
     own = [p for p in parameters if p["in"] == "query" and p["name"] != "project"]
     if own:
         out += ["| Parameter | Meaning |", "|---|---|"] + [f"| `{p['name']}` | {p['description']} |" for p in own] + [""]
+    schema = op.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
+    if "properties" in schema:
+        must = [f"`{name}`" for name in schema["properties"] if name in schema.get("required", [])]
+        may = [f"`{name}`" for name in schema["properties"] if name not in schema.get("required", [])]
+        out += [f"**Send:** {', '.join(must)}" + (f", and if you like {', '.join(may)}" if may else "") + ".", ""]
     out.append(block("bash", curl(method, path, op, parameters)))
     good = next(code for code in op["responses"] if code.startswith("2"))
     media = op["responses"][good].get("content", {})

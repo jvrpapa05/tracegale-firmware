@@ -66,15 +66,15 @@ Zephyr has no generator turned on for your chip, and Tracegale won't ship TLS th
 
 ## 4. Memory
 
-Tracegale adds about **115 KB of flash and 34 KB of RAM** to an application that has networking but no TLS, and 12 to 16 KB of heap while a connection is open. If the application already uses TLS and looks up names, it's about **32 KB of flash and 16 KB of RAM**.
+Tracegale adds about **117 KB of flash and 34 KB of RAM** to an application that has networking but no TLS, and 12 to 16 KB of heap while a connection is open. If the application already uses TLS and looks up names, it's about **32 KB of flash and 16 KB of RAM**.
 
 Measured on nRF52840, with crash reports, metrics and logs:
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 117,752 bytes | 34,416 bytes |
-| v4.4 | 114,376 bytes | 34,704 bytes |
-| v3.7 LTS | 115,816 bytes | 32,002 bytes |
+| v4.5 | 119,344 bytes | 34,452 bytes |
+| v4.4 | 117,016 bytes | 34,728 bytes |
+| v3.7 LTS | 115,940 bytes | 32,006 bytes |
 
 <details>
 <summary>Why is it that size?</summary>

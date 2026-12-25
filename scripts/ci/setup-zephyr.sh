@@ -5,7 +5,7 @@
 # Creates a Zephyr workspace around this repository. CI and developers run the same script.
 # The repository must be in a folder of its own inside the workspace, named "tracegale".
 # Linux x86_64 only.
-# Usage: scripts/ci/setup-zephyr.sh <zephyr-tag>, for example v4.5.0
+# Usage: scripts/ci/setup-zephyr.sh <zephyr-tag>, for example v4.5.1
 set -euo pipefail
 
 toolchains=(arm-zephyr-eabi riscv64-zephyr-elf)

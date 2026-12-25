@@ -544,8 +544,8 @@ def main():
 
             server = Server(folder, port, "good")
             try:
-                status = device.wait_status(lambda s: s["successes"] != "0", kick=True)
-                assert status["state"] == "idle", status
+                # Asked again and again until it succeeds, it may be in its next attempt by then, so this waits for that to end too.
+                device.wait_status(lambda s: s["successes"] != "0" and s["state"] == "idle", kick=True)
                 stats = server.stats()
                 assert stats["messages"] >= 1 and stats["malformed"] == 0, stats
                 passed.append("once the server is up, it connects using runtime credentials, and the strict server accepts it")

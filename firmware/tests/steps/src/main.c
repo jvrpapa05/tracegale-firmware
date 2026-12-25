@@ -33,6 +33,8 @@ static struct {
 	/* Messages of these types: one is lost, with all that comes after it on the connection, and the other is refused. */
 	int lose;
 	int refuse;
+	/* How long a refusal asks the device to wait, in seconds, or 0. */
+	uint32_t refuse_wait_s;
 	bool dead;
 	/* What the server got, such as "1H 1M 2U": the number of the connection, and what it was. */
 	char got[80];
@@ -126,8 +128,11 @@ static int slow_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
 	}
 	zassert_ok(tg_read_message(link.message, link.len, &msg));
 	if (msg.type == link.refuse) {
-		tg_write_begin(&w, rx, rx_cap, TG_ERROR, msg.id, 1);
+		tg_write_begin(&w, rx, rx_cap, TG_ERROR, msg.id, link.refuse_wait_s != 0 ? 2 : 1);
 		tg_write_uint(&w, 0, TG_WIRE_ERR_SERVER_BUSY);
+		if (link.refuse_wait_s != 0) {
+			tg_write_uint(&w, 1, link.refuse_wait_s);
+		}
 	} else {
 		tg_write_begin(&w, rx, rx_cap, TG_ACK, msg.id, 0);
 	}
@@ -503,6 +508,29 @@ ZTEST(steps, test_a_refused_report)
 	zassert_equal(now().successes, was.successes + 1);
 }
 
+/* A server that's too busy says when to come back. The device comes no sooner, whatever was refused, and no later than its longest backoff,
+ * whatever the server says.
+ */
+ZTEST(steps, test_the_server_says_when_to_come_back)
+{
+	static const int refused[] = {TG_HELLO, REPORT};
+
+	for (size_t i = 0; i < ARRAY_SIZE(refused); i++) {
+		due.report = true;
+		link.refuse = refused[i];
+		link.refuse_wait_s = 12;
+		check_in_again();
+		zassert_equal(now().state, TRACEGALE_STATE_BACKING_OFF);
+		zassert_within(now().next_attempt_s, 12, 4, "asked to wait 12 s, it waits %u s", now().next_attempt_s);
+		link.refuse_wait_s = UINT32_MAX;
+		check_in_again();
+		zassert_within(now().next_attempt_s, CONFIG_TRACEGALE_BACKOFF_MAX_S, 5, "asked to wait for ever, it waits %u s", now().next_attempt_s);
+		link.refuse = 0;
+		check_in_again();
+		zassert_equal(now().state, TRACEGALE_STATE_IDLE);
+	}
+}
+
 /* The new connection doesn't open: the update hears that its message is lost, once, and that's the end. */
 ZTEST(steps, test_the_new_connection_fails)
 {
@@ -748,5 +776,42 @@ ZTEST(steps, test_two_check_ins)
 	zassert_equal(now().attempts, attempts + 1);
 }
 #endif
+
+/* After 49.7 days, a clock that counts milliseconds in 32 bits starts over. The schedule must not notice: each check-in comes when it's due and
+ * takes as long as before. The simulator gets there in an instant.
+ */
+ZTEST(steps, test_the_millisecond_clock_starts_over)
+{
+	const int64_t turn = (int64_t)UINT32_MAX + 1;
+	const int64_t over = (k_uptime_get() / turn + 1) * turn;
+	const int64_t before_it = over - 6 * CONFIG_TRACEGALE_CHECKIN_INTERVAL_S * MSEC_PER_SEC;
+	uint32_t slowest;
+
+	if (!IS_ENABLED(CONFIG_ARCH_POSIX)) {
+		ztest_test_skip();
+	}
+	/* The application was busy elsewhere for seven weeks, so a check-in is long due. */
+	while (k_uptime_get() < before_it) {
+		k_msleep((int32_t)MIN(before_it - k_uptime_get(), 24 * 3600 * MSEC_PER_SEC));
+	}
+	(void)run_engine();
+	slowest = now().longest_step_ms;
+	for (int i = 0; i < 12; i++) {
+		struct tracegale_status was = now();
+		int64_t ended = k_uptime_get();
+		uint32_t wait = tracegale_run_engine();
+
+		zassert_within(wait, CONFIG_TRACEGALE_CHECKIN_INTERVAL_S * MSEC_PER_SEC, 100, "%u ms until check-in %d", wait, i);
+		zassert_within(was.next_attempt_s, CONFIG_TRACEGALE_CHECKIN_INTERVAL_S, 1);
+		k_msleep(wait);
+		link.sent[TG_METRICS] = 0;
+		(void)run_engine();
+		zassert_equal(now().successes, was.successes + 1, "check-in %d", i);
+		zassert_equal(link.sent[TG_METRICS], 1);
+		zassert_within(k_uptime_get() - ended, wait + 1500 + 3 * 230, 300, "check-in %d took %d ms", i, (int)(k_uptime_get() - ended - wait));
+	}
+	zassert_true(k_uptime_get() > over, "the clock never started over");
+	zassert_equal(now().longest_step_ms, slowest);
+}
 
 ZTEST_SUITE(steps, NULL, NULL, before, NULL, NULL);

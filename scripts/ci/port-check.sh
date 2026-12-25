@@ -42,7 +42,7 @@ python3 "$port/test/check_config.py"
 
 for compiler in gcc clang; do
   echo "== Without Zephyr: the firmware's tests, $compiler"
-  cmake -S "$port/test" -B "$work/$compiler" -G Ninja -DCMAKE_C_COMPILER="$compiler" >"$work/$compiler.log"
+  cmake -S "$port/test" -B "$work/$compiler" -G Ninja -DCMAKE_C_COMPILER="$compiler" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >"$work/$compiler.log"
   cmake --build "$work/$compiler" >"$work/$compiler.log" 2>&1 || {
     cat "$work/$compiler.log" >&2
     exit 1
@@ -50,6 +50,9 @@ for compiler in gcc clang; do
   # Each suite also runs as on a device that has been up for 49.7 days, when a clock of 32 bits in milliseconds starts over.
   ctest --test-dir "$work/$compiler" --parallel 8 --output-on-failure | sed -n '/_old_/d; /Test *#/p; /tests passed/p; /FAIL/p; /expected that/p'
 done
+
+echo "== Without Zephyr: Clang's static analyzer"
+python3 "$repo/scripts/ci/analyze.py" "$work/clang"
 
 arm=$(find "$HOME" -maxdepth 6 -path '*zephyr-sdk*' -name arm-zephyr-eabi-gcc 2>/dev/null | sort -V | tail -1)
 if [ -z "$arm" ] || ! command -v qemu-system-arm >/dev/null; then

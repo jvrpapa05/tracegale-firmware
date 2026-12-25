@@ -71,6 +71,8 @@ struct tg_session {
 	uint32_t (*new_id)(void);
 	/* What the server has waiting, from the check-in's ACK. */
 	uint32_t pending;
+	/* How long the server asked this device to wait before it tries again, in seconds, or 0. */
+	uint32_t wait_s;
 	/* Whether several messages can be on their way at once: TG_STEP_PUSH. */
 	bool pipeline;
 };

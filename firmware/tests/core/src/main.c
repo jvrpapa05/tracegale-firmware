@@ -176,6 +176,9 @@ ZTEST(core, test_backoff_grows_stops_and_has_jitter)
 	zassert_equal(tg_core_backoff_s(1000, 0), (max * 3) / 4, "must stop growing, without overflowing");
 	zassert_true(tg_core_backoff_s(1000, UINT32_MAX) <= (max * 5) / 4 + 1);
 	zassert_not_equal(tg_core_backoff_s(5, 0), tg_core_backoff_s(5, 3), "must have jitter");
+	zassert_equal(tg_core_jitter_s(0, UINT32_MAX), 1, "never no wait at all");
+	zassert_equal(tg_core_jitter_s(400, 0), 300);
+	zassert_equal(tg_core_jitter_s(400, 200), 500);
 }
 
 #if defined(__ZEPHYR__)

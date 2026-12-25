@@ -11,6 +11,15 @@
 #include <stdint.h>
 
 #include "service.h"
+#include "wire.h"
+
+/**
+ * Reads an ERROR reply. Its code goes to session->detail, and how long the server asks to wait before the next try, if it says, to
+ * session->wait_s.
+ *
+ * @return -TRACEGALE_ERR_SERVER
+ */
+int tg_read_refusal(struct tg_session *session, const struct tg_message *reply);
 
 /**
  * Reads the reply to a report, for a service's step with TG_EVENT_REPLY.

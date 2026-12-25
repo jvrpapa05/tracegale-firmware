@@ -255,6 +255,10 @@ class Site:
 
     def boards_and_reports(self):
         reports = sorted((self.repo / "docs/reports").glob("*.md"), reverse=True)
+        index = (self.repo / "docs/reports/README.md").read_text()
+        wrong = [r.name for r in reports if r.name != "README.md" and len(re.findall(rf"^\| 20.*\]\({re.escape(r.name)}\)", index, re.M)) != 1]
+        if wrong:
+            raise SystemExit(f"docs/reports/README.md must list each report once: {', '.join(wrong)}")
         for report in reports:
             self.pages[f"docs/reports/{report.name}"] = "reports/index.md" if report.name == "README.md" else f"reports/{report.name}"
         for page, source in {**{page: source for source, page in REFERENCE_PAGES.items()}, **EXTRA_GUIDES}.items():

@@ -27,7 +27,7 @@ if [ ! -x "$qemu_dir/qemu/bin/qemu-system-xtensa" ]; then
   rm "$qemu_dir/$qemu_file"
 fi
 # QEMU's libraries come from Debian at the decoder's snapshot, in a container of its own, so nothing is installed here.
-debian=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+debian=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # The firmware's public repository has no server, so there the crash is kept and checked but not decoded.
 decode=no
 if [ -f "$repo/server/decoder/Dockerfile" ]; then
@@ -74,8 +74,9 @@ EOF
   # A throwaway container, which needs the network only to install QEMU's libraries.
   # shellcheck disable=SC2086
   docker run --rm -v "$dir:/b" -v "$qemu_dir:/q:ro" -v "$repo/scripts/ci:/s:ro" "$debian" bash -c \
-    'apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends python3 libsdl2-2.0-0 libslirp0 \
-       libgcrypt20 libpixman-1-0 libglib2.0-0t64 >/dev/null 2>&1 && python3 /s/xtensa_crash_check.py "$@"' \
+    '{ apt-get -qq -o Acquire::Retries=5 update && apt-get -qq -o Acquire::Retries=5 install -y --no-install-recommends python3 libsdl2-2.0-0 \
+       libslirp0 libgcrypt20 libpixman-1-0 libglib2.0-0t64; } >/tmp/apt.log 2>&1 || { cat /tmp/apt.log >&2; exit 1; }
+     python3 /s/xtensa_crash_check.py "$@"' \
     _ "$machine" $store "$build_id"
   if [ "$decode" = no ]; then
     echo "$board: not decoded, since this repository has no server"

@@ -13,7 +13,7 @@ One line in `prj.conf` turns Tracegale on. Your application needs no Tracegale c
 | **A network** with TCP | Ethernet, Wi-Fi or cellular, already working in your application |
 | **Settings storage** | A flash partition, to keep the credentials across restarts |
 | **Random numbers** | A hardware generator, which TLS needs |
-| **Memory** | About 115 KB of flash and 34 KB of RAM, plus 12 to 16 KB of heap while connected. Far less if your application already uses TLS |
+| **Memory** | About 117 KB of flash and 34 KB of RAM, plus 12 to 16 KB of heap while connected. Far less if your application already uses TLS |
 
 New to networking on this board? Start with [Port to a new board](04-port-to-a-board.md).
 

@@ -1,0 +1,56 @@
+[
+ {
+  "day": "power lost, 1 of 4",
+  "answered": 710,
+  "acknowledged": 5135,
+  "back_after_s": 3.1
+ },
+ {
+  "day": "power lost, 2 of 4",
+  "answered": 256,
+  "acknowledged": 3820,
+  "back_after_s": 3.3
+ },
+ {
+  "day": "power lost, 3 of 4",
+  "answered": 765,
+  "acknowledged": 5318,
+  "back_after_s": 2.5
+ },
+ {
+  "day": "power lost, 4 of 4",
+  "answered": 438,
+  "acknowledged": 4457,
+  "back_after_s": 10.4
+ },
+ {
+  "day": "the db alone died",
+  "answered": 780,
+  "acknowledged": 5357,
+  "back_after_s": 1.8
+ },
+ {
+  "day": "the server alone died",
+  "answered": 914,
+  "acknowledged": 5758,
+  "back_after_s": 0.9
+ },
+ {
+  "day": "the broker alone died",
+  "answered": 918,
+  "acknowledged": 5763,
+  "back_after_s": 1.1
+ },
+ {
+  "day": "the nginx alone died",
+  "answered": 952,
+  "acknowledged": 5864,
+  "back_after_s": 1.5
+ },
+ {
+  "day": "the database's disk was full",
+  "answered": 503,
+  "acknowledged": 20779,
+  "back_after_s": 23.4
+ }
+]

@@ -1,0 +1,233 @@
+{
+ "https-4k": {
+  "enrollment and the first check-in": {
+   "ip_bytes": 9106,
+   "packets": 89,
+   "flash_bytes_changed": 1133
+  },
+  "a check-in": {
+   "ip_bytes": 4865,
+   "packets": 49,
+   "flash_bytes_changed": 0,
+   "log_records": 2.7
+  },
+  "every check-in": [
+   {
+    "ip_bytes": 4817,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4855,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4873,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4873,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4855,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4862,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4859,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4884,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 6539,
+    "packets": 61,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4865,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   }
+  ],
+  "a crash, the restart and the check-in after it": {
+   "ip_bytes": 8351,
+   "packets": 79,
+   "flash_bytes_changed": 0,
+   "crash_bytes": 830
+  },
+  "an update": {
+   "ip_bytes": 377048,
+   "packets": 1195,
+   "flash_bytes_changed": 492,
+   "image_bytes": 283851
+  }
+ },
+ "mqtt": {
+  "enrollment and the first check-in": {
+   "ip_bytes": 10815,
+   "packets": 133,
+   "flash_bytes_changed": 1133
+  },
+  "a check-in": {
+   "ip_bytes": 5654,
+   "packets": 70,
+   "flash_bytes_changed": 0,
+   "log_records": 2.8
+  },
+  "every check-in": [
+   {
+    "ip_bytes": 6128,
+    "packets": 81,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5654,
+    "packets": 70,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5554,
+    "packets": 68,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5572,
+    "packets": 68,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5576,
+    "packets": 68,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5879,
+    "packets": 76,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5744,
+    "packets": 72,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5882,
+    "packets": 77,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5569,
+    "packets": 67,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 5442,
+    "packets": 66,
+    "flash_bytes_changed": 0
+   }
+  ],
+  "a crash, the restart and the check-in after it": {
+   "ip_bytes": 9283,
+   "packets": 111,
+   "flash_bytes_changed": 0,
+   "crash_bytes": 830
+  },
+  "an update": {
+   "ip_bytes": 486073,
+   "packets": 2526,
+   "flash_bytes_changed": 502,
+   "image_bytes": 284418
+  }
+ },
+ "https": {
+  "enrollment and the first check-in": {
+   "ip_bytes": 9057,
+   "packets": 89,
+   "flash_bytes_changed": 1135
+  },
+  "a check-in": {
+   "ip_bytes": 4888,
+   "packets": 49,
+   "flash_bytes_changed": 0,
+   "log_records": 2.8
+  },
+  "every check-in": [
+   {
+    "ip_bytes": 4947,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4854,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4855,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4892,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4880,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4862,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4906,
+    "packets": 50,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4866,
+    "packets": 49,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4907,
+    "packets": 50,
+    "flash_bytes_changed": 0
+   },
+   {
+    "ip_bytes": 4888,
+    "packets": 50,
+    "flash_bytes_changed": 0
+   }
+  ],
+  "a crash, the restart and the check-in after it": {
+   "ip_bytes": 8503,
+   "packets": 82,
+   "flash_bytes_changed": 0,
+   "crash_bytes": 830
+  },
+  "an update": {
+   "ip_bytes": 488853,
+   "packets": 1908,
+   "flash_bytes_changed": 502,
+   "image_bytes": 283851
+  }
+ }
+}

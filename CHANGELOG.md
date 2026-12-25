@@ -4,6 +4,49 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.31 (2026-12-25)
+
+What to do to move from rc.30: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- Fixed: **a fleet on MQTT lost messages when many devices came back at once.** The broker kept only a few dozen messages for the server,
+  and threw the rest away without telling anyone, so those devices waited 30 seconds for nothing. Of 2,000 devices that came back within 10
+  seconds, 797 got an answer. Now all do, and so do 100,000 within two minutes. HTTPS never had this.
+  [The report](docs/reports/2026-12-25-whole-fleets.md) has the figures, now for crashes and updates too.
+- Fixed: **devices that enrolled over MQTT at the same time kept each other from it on slow links,** since they share an identity until they have
+  their own. With a round trip of a second, as on NB-IoT, 13 of 100 were in after five minutes. Now all 100 are after 32 seconds.
+- Fixed: **the web app took you for logged out whenever the database was away for a moment,** as during every upgrade. It says so now, and an open page goes on by itself.
+- Fixed: **charts by day cut the days at midnight UTC.** For anyone elsewhere, a crash early in the morning counted as yesterday's, or one late in the evening as
+  tomorrow's. A day now starts at your own midnight, and has 23 or 25 hours where the clocks change.
+- Fixed: **backups refused the keys that age makes since version 1.4,** which start with `age1pq1`, and which our own guide leads to. They take
+  both kinds now, and `backup-key` makes the new one, which a quantum computer can't break either.
+- **A check-in over MQTT takes a third less time on a slow link:** 0.7 seconds instead of 1.1 with a round trip of 200 ms, so a cellular radio is
+  on for less. The first message no longer waits for the broker. This is with Tracegale's own MQTT client; Zephyr's library can't do it.
+- **A server that's too busy says when to come back, and devices now wait that long,** instead of trying again after 5 seconds.
+- **A new kind of crash is read first.** After a bad update, thousands of devices can send the same crash, and one that was different waited
+  behind them all, for hours. The Issues page now counts the ones being read, and lists only those that need someone.
+- **Tracegale is now checked on Zephyr v4.5.1 and v4.4.3, and on the nRF Connect SDK v3.4.3. Move to them:** Zephyr v4.5.1 fixes over 40
+  security issues, whose details become public from 27 December.
+- **The server's bad days are tested before every release:** the machine loses power, a part dies, the disk fills up, all while a thousand devices check in. Of 62,000
+  messages that the server had acknowledged, none was lost and none stored twice, and it always came back by itself. [The report](docs/reports/2026-12-25-bad-days.md).
+- **New installs notice a failing disk.** The database keeps a checksum with every page, so wrong data shows as an error and doesn't end up in your backups.
+  [How to turn it on](docs/server/README.md#on-a-bad-day) in an older install.
+- **The guide says what a device costs in the field:** an hourly check-in uses 3.5 MB of data a month over HTTPS and 4.1 MB over MQTT, and writes nothing to flash.
+  [The report](docs/reports/2026-12-25-field-costs.md). It also corrects what an update costs: 1.7 times the image's size in pieces of 1 KB, and 1.3 times in pieces of 4 KB.
+- **Every release is now tested with everything happening at once:** hundreds of devices check in, crash, update and enroll over both links while
+  people use the web view and the API, on a server built to stop at the first data race. Then every check-in, log record, crash and update is
+  counted: each must be there exactly once.
+- **The firmware is read by a static analyzer** before every release, which follows the paths through each function. It found one thing: the program that checks a port
+  would crash on a wrong build ID instead of saying so.
+- **Tested across 49.7 days of uptime,** when a clock that counts milliseconds in 32 bits starts over: every check-in comes on time.
+- **Newer parts in the server:** Mosquitto 2.0.23, which fixes possible crashes over a device's certificate, newer base images, and Go modules,
+  one of which had five security fixes for single sign-on.
+- **After a restart of the broker, the server is back within a second.** It took up to 13, and devices that checked in meanwhile waited in vain.
+- **What version 1 promises to keep is now held by a check.** An application that builds with 1.0 builds with every 1.x, a 1.x server answers
+  every 1.x device, and the API and the server's settings only gain. All 1,434 names behind that are on a list, and a change that
+  drops or alters one doesn't get through.
+- **The API's reference says what a request must have,** field by field, and so does `openapi.json`, for clients made from it. The server is
+  tested against it. A rollout without a `release_id` now gets an answer that says so, rather than "no such release".
+
 ## 1.0.0-rc.30 (2026-12-25)
 
 What to do to move from rc.29: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

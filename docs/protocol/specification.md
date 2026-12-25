@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.30 |
+| **Matches release** | Tracegale 1.0.0-rc.31 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -1272,11 +1272,17 @@ SHOULD accept the Maximum Fragment Length extension or send small TLS records, o
 1. MQTT 3.1.1.
 2. A device publishes requests to `tg/v1/<identity>/up` and subscribes to `tg/v1/<identity>/down`, both at QoS 1.
    `<identity>` is the device's identity (§2.3).
-3. A device connects with its identity as its client ID and a clean session.
+3. A device connects with its identity as its client ID and a clean session. It MAY send `SUBSCRIBE` and its first request
+   straight after `CONNECT`, without waiting for the broker's answers, which MQTT 3.1.1 allows. That saves two round trips. It
+   MUST close the connection if either answer refuses it.
 4. The broker MUST take the identity from the device's certificate, and its access rules MUST refuse any topic but the
    device's own. A server trusts the identity in a topic only because of these rules.
 5. The reply to a message published on `up` is published on `down`, with the request's `id`. A device has one request
    outstanding at a time, except during a download (§5.3.4), whose replies MAY arrive in any order.
+6. A broker keeps one connection for each identity: a new one ends the one before it. Devices that enroll share their
+   enrollment key's identity (§5.4), so such a device SHOULD send `CONNECT`, `SUBSCRIBE` and `ENROLL` at once. The broker then
+   has all it needs from the start, and a device that's pushed off has most likely been answered already. A device that waits
+   for each answer first can be pushed off for three round trips, so on slow links many devices keep each other from enrolling.
 
 ## 11 Security considerations
 
@@ -1345,6 +1351,8 @@ Tracegale release changed in the protocol, and each revision of this document.
   (§5.3.4, §10.2). Before, only one.
 - **Tracegale 1.0.0-rc.19, 20 December 2026.** No change to messages. Tracegale's firmware shrinks its `IMG_GET` pieces when
   large replies never arrive (§5.3.5).
+- **Tracegale 1.0.0-rc.31, 25 December 2026.** No change to messages. Over MQTT, a device may send its first request without
+  waiting for the broker's answers (§10.3). Tracegale's firmware does, and it now waits as long as an `ERROR` asks (§9.3).
 
 ### 14.2 Revisions of this document
 

@@ -292,15 +292,14 @@ static void check_every_byte(void)
 static void check_largest(void)
 {
 	const uint32_t want = 0x7d000001;
-	/* A message's own fields take up to 14 bytes around the data. */
-	size_t len = write_unknown(want, c.cap - 14);
 	uint32_t id = 0, code = 0;
+	size_t len;
 	int rc;
 
 	if (!connect_again("Before the largest message")) {
 		return;
 	}
-	/* Again, since connecting may have used the buffer. */
+	/* Only now, since connecting uses the buffer. A message's own fields take up to 14 bytes around the data. */
 	len = write_unknown(want, c.cap - 14);
 	rc = link_send(len);
 	if (rc == 0) {

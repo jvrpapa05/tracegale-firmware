@@ -59,7 +59,7 @@ you add it. The full guide: [docs/firmware/README.md](docs/firmware/README.md). 
 
 **Supported:** Zephyr v4.5, v4.4, v4.3, v4.2, v4.1 and v3.7 (LTS), and the nRF Connect SDK v3.4, v3.3, v3.1, v3.0 and v2.9.
 
-**What it costs:** about 115 KB of flash and 50 KB of RAM on top of an application with networking but no TLS, half of it
+**What it costs:** about 117 KB of flash and 50 KB of RAM on top of an application with networking but no TLS, half of it
 TLS; much less when the application already uses TLS, or on the nRF91 series, whose modem does TLS. Every feature can be
 turned off.
 
@@ -70,8 +70,8 @@ On Ubuntu 24.04, with this repository cloned into a folder named `tracegale` ins
 ```sh
 sudo apt-get install cmake ninja-build device-tree-compiler gperf ccache gcc-multilib g++-multilib python3-venv wget xz-utils \
   clang libclang-rt-18-dev
-tracegale/scripts/ci/setup-zephyr.sh v4.5.0
-tracegale/scripts/ci/firmware-check.sh v4.5.0
+tracegale/scripts/ci/setup-zephyr.sh v4.5.1
+tracegale/scripts/ci/firmware-check.sh v4.5.1
 tracegale/scripts/ci/fuzz-firmware.sh
 tracegale/scripts/ci/port-check.sh        # without Zephyr; needs qemu-system-arm as well
 ```

@@ -8,6 +8,11 @@
  * Only what the binding needs is here: connect, subscribe, publish and acknowledge. A check-in connects, sends its messages one
  * at a time, and disconnects, as over HTTPS. The payload is read straight into the caller's buffer, so the binding needs no
  * buffer the size of a message. Once connected, no call waits: it takes what has come, and the next goes on from there.
+ *
+ * MQTT lets a client go on without waiting for the broker's answers to CONNECT and SUBSCRIBE, so the first message follows them at once, and
+ * their answers are read on the way to its reply. That saves each check-in two round trips. It also lets many devices enroll at the same
+ * time: they share their enrollment key's identity, of which the broker keeps only the newest connection, and the request of one that's
+ * pushed off has long been answered.
  */
 
 #include <errno.h>
@@ -48,6 +53,9 @@ static char up[TOPIC_MAX + 1];
 static char down[TOPIC_MAX + 1];
 static uint16_t packet_id;
 
+/* Whether the broker has accepted the connection. Nothing else may come before that. */
+static bool accepted;
+
 /* How much of the message under way has gone. Its packet ID stays the same until all of it has. */
 static size_t sent;
 static bool sending;
@@ -64,6 +72,8 @@ enum part {
 	PART_ID,
 	PART_PAYLOAD,
 	PART_ACK,
+	/* The body of the broker's answer to CONNECT or SUBSCRIBE. */
+	PART_ANSWER,
 	/* A packet that isn't a reply, such as a PUBACK. A reply proves that the server has the message anyway. */
 	PART_REST,
 };
@@ -198,41 +208,13 @@ static int send_packet(const uint8_t *data, size_t len, k_timepoint_t deadline)
 	return rc;
 }
 
-/* While connecting: waits for one packet of this kind and length, and reads it into data. */
-static int await_packet(uint8_t kind, uint8_t *data, size_t len, k_timepoint_t deadline)
-{
-	for (;;) {
-		budget = TG_TLS_BESIDE_REPLY;
-
-		int rc = packet.part == PART_REST ? read_part(data, len) : read_header();
-
-		if (rc == 0 && packet.part == PART_REST) {
-			packet.part = PART_FIRST;
-			return 0;
-		}
-		if (rc == 0) {
-			if (packet.first != kind || packet.left != len) {
-				return -EBADMSG;
-			}
-			packet.part = PART_REST;
-		} else if (rc != -EAGAIN) {
-			return rc;
-		} else if (sys_timepoint_expired(deadline)) {
-			return -ETIMEDOUT;
-		} else {
-			k_msleep(TG_TLS_LOOK_MS);
-		}
-	}
-}
-
-/* Connects, over TLS and then MQTT, and subscribes to the replies. It waits: see connect.h. */
+/* Connects over TLS, then sends CONNECT and SUBSCRIBE. It waits: see connect.h. */
 static int mqtt_connect_now(int *detail)
 {
-	uint8_t out[16 + TOPIC_MAX + TG_IDENTITY_MAX];
+	uint8_t out[32 + TOPIC_MAX + TG_IDENTITY_MAX];
 	k_timepoint_t deadline;
 	size_t cert_len, id_len, n, var;
 	const uint8_t *cert = tg_store_credential(TRACEGALE_CREDENTIAL_DEVICE_CERT, &cert_len);
-	uint8_t ack[3];
 	int rc;
 
 	/* The broker takes the identity from the certificate too, and allows this device only its own topics. */
@@ -248,6 +230,7 @@ static int mqtt_connect_now(int *detail)
 		return rc;
 	}
 	forget_input();
+	accepted = false;
 	/* From here, since the handshake alone can take that long on a small chip. */
 	deadline = sys_timepoint_calc(K_MSEC(CONFIG_TRACEGALE_TIMEOUT_MS));
 
@@ -260,39 +243,16 @@ static int mqtt_connect_now(int *detail)
 	out[n++] = KEEPALIVE_S >> 8;
 	out[n++] = KEEPALIVE_S & 0xff;
 	n += put_string(&out[n], identity, id_len);
-	rc = send_packet(out, n, deadline);
-	if (rc == 0) {
-		rc = await_packet(CONNACK, ack, 2, deadline);
-	}
-	if (rc != 0) {
-		mqtt_disconnect_now();
-		return rc == -EBADMSG ? -TRACEGALE_ERR_BAD_REPLY : as_error(rc, detail);
-	}
-	if (ack[1] != 0) {
-		*detail = ack[1];
-		LOG_WRN("The broker refused the connection: %d", ack[1]);
-		mqtt_disconnect_now();
-		return -TRACEGALE_ERR_REFUSED;
-	}
-
 	/* SUBSCRIBE to the replies, at QoS 1. */
-	n = put_header(out, SUBSCRIBE, 2 + 2 + strlen(down) + 1);
+	n += put_header(&out[n], SUBSCRIBE, 2 + 2 + strlen(down) + 1);
 	out[n++] = 0;
 	out[n++] = 1;
 	n += put_string(&out[n], down, strlen(down));
 	out[n++] = 1;
 	rc = send_packet(out, n, deadline);
-	if (rc == 0) {
-		rc = await_packet(SUBACK, ack, 3, deadline);
-	}
 	if (rc != 0) {
 		mqtt_disconnect_now();
-		return rc == -EBADMSG ? -TRACEGALE_ERR_BAD_REPLY : as_error(rc, detail);
-	}
-	if (ack[2] == 0x80) {
-		*detail = 0x80;
-		mqtt_disconnect_now();
-		return -TRACEGALE_ERR_REFUSED;
+		return as_error(rc, detail);
 	}
 	packet_id = 1;
 	return 0;
@@ -324,7 +284,10 @@ static int mqtt_send(const uint8_t *tx, size_t tx_len, int *detail)
 	return rc == 0 ? 0 : as_error(rc, detail);
 }
 
-/* Reads the next part of a packet. @return 0 once the packet is whole, 1 if more of it follows, or a negative errno. */
+/* What reading a part comes to: the packet is whole, more of it follows, or it says that the broker refuses this device. */
+enum { WHOLE, MORE, REFUSED };
+
+/* Reads the next part of a packet. @return one of the above, or a negative errno. */
 static int next_part(uint8_t *rx, size_t rx_cap)
 {
 	uint8_t qos = (packet.first >> 1) & 0x03;
@@ -342,7 +305,7 @@ static int next_part(uint8_t *rx, size_t rx_cap)
 		}
 		packet.payload = packet.left - 2 - packet.topic_len - (qos != 0 ? 2 : 0);
 		packet.part = PART_TOPIC;
-		return 1;
+		return MORE;
 	case PART_TOPIC: {
 		bool fits = packet.topic_len <= sizeof(packet.bytes);
 
@@ -355,36 +318,51 @@ static int next_part(uint8_t *rx, size_t rx_cap)
 		packet.mine = ours && packet.payload <= rx_cap;
 		packet.too_large = ours && !packet.mine;
 		packet.part = qos != 0 ? PART_ID : PART_PAYLOAD;
-		return 1;
+		return MORE;
 	}
 	case PART_ID:
 		rc = read_part(packet.id, 2);
 		packet.part = rc == 0 ? PART_PAYLOAD : PART_ID;
-		return rc == 0 ? 1 : rc;
+		return rc == 0 ? MORE : rc;
 	case PART_PAYLOAD:
 		rc = read_part(packet.mine ? rx : NULL, packet.payload);
 		if (rc != 0) {
 			return rc;
 		}
 		packet.part = PART_ACK;
-		return qos == 1 ? 1 : 0;
+		return qos == 1 ? MORE : WHOLE;
 	case PART_ACK: {
 		uint8_t puback[4] = {PUBACK, 2, packet.id[0], packet.id[1]};
 
 		/* No message is being sent while a reply is read, so this has "sent" to itself. */
 		return tg_tls_send(sock, puback, sizeof(puback), NULL, 0, &sent);
 	}
+	case PART_ANSWER:
+		rc = read_part(packet.bytes, packet.left);
+		if (rc != 0) {
+			return rc;
+		}
+		/* Its last byte says how it went: 0 for a connection, and for a subscription the QoS, or 0x80. */
+		if (packet.bytes[packet.left - 1] > (accepted ? 2 : 0)) {
+			return REFUSED;
+		}
+		accepted = true;
+		return WHOLE;
 	case PART_REST:
-		packet.mine = false;
-		packet.too_large = false;
 		return read_part(NULL, packet.left);
 	default:
 		rc = read_header();
 		if (rc != 0) {
 			return rc;
 		}
+		packet.mine = false;
+		packet.too_large = false;
+		if (packet.first == (accepted ? SUBACK : CONNACK)) {
+			packet.part = PART_ANSWER;
+			return packet.left == (accepted ? 3 : 2) ? MORE : -EBADMSG;
+		}
 		packet.part = (packet.first & 0xf0) == PUBLISH ? PART_TOPIC_LEN : PART_REST;
-		return 1;
+		return accepted ? MORE : -EBADMSG;
 	}
 }
 
@@ -404,11 +382,16 @@ static int mqtt_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
 		if (rc == -EBADMSG) {
 			return -TRACEGALE_ERR_BAD_REPLY;
 		}
+		if (rc == REFUSED) {
+			*detail = packet.bytes[packet.left - 1];
+			LOG_WRN("The broker refused the connection: %d", *detail);
+			return -TRACEGALE_ERR_REFUSED;
+		}
 		if (rc < 0) {
 			return as_error(rc, detail);
 		}
-		if (rc == 0) {
-			/* A whole packet, and the next starts from here. */
+		if (rc == WHOLE) {
+			/* The next packet starts from here. */
 			packet.part = PART_FIRST;
 			if (packet.too_large) {
 				return -TRACEGALE_ERR_TOO_LARGE;

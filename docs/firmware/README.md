@@ -261,9 +261,10 @@ HTTPS is the default. For MQTT, add `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Every f
 |---|---|---|
 | **Option** | `CONFIG_TRACEGALE_TRANSPORT_HTTPS` | `CONFIG_TRACEGALE_TRANSPORT_MQTT` |
 | **Server port** | 8443, or 443 behind a proxy | 8883 |
-| **Flash** on `nrf52840dk`, Zephyr v4.5 | 117,752 bytes | 118,756 bytes |
+| **Flash** on `nrf52840dk`, Zephyr v4.5 | 119,344 bytes | 120,212 bytes |
 | **Firewalls** | Port 443 passes almost everywhere | Some networks block port 8883 |
 | **Downloads** | Several pieces at once, so [faster](#how-long-an-update-takes) | The same |
+| **Above 50,000 devices** | The server uses all its processor cores, so a fleet is back from an outage sooner | The broker uses one. [How far it goes](../server/scale.md) |
 
 `CONFIG_TRACEGALE_TRANSPORT_NONE` turns reporting off.
 
@@ -276,8 +277,9 @@ HTTPS is the default. For MQTT, add `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Every f
 <summary>How does it use MQTT?</summary>
 
 MQTT 3.1.1 over TLS, at QoS 1, on a connection of Tracegale's own, apart from any the application has. Each check-in connects, sends
-its messages and disconnects. The device's identity is its certificate's common name, so provisioning doesn't change. Messages use
-the buffer Tracegale already has.
+its messages and disconnects. The first message goes out right behind `CONNECT` and `SUBSCRIBE`, without waiting for their answers, so a
+check-in takes no longer than over HTTPS. The device's identity is its certificate's common name, so provisioning doesn't change. Messages
+use the buffer Tracegale already has.
 
 </details>
 
@@ -292,9 +294,16 @@ Both pass the same end-to-end checks. Measured on `nrf52840dk`, Zephyr v4.5:
 
 | | Flash | RAM |
 |---|---|---|
-| Tracegale's own client | 2,246 bytes | 139 bytes |
-| Zephyr's library, in an application that already has it | 1,580 bytes | 434 bytes |
-| Zephyr's library, in an application that doesn't | 5,496 bytes | 434 bytes |
+| Tracegale's own client | 2,410 bytes | 234 bytes |
+| Zephyr's library, in an application that already has it | 1,464 bytes | 453 bytes |
+| Zephyr's library, in an application that doesn't | 5,380 bytes | 453 bytes |
+
+Zephyr's library waits for the broker twice before the first message. On a link with a round trip of 200 ms, a check-in took 0.7 seconds
+with Tracegale's own client, and 1.1 seconds with Zephyr's.
+
+> [!NOTE]
+> **Enrolling a whole batch at once over slow cellular links?** Use Tracegale's own client. With Zephyr's, devices that share an
+> enrollment key can push each other off the broker while they wait for it. They all get in, but it can take many minutes.
 
 ### Behind a proxy that routes by name
 
@@ -493,7 +502,7 @@ MCUboot and flash layout need no changes, so updates are on wherever MCUboot is.
 
 | SDK | Built on | Checked |
 |---|---|---|
-| v3.4 (v3.4.2) | Zephyr v4.4 | In CI and locally |
+| v3.4 (v3.4.3) | Zephyr v4.4 | In CI and locally |
 | v3.3 (v3.3.5) | Zephyr v4.3 | Locally |
 | v3.1 (v3.1.1) | Zephyr v4.1 | Locally |
 | v3.0 (v3.0.2) | Zephyr v4.0 | Locally |
@@ -535,10 +544,10 @@ device enrolls (to make its key and write the claim, then to write its certifica
 - **Restarts write nothing,** given settings storage: Tracegale keeps a hash of what it wrote. Without it, it writes at every boot.
 - **Turn off Zephyr's network stack** (`CONFIG_NET_NATIVE=n`), as the overlay does. It saves about 56 KB of flash.
 
-| On `nrf9151dk`, SDK v3.4.2 | Flash | RAM |
+| On `nrf9151dk`, SDK v3.4.3 | Flash | RAM |
 |---|---|---|
-| HTTPS | 43,976 bytes | 19,246 bytes |
-| MQTT | 34,680 bytes | 18,878 bytes |
+| HTTPS | 36,452 bytes | 19,600 bytes |
+| MQTT | 37,308 bytes | 19,286 bytes |
 
 4 KB of that RAM is the SDK's own buffer for writing to the modem. Other modems that offload sockets aren't supported yet.
 
@@ -1048,7 +1057,7 @@ Measured by outside teams on their own hardware:
 | Your link is a UART without flow control | Ask for one piece at a time: leave out `send` and `receive`, or set `CONFIG_TRACEGALE_OTA_WINDOW=1`. Replies that arrive during a flash erase lose bytes |
 | You raise `CONFIG_TRACEGALE_MAX_MESSAGE` | It costs a buffer that size in RAM. Each reply and its headers must fit `CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN`, and a custom transport's own buffers |
 | Wi-Fi is slow on an Espressif chip | Try turning off its power saving, which delays incoming packets until the next beacon |
-| You pay for data | Count the image, about 60 bytes for each piece, and the TLS records around them |
+| You pay for data | Count 1.7 times the image's size with pieces of 1 KB, and 1.3 times with 4 KB: [data](#data-and-flash-wear) |
 | Your network never delivers large replies | Nothing to do: when a full-size piece times out before any has arrived since the restart, the device asks for 1 KB pieces until the next restart, and reconnects once to go on. It logs a warning when it does |
 
 ### Limits
@@ -1241,7 +1250,7 @@ With `CONFIG_LOG_MODE_IMMEDIATE`, text is formatted where the record was logged,
 
 ## What it costs
 <!-- icon: lucide/memory-stick -->
-<!-- summary: Flash, RAM and stack, measured on every change, and how to use less. -->
+<!-- summary: Flash, RAM, stack, data and flash wear, measured, and how to use less. -->
 
 ### Flash and RAM
 
@@ -1254,25 +1263,25 @@ included. CI fails if a figure grows by more than 32 bytes, so growth is always 
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 117,752 bytes | 34,416 bytes |
-| v4.4 | 114,376 bytes | 34,704 bytes |
-| v3.7 | 115,816 bytes | 32,002 bytes |
+| v4.5 | 119,344 bytes | 34,452 bytes |
+| v4.4 | 117,016 bytes | 34,728 bytes |
+| v3.7 | 115,940 bytes | 32,006 bytes |
 
 #### MQTT
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 118,756 bytes | 34,101 bytes |
-| v4.4 | 115,376 bytes | 34,389 bytes |
-| v3.7 | 116,816 bytes | 31,687 bytes |
+| v4.5 | 120,212 bytes | 34,138 bytes |
+| v4.4 | 117,880 bytes | 34,414 bytes |
+| v3.7 | 116,816 bytes | 31,692 bytes |
 
 #### Updates, added to either
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 10,888 bytes | 1,001 bytes |
-| v4.4 | 10,940 bytes | 1,001 bytes |
-| v3.7 | 10,732 bytes | 993 bytes |
+| v4.5 | 10,860 bytes | 1,001 bytes |
+| v4.4 | 10,924 bytes | 1,001 bytes |
+| v3.7 | 10,708 bytes | 993 bytes |
 
 MCUboot and the second image slot cost more than this, and are the same with any update system.
 
@@ -1315,6 +1324,36 @@ On v4.5, over HTTPS:
 | TLS socket state and network buffers | The rest |
 
 </details>
+
+### Data and flash wear
+
+What a mobile operator would count: whole IP packets, both ways, TLS included. Measured with real firmware on an emulated board, over a link that
+loses nothing.
+
+| | HTTPS | MQTT |
+|---|---|---|
+| A check-in, with metrics and 3 log records | 4.9 KB | 5.6 KB |
+| **A month of hourly check-ins** | **3.5 MB** | **4.1 MB** |
+| A crash of 830 bytes: the restart, and the check-in that sends it | 8.5 KB | 9.3 KB |
+| Enrollment and the first check-in, once | 9.1 KB | 10.8 KB |
+| An update of 284 KB, in pieces of 1 KB | 489 KB | 486 KB |
+| The same with `CONFIG_TRACEGALE_MAX_MESSAGE=4096` | 377 KB | Not measured |
+
+A lossy link sends some of it again. A device that looks up the server's name adds a few hundred bytes to each check-in.
+
+**To use less:** check in less often (`CONFIG_TRACEGALE_CHECKIN_INTERVAL_S`), since most of a check-in is opening the TLS connection. Send only warnings and
+errors (`CONFIG_TRACEGALE_LOGS_LEVEL=2`). Download in larger pieces.
+
+**Flash wear isn't a concern.** Outside the slot that an update goes to, Tracegale writes this much:
+
+| | Written to settings storage |
+|---|---|
+| A normal check-in | **Nothing** |
+| An update | 0.5 KB |
+| Enrollment, once | 1.1 KB |
+| A crash that couldn't be sent at once | The crash, until it has been |
+
+[The report](../reports/2026-12-25-field-costs.md) has the details.
 
 ### Making it smaller
 

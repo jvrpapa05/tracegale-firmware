@@ -1,0 +1,302 @@
+{
+ "minutes": 3,
+ "devices": 1200,
+ "visits": {
+  "checkin over HTTPS": 9180,
+  "checkin over MQTT": 9180,
+  "crash over HTTPS": 240,
+  "crash over MQTT": 240,
+  "update over HTTPS": 540,
+  "update over MQTT": 540
+ },
+ "bytes": {
+  "crash over HTTPS": 163440,
+  "crash over MQTT": 163440,
+  "update over HTTPS": 108358080,
+  "update over MQTT": 108358080
+ },
+ "requests": {
+  "DELETE /api/v1/devices/\u2026 204": 185,
+  "DELETE /api/v1/enrollment-keys/\u2026 204": 185,
+  "DELETE /api/v1/symbols/\u2026 204": 187,
+  "GET / 200": 77,
+  "GET /account 200": 73,
+  "GET /api/v1/audit 200": 145,
+  "GET /api/v1/blocked-serials 200": 149,
+  "GET /api/v1/crashes 200": 124,
+  "GET /api/v1/crashes/\u2026/coredump 200": 1,
+  "GET /api/v1/deploy-tokens 200": 152,
+  "GET /api/v1/devices 200": 138,
+  "GET /api/v1/devices/\u2026 200": 156,
+  "GET /api/v1/devices/\u2026/checkins 200": 137,
+  "GET /api/v1/devices/\u2026/metrics 200": 148,
+  "GET /api/v1/enrollment-keys 200": 157,
+  "GET /api/v1/fleet/versions 200": 156,
+  "GET /api/v1/issues 200": 145,
+  "GET /api/v1/logs 200": 299,
+  "GET /api/v1/members 200": 144,
+  "GET /api/v1/metrics 200": 141,
+  "GET /api/v1/metrics/gauge/sys.checkin_ms 200": 145,
+  "GET /api/v1/projects 200": 138,
+  "GET /api/v1/releases 200": 140,
+  "GET /api/v1/rollouts 200": 148,
+  "GET /api/v1/server/metrics 200": 149,
+  "GET /api/v1/signing-keys 200": 122,
+  "GET /api/v1/symbols 200": 150,
+  "GET /audit 200": 76,
+  "GET /devices 200": 80,
+  "GET /devices/\u2026 200": 73,
+  "GET /enrollment 200": 71,
+  "GET /issues 200": 63,
+  "GET /live 200": 923,
+  "GET /logs 200": 57,
+  "GET /metrics 200": 80,
+  "GET /server 200": 76,
+  "GET /symbols 200": 64,
+  "GET /updates 200": 69,
+  "GET /users 200": 64,
+  "POST /api/v1/devices 201": 186,
+  "POST /api/v1/devices/\u2026/cohort 204": 305,
+  "POST /api/v1/devices/\u2026/name 204": 185,
+  "POST /api/v1/devices/\u2026/revoke 204": 185,
+  "POST /api/v1/enrollment-keys 201": 185,
+  "POST /api/v1/enrollment-keys/\u2026/revoke 204": 185,
+  "POST /api/v1/releases 201": 10,
+  "POST /api/v1/rollouts 201": 167,
+  "POST /api/v1/rollouts/\u2026/abort 200": 3,
+  "POST /api/v1/rollouts/\u2026/abort 409": 155,
+  "POST /api/v1/rollouts/\u2026/pause 200": 155,
+  "POST /api/v1/rollouts/\u2026/pause 409": 3,
+  "POST /api/v1/rollouts/\u2026/percent 200": 31,
+  "POST /api/v1/rollouts/\u2026/percent 409": 127,
+  "POST /api/v1/rollouts/\u2026/resume 200": 108,
+  "POST /api/v1/rollouts/\u2026/resume 409": 50,
+  "POST /api/v1/signing-keys 201": 1,
+  "POST /api/v1/symbols 201": 188
+ },
+ "seconds": {
+  "DELETE /api/v1/devices/\u2026": {
+   "median": 0.272,
+   "slowest": 2.05
+  },
+  "DELETE /api/v1/enrollment-keys/\u2026": {
+   "median": 0.293,
+   "slowest": 1.941
+  },
+  "DELETE /api/v1/symbols/\u2026": {
+   "median": 0.307,
+   "slowest": 2.132
+  },
+  "GET /": {
+   "median": 0.899,
+   "slowest": 5.617
+  },
+  "GET /account": {
+   "median": 0.308,
+   "slowest": 2.24
+  },
+  "GET /api/v1/audit": {
+   "median": 0.245,
+   "slowest": 1.924
+  },
+  "GET /api/v1/blocked-serials": {
+   "median": 0.231,
+   "slowest": 1.668
+  },
+  "GET /api/v1/crashes": {
+   "median": 0.398,
+   "slowest": 2.526
+  },
+  "GET /api/v1/crashes/\u2026/coredump": {
+   "median": 0.02,
+   "slowest": 0.02
+  },
+  "GET /api/v1/deploy-tokens": {
+   "median": 0.216,
+   "slowest": 2.389
+  },
+  "GET /api/v1/devices": {
+   "median": 0.383,
+   "slowest": 1.919
+  },
+  "GET /api/v1/devices/\u2026": {
+   "median": 0.211,
+   "slowest": 1.458
+  },
+  "GET /api/v1/devices/\u2026/checkins": {
+   "median": 0.271,
+   "slowest": 1.772
+  },
+  "GET /api/v1/devices/\u2026/metrics": {
+   "median": 0.281,
+   "slowest": 1.824
+  },
+  "GET /api/v1/enrollment-keys": {
+   "median": 0.227,
+   "slowest": 2.408
+  },
+  "GET /api/v1/fleet/versions": {
+   "median": 0.245,
+   "slowest": 1.358
+  },
+  "GET /api/v1/issues": {
+   "median": 0.238,
+   "slowest": 1.982
+  },
+  "GET /api/v1/logs": {
+   "median": 0.251,
+   "slowest": 1.57
+  },
+  "GET /api/v1/members": {
+   "median": 0.228,
+   "slowest": 1.786
+  },
+  "GET /api/v1/metrics": {
+   "median": 0.219,
+   "slowest": 1.338
+  },
+  "GET /api/v1/metrics/gauge/sys.checkin_ms": {
+   "median": 0.228,
+   "slowest": 2.117
+  },
+  "GET /api/v1/projects": {
+   "median": 0.202,
+   "slowest": 0.937
+  },
+  "GET /api/v1/releases": {
+   "median": 0.251,
+   "slowest": 2.062
+  },
+  "GET /api/v1/rollouts": {
+   "median": 0.273,
+   "slowest": 1.805
+  },
+  "GET /api/v1/server/metrics": {
+   "median": 0.267,
+   "slowest": 1.928
+  },
+  "GET /api/v1/signing-keys": {
+   "median": 0.223,
+   "slowest": 1.684
+  },
+  "GET /api/v1/symbols": {
+   "median": 0.226,
+   "slowest": 1.543
+  },
+  "GET /audit": {
+   "median": 0.312,
+   "slowest": 1.878
+  },
+  "GET /devices": {
+   "median": 0.64,
+   "slowest": 3.933
+  },
+  "GET /devices/\u2026": {
+   "median": 0.602,
+   "slowest": 3.584
+  },
+  "GET /enrollment": {
+   "median": 0.303,
+   "slowest": 1.878
+  },
+  "GET /issues": {
+   "median": 0.295,
+   "slowest": 2.7
+  },
+  "GET /live": {
+   "median": 0.172,
+   "slowest": 1.952
+  },
+  "GET /logs": {
+   "median": 0.297,
+   "slowest": 1.86
+  },
+  "GET /metrics": {
+   "median": 0.425,
+   "slowest": 2.562
+  },
+  "GET /server": {
+   "median": 0.306,
+   "slowest": 1.556
+  },
+  "GET /symbols": {
+   "median": 0.252,
+   "slowest": 2.125
+  },
+  "GET /updates": {
+   "median": 0.382,
+   "slowest": 1.873
+  },
+  "GET /users": {
+   "median": 0.263,
+   "slowest": 1.871
+  },
+  "POST /api/v1/devices": {
+   "median": 0.245,
+   "slowest": 2.004
+  },
+  "POST /api/v1/devices/\u2026/cohort": {
+   "median": 0.173,
+   "slowest": 2.071
+  },
+  "POST /api/v1/devices/\u2026/name": {
+   "median": 0.256,
+   "slowest": 1.573
+  },
+  "POST /api/v1/devices/\u2026/revoke": {
+   "median": 0.273,
+   "slowest": 2.659
+  },
+  "POST /api/v1/enrollment-keys": {
+   "median": 0.278,
+   "slowest": 2.298
+  },
+  "POST /api/v1/enrollment-keys/\u2026/revoke": {
+   "median": 0.274,
+   "slowest": 1.715
+  },
+  "POST /api/v1/releases": {
+   "median": 0.261,
+   "slowest": 0.319
+  },
+  "POST /api/v1/rollouts": {
+   "median": 0.48,
+   "slowest": 3.987
+  },
+  "POST /api/v1/rollouts/\u2026/abort": {
+   "median": 0.255,
+   "slowest": 1.887
+  },
+  "POST /api/v1/rollouts/\u2026/pause": {
+   "median": 0.367,
+   "slowest": 2.651
+  },
+  "POST /api/v1/rollouts/\u2026/percent": {
+   "median": 0.273,
+   "slowest": 2.091
+  },
+  "POST /api/v1/rollouts/\u2026/resume": {
+   "median": 0.318,
+   "slowest": 3.108
+  },
+  "POST /api/v1/signing-keys": {
+   "median": 0.022,
+   "slowest": 0.022
+  },
+  "POST /api/v1/symbols": {
+   "median": 0.415,
+   "slowest": 2.972
+  }
+ },
+ "passed": [
+  "no data race, no restart and no failed request, in 7,816 requests of people and 19,920 visits of devices",
+  "21,000 check-ins, each stored once",
+  "21,000 check-ins' details, each stored once",
+  "18,360 reports, each stored once",
+  "55,080 log records, each stored once",
+  "480 crashes, each stored once",
+  "1,080 installed updates, each stored once",
+  "every crash decoded, the last 222 seconds after the end, all into one issue",
+  "no error in the server's log, and the broker dropped nothing"
+ ]
+}

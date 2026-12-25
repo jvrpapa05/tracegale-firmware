@@ -155,12 +155,20 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name",
+         "project"
+        ],
         "properties": {
          "name": {
           "type": "string"
          },
          "project": {
           "type": "object",
+          "required": [
+           "name",
+           "slug"
+          ],
           "properties": {
            "name": {
             "type": "string"
@@ -255,6 +263,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -413,6 +424,10 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name",
+         "slug"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -497,6 +512,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -641,6 +659,10 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "username",
+         "role"
+        ],
         "properties": {
          "username": {
           "type": "string"
@@ -729,6 +751,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "role"
+        ],
         "properties": {
          "role": {
           "type": "string"
@@ -1040,6 +1065,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -1106,6 +1134,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -1166,6 +1197,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "cohort"
+        ],
         "properties": {
          "cohort": {
           "type": "string"
@@ -1607,6 +1641,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -2183,6 +2220,10 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "release_id",
+         "percent"
+        ],
         "properties": {
          "release_id": {
           "type": "integer"
@@ -2531,6 +2572,9 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "percent"
+        ],
         "properties": {
          "percent": {
           "type": "integer"
@@ -2963,6 +3007,10 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name",
+         "public_key"
+        ],
         "properties": {
          "name": {
           "type": "string"
@@ -3140,6 +3188,11 @@
       "application/json": {
        "schema": {
         "type": "object",
+        "required": [
+         "name",
+         "cohorts",
+         "days"
+        ],
         "properties": {
          "name": {
           "type": "string"

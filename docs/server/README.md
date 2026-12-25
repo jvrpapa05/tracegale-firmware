@@ -641,7 +641,8 @@ docker compose run --rm backup backup-key > tracegale-backup.key
 
 <!-- /tabs -->
 
-2. Put the public key it prints (`age1...`) in `.env`, as `TRACEGALE_BACKUP_RECIPIENT`.
+2. Put the public key it prints in `.env`, as `TRACEGALE_BACKUP_RECIPIENT`. It's one line of about 2,000 characters that starts with
+   `age1pq1`, or a short one that starts with `age1`, from an age older than 1.4.
 3. Keep `tracegale-backup.key` away from the server, such as in a password manager and on paper.
 
 > [!CAUTION]
@@ -751,6 +752,33 @@ Without Prometheus, server administrators see the essentials on the **Server** p
 answered, the last backup, the database's size, and devices online in every project. What needs someone is also under **Needs
 you** on the **Overview**: a disk 80% full, first in the list from 90% or under 2 GB free; a backup over 26 hours old, first
 from 50 hours or when there's none; memory or CPU over 85%.
+
+## On a bad day
+<!-- icon: lucide/cloud-lightning -->
+<!-- summary: What happens when the machine loses power, a part dies or the disk fills up. -->
+
+Nothing here needs you, but for the room on the disk. A device forgets a record only once the server says that it's stored, and the server says so only once it
+is on the disk.
+
+| When | What happens |
+|---|---|
+| **The machine loses power** | Docker starts every part again when the machine is back. Devices try again by themselves |
+| **One part dies** | Docker starts it again. Devices that were waiting on it try again |
+| **The disk is full** | Devices are told to come back later, and keep what they have. Pages say that the database isn't answering. Make room, and it goes on by itself within a minute |
+| **The disk returns wrong data** | The next backup fails, and the overview says that one is missing. Restore the last good one on another disk |
+
+The first three are tested before every release, with devices checking in all the while: every message that had been acknowledged is there afterwards, once.
+[The report](../reports/2026-12-25-bad-days.md).
+
+> [!NOTE]
+> **Was your server installed before 1.0.0-rc.31?** Then turn on the checksums that notice a failing disk, once. The server is away meanwhile: seconds for a small
+> database, minutes for a large one.
+>
+> ```sh
+> docker compose stop server db
+> docker compose run --rm --no-deps --entrypoint pg_checksums db --enable --pgdata /var/lib/postgresql/data
+> docker compose up -d
+> ```
 
 ## Debug
 <!-- icon: lucide/wrench -->

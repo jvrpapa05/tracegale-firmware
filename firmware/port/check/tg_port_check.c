@@ -191,10 +191,10 @@ static void check_identity(void)
 	const uint8_t *id = NULL;
 	size_t len = tg_port_build_id(&id);
 
-	CHECK(len <= 32 && (len == 0 || id != NULL), "tg_port_build_id() gave %u bytes", (unsigned int)len);
+	CHECK(len != 1 && len <= 32 && (len == 0 || id != NULL), "tg_port_build_id() gave %u bytes at %p", (unsigned int)len, (const void *)id);
 	if (len == 0) {
 		SAY("build ID: none, so the server can't find this image's symbol file");
-	} else {
+	} else if (len > 1 && id != NULL) {
 		SAY("build ID: %u bytes, from %02x%02x. Compare it with the image's, from readelf -n", (unsigned int)len, id[0], id[1]);
 	}
 #if defined(CONFIG_TRACEGALE_ENROLL)

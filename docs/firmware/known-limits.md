@@ -58,6 +58,8 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
 
 - **One machine:** no separate database host or second server yet. One machine of 2 cores and 2 GB handles 100,000 devices
   ([server sizes](../server/README.md#what-machine-it-needs)).
+- **The MQTT broker uses one processor core,** so a fleet of more than about 50,000 devices is back from an outage sooner over HTTPS. Day to day it
+  has plenty of room: [how far one server goes](../server/scale.md).
 - **One-click updates wait for published images.** Until then, upgrade with `upgrade.sh`, which backs up first.
 - **Alerts:** the overview marks a full disk or a missed backup, and every measurement is there for Prometheus, but Tracegale
   sends no email or message itself.

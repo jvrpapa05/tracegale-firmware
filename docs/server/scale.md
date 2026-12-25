@@ -1,31 +1,46 @@
 # How far one server goes
 
-The load test: what one Tracegale server handled on one machine, how it was measured, what limits were found, and
-what to add when a fleet outgrows it.
+What one Tracegale server handled on one machine, how it was measured, and what to add when a fleet outgrows it.
+
+## In short
+
+One machine with 6 cores, running the standard stack from Docker Compose, with nothing tuned:
+
+| | HTTPS | MQTT |
+|---|---|---|
+| **100,000 devices that check in every hour** | 28 a second, about 1% of what it can do | The same, about 3% |
+| **All 100,000 come back within 30 seconds**, as after an outage | All are in at once | All are in after 2 minutes, with second tries |
+| **Most check-ins a second** | About 3,300 | About 1,000 |
+| **2,000 devices download 300 KB at the same time** | 41 seconds, 14.8 MB a second | 73 seconds, 8.3 MB a second |
+| **Crashes** | Stored as they come. About 6 a second are read, new kinds first | The same |
+
+A million devices that check in every hour used on average 68% of one processor thread, and 450 MB of memory for the whole server.
+
+> [!TIP]
+> **More than about 50,000 devices? Choose HTTPS.** The MQTT broker uses one processor thread, and nginx uses them all, so a large fleet comes back
+> from an outage faster over HTTPS. Day to day, both have plenty of room.
 
 ## How it was measured
 
-- **The load:** `server/cmd/tgload`, a development tool, acts as devices. `tgload provision` creates them through the admin
-  API, each with its own key and certificate, as a person adding devices would. `tgload checkin` has each device check in
-  once, as firmware does: its own TLS connection with its own certificate, `HELLO`, then a `METRICS` report, then close.
-  Start times are spread evenly over a window, as firmware's random wait after the network returns spreads them
-  (`CONFIG_TRACEGALE_NET_WAKE_JITTER_S`, 30 seconds by default).
-- **The worst case it models:** every device in the fleet coming back at once after an outage, within the firmware's
-  30-second window. Day to day, a fleet of 100,000 checking in hourly sends about 28 check-ins a second, far less.
-- **The server:** the standard Docker Compose stack, unchanged, from a fresh install. The load reaches nginx at its container
-  address, as traffic from outside does; Docker's port proxy on the loopback address would be a bottleneck production doesn't
-  have.
-- **The machine:** one host with 12 CPU threads and 16 GB of RAM, running both the server and the load, so the figures are a
-  floor: the load tool's own TLS work competes with the server's.
+- **The devices:** `server/cmd/tgload`, a development tool, acts as devices. Each has its own key and certificate, made through the admin API as a
+  person would, and its own TLS connection. It sends what firmware sends, and waits as firmware does before it tries again. It checks in, sends
+  crashes, downloads updates and enrolls, over HTTPS and MQTT.
+- **The worst case it models:** every device coming back at once after an outage, within the 30 seconds over which the firmware spreads itself
+  (`CONFIG_TRACEGALE_NET_WAKE_JITTER_S`).
+- **The server:** the standard Docker Compose stack, unchanged, from a fresh install. The load reaches nginx and the broker at their containers' own
+  addresses, as traffic from outside does; Docker's port proxy on the loopback address would be a bottleneck that production doesn't have.
+- **The machine:** one host with 12 processor threads, running both the server and the load, so the figures are a floor: the tool's own TLS work
+  competes with the server's.
 
 ## Results
 
-The full reports, with raw data: [100,000 devices](../reports/2026-11-15-load-100k.md) and
-[1,000,000 devices](../reports/2026-11-15-load-1m.md). In short, for 1,000,000 devices: an hour of hourly check-ins was
-answered in full, 99% within 57 ms, using on average 68% of one CPU thread and 450 MB for the whole server; and the whole
-fleet reconnecting at once was served within 8 minutes 51 seconds.
+The full reports, with raw data: [100,000 devices over HTTPS](../reports/2026-11-15-load-100k.md),
+[1,000,000 devices](../reports/2026-11-15-load-1m.md), and
+[a whole fleet over MQTT, with crashes, updates and enrollment](../reports/2026-12-25-whole-fleets.md).
 
-Measured on 2026-11-15 with 100,000 devices, made through the admin API in 75 seconds (1,327 a second).
+### Check-ins over HTTPS
+
+Measured on 2026-11-15 with 100,000 devices, made through the admin API in 75 seconds.
 
 | Every device checks in once, starting over | Checked in | Told `server_busy` | Time to `HELLO`'s reply: median, p95, p99, slowest | Check-ins a second |
 |---|---|---|---|---|
@@ -34,26 +49,25 @@ Measured on 2026-11-15 with 100,000 devices, made through the admin API in 75 se
 | 15 seconds, past this machine's limit | 83,752 | 16,244 | 3.0, 10.8, 12.3, 20 s | 2,353 |
 | 10 seconds | 89,670 | 9,846 | 3.1, 11.8, 15.6, 24 s | 2,406 |
 
-Each check-in is two messages, `HELLO` and `METRICS`, so 3,322 check-ins a second is 6,644 messages a second, each written
-to the database before its reply.
+Each check-in is two messages, `HELLO` and `METRICS`, each written to the database before its reply.
 
-- **The goal holds:** a fleet of 100,000 all coming back within the firmware's 30-second window checks in completely, with
-  no device turned away.
-- **Past the limit, it degrades and recovers.** Squeezed into 15 or 10 seconds, the machine ran out of CPU: about one device
-  in ten was told `server_busy`, which firmware answers by trying again 30 seconds later, and the rest waited longer. Nothing
-  failed, and the next run, two minutes later, was clean. On these runs the load tool held back its own starts too, so part
-  of that limit is the tool's.
-- **Memory isn't the limit:** with 100,000 devices the whole stack used about 400 MB (database 178 MB, server 112 MB,
-  nginx 98 MB), and the machine still had 14.6 GB free.
-- **Storage:** 100,000 devices after four rounds of check-ins took 295 MB in the database: the devices 27 MB, check-in records
-  91 MB, and metric reports 138 MB.
+- **Past the limit, it degrades and recovers.** Squeezed into 15 or 10 seconds, about one device in ten was told `server_busy`, which firmware
+  answers by coming back when the server says, 30 seconds later. Nothing failed, and the next run, two minutes later, was clean.
+- **Memory isn't the limit:** with 100,000 devices the whole stack used about 400 MB.
+- **Storage:** 100,000 devices after four rounds of check-ins took 295 MB in the database.
 
-**Found and fixed:** the first 30-second run turned 2,361 devices away, 2.4%, with a p99 of 1.15 seconds. Every check-in
-waits for its database commit, and one writer committed every batch in turn, so check-ins piled up to the limit of 4,000 at
-once. Four writers now commit in parallel. Each device always goes to the same writer, so its check-ins stay in order and two
-writers never write the same device's row at once, which rules out deadlocks between them.
+### Check-ins over MQTT
 
-Not measured yet: MQTT under load, crash uploads and update downloads at this scale, and a long steady run.
+Measured on 2026-12-25, on the same machine, which other systems also used by then.
+
+| Every device checks in once, starting over | Checked in | Second tries | Time to `HELLO`'s reply: median, p95, p99, slowest |
+|---|---|---|---|
+| 20,000 devices, 30 seconds | 20,000 | 0 | 43, 56, 83, 153 ms |
+| **100,000 devices, 120 seconds** | **100,000** | **0** | **46, 95, 283, 570 ms** |
+| 100,000 devices, 30 seconds, past the broker's limit | 100,000, the last after 124 seconds | 1,889 | 12, 18, 29, 40 s |
+
+- **The broker is the limit:** Mosquitto does all its work, TLS included, on one processor thread, about 1 ms for each check-in.
+- **No message is lost.** The broker has room for more messages than it takes connections (20,000).
 
 ## When a fleet outgrows one server
 

@@ -1,0 +1,58 @@
+{
+ "devices": 100000,
+ "link": "HTTPS",
+ "spread": "30s",
+ "seconds": 55.241133841999996,
+ "outcomes": {
+  "connect: TLS failed": 3670,
+  "connect: client out of ports": 7349,
+  "connect: reset": 40,
+  "hello: connection ended": 3129,
+  "hello: server_busy": 16753,
+  "metrics: server_busy": 7461,
+  "ok": 61598,
+  "started over a second late, held back by -max-open": 37193
+ },
+ "retries": 0,
+ "hello_ms": {
+  "max": 31588.124615,
+  "p50": 1642.9373,
+  "p95": 14272.070407,
+  "p99": 21772.519972
+ },
+ "work_s": {
+  "max": 36.771624514,
+  "p50": 2.67139443,
+  "p95": 24.120513745,
+  "p99": 28.121185946
+ },
+ "checked_in_after_s": {
+  "max": 55.241131162,
+  "p50": 16.909292702,
+  "p95": 54.942581841,
+  "p99": 55.197242549
+ },
+ "checkins_per_second": 1115.0748675105372,
+ "peak": {
+  "nginx": [
+   353.13,
+   "687.7MiB"
+  ],
+  "broker": [
+   2.36,
+   "2.723MiB"
+  ],
+  "server": [
+   112.75,
+   "284.3MiB"
+  ],
+  "db": [
+   104.0,
+   "189.4MiB"
+  ],
+  "decoder": [
+   6.73,
+   "11.36MiB"
+  ]
+ }
+}

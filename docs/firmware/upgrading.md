@@ -44,6 +44,23 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.30 to 1.0.0-rc.31
+
+**Firmware**
+
+| If your application | Then |
+|---|---|
+| Is on Zephyr v4.5.0 or v4.4.2, or the nRF Connect SDK v3.4.2 | Move to v4.5.1, v4.4.3 or v3.4.3. Zephyr v4.5.1 fixes over 40 security issues. The versions before still work |
+| Uses MQTT | Update the devices. The new server takes the old firmware's messages too, but the old firmware can't enroll in a crowd |
+
+**Server:** nothing to change. The database moves to version 22, so going back to rc.30 afterwards needs the backup that the upgrade makes.
+Three things to know:
+
+- **A new backup key is one long line,** about 2,000 characters, that starts with `age1pq1`. The one you have keeps working. To move to the new
+  kind, make a new key and put its public half in `.env`, and keep the old key for as long as you keep the old backups.
+- A program that starts rollouts gets 400 rather than 404 when it leaves out `release_id`.
+- To have your server notice a failing disk, turn on the database's checksums, once: [On a bad day](../server/README.md#on-a-bad-day). New installs have them.
+
 ## From 1.0.0-rc.29 to 1.0.0-rc.30
 
 **Firmware**

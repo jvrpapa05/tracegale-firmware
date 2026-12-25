@@ -25,6 +25,7 @@
 #include "compat.h"
 #endif
 
+#include "ack.h"
 #include "build_id.h"
 #include "connect.h"
 #include "core.h"
@@ -131,30 +132,29 @@ static uint32_t reset_reason(void)
 #endif
 }
 
-/* Checks a reply: bad data from the network can't do more than fail this attempt. *pending is what the server has waiting. */
-static int check_reply(const uint8_t *data, size_t len, uint32_t id, uint32_t *pending)
+/* Checks HELLO's reply: bad data from the network can't do more than fail this attempt. */
+static int check_reply(struct tg_session *session, uint32_t id)
 {
 	struct tg_message reply;
-	uint32_t code = 0;
-	int rc = tg_read_message(data, len, &reply);
+	int rc = tg_read_message(session->buf, session->len, &reply);
 
 	if (rc != 0 || reply.id != id) {
 		note_error(-TRACEGALE_ERR_BAD_REPLY, rc);
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
 	if (reply.type == TG_ERROR) {
-		(void)tg_read_uint(&reply, 0, &code);
-		status.last_server_error = code;
-		note_error(-TRACEGALE_ERR_SERVER, code);
-		LOG_WRN("Server replied with error %u to message %u", code, id);
-		return -TRACEGALE_ERR_SERVER;
+		rc = tg_read_refusal(session, &reply);
+		status.last_server_error = session->detail;
+		note_error(rc, session->detail);
+		LOG_WRN("Server replied with error %d to message %u", session->detail, id);
+		return rc;
 	}
 	if (reply.type != TG_ACK) {
 		note_error(-TRACEGALE_ERR_BAD_REPLY, reply.type);
 		return -TRACEGALE_ERR_BAD_REPLY;
 	}
-	*pending = 0;
-	(void)tg_read_uint(&reply, 0, pending);
+	session->pending = 0;
+	(void)tg_read_uint(&reply, 0, &session->pending);
 	return 0;
 }
 
@@ -326,23 +326,20 @@ size_t tg_core_write_hello(uint32_t id)
 #endif
 
 #if defined(CONFIG_TRACEGALE_ENROLL)
-/* How long the server asked an enrolling device to wait, or 0. */
-static uint32_t enroll_retry_s;
-
 /* Ends an enrollment, with what came of its message, whose reply is in the buffer if rc is 0. */
 static void enroll_end(int rc)
 {
 	uint32_t server_error = 0;
 
 	hang_up();
-	rc = tg_enroll_finish(rc, buffer, session.len, at.id, &enroll_retry_s, &server_error, &session.detail);
+	rc = tg_enroll_finish(rc, buffer, session.len, at.id, &session.wait_s, &server_error, &session.detail);
 	if (server_error != 0) {
 		status.last_server_error = server_error;
 	}
 	if (rc == -TRACEGALE_ERR_WAITING_FOR_APPROVAL) {
 		note_error(rc, session.detail);
-		LOG_INF("Enrolled as serial %s, waiting for approval; asking again in %u s", tg_enroll_serial(), enroll_retry_s);
-		tg_event(TRACEGALE_EVENT_WAITING_FOR_APPROVAL, (int)enroll_retry_s, 0);
+		LOG_INF("Enrolled as serial %s, waiting for approval; asking again in %u s", tg_enroll_serial(), session.wait_s);
+		tg_event(TRACEGALE_EVENT_WAITING_FOR_APPROVAL, (int)session.wait_s, 0);
 	} else if (rc != 0) {
 		note_error(rc, session.detail);
 		LOG_WRN("Can't enroll: error %d (%s), detail %d, message %u%s", -rc, tg_error_name(rc), session.detail, at.id,
@@ -354,8 +351,6 @@ static void enroll_end(int rc)
 	attempt_end(rc);
 }
 #else
-static const uint32_t enroll_retry_s;
-
 static void enroll_end(int rc)
 {
 	attempt_end(rc);
@@ -545,7 +540,7 @@ static uint32_t first_step(void)
 		return 0;
 	}
 	if (rc == 0) {
-		rc = check_reply(buffer, session.len, at.id, &session.pending);
+		rc = check_reply(&session, at.id);
 	} else {
 		note_error(rc, session.detail);
 		LOG_WRN("Message %u failed: error %d, detail %d", at.id, -rc, session.detail);
@@ -692,8 +687,11 @@ uint32_t tg_core_backoff_s(uint32_t failures, uint32_t random)
 	for (uint32_t i = 1; i < failures && wait < CONFIG_TRACEGALE_BACKOFF_MAX_S; i++) {
 		wait *= 2;
 	}
-	wait = MIN(wait, (uint32_t)CONFIG_TRACEGALE_BACKOFF_MAX_S);
-	/* Jitter keeps a fleet from reconnecting in step after an outage (threat T11). */
+	return tg_core_jitter_s(MIN(wait, (uint32_t)CONFIG_TRACEGALE_BACKOFF_MAX_S), random);
+}
+
+uint32_t tg_core_jitter_s(uint32_t wait, uint32_t random)
+{
 	return MAX(1U, (wait * 3) / 4 + random % (wait / 2 + 1));
 }
 
@@ -898,14 +896,20 @@ static void schedule_after(int rc)
 		failures = 0;
 		due = now + CONFIG_TRACEGALE_CHECKIN_INTERVAL_S * (int64_t)MSEC_PER_SEC;
 	} else if (rc == -TRACEGALE_ERR_WAITING_FOR_APPROVAL) {
-		/* Not a failure: a person has to act. The server says when to ask again, with jitter, as for a backoff. */
-		uint32_t wait = CLAMP(enroll_retry_s, 10U, 3600U);
-		uint32_t jittered = (wait * 3) / 4 + sys_rand32_get() % (wait / 2 + 1);
-
-		due = now + jittered * (int64_t)MSEC_PER_SEC;
+		/* Not a failure: a person has to act. The server says when to ask again. */
+		due = now + tg_core_jitter_s(CLAMP(session.wait_s, 10U, 3600U), sys_rand32_get()) * (int64_t)MSEC_PER_SEC;
 	} else {
 		failures++;
-		due = now + tg_core_backoff_s(failures, sys_rand32_get()) * (int64_t)MSEC_PER_SEC;
+
+		uint32_t wait = tg_core_backoff_s(failures, sys_rand32_get());
+
+		/* A server that's too busy says when to come back. Coming sooner would only keep it busy. */
+		if (session.wait_s != 0) {
+			uint32_t asked = tg_core_jitter_s(MIN(session.wait_s, (uint32_t)CONFIG_TRACEGALE_BACKOFF_MAX_S), sys_rand32_get());
+
+			wait = MAX(wait, asked);
+		}
+		due = now + wait * (int64_t)MSEC_PER_SEC;
 	}
 }
 

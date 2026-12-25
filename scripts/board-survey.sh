@@ -18,11 +18,11 @@
 # loop that existed for a few minutes). The commit is in out/commit, and each stage's in out/commit-<stage>.
 # --retry-errors builds again only the boards that ended in an error last time, from the current commit, for after a fix;
 # --only hello or --only connect runs one of the two stages.
-# Usage: scripts/board-survey.sh [zephyr-tag, default v4.5.0] [--retry-errors] [--only hello|connect]
+# Usage: scripts/board-survey.sh [zephyr-tag, default v4.5.1] [--retry-errors] [--only hello|connect]
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-tag=v4.5.0
+tag=v4.5.1
 retry=no
 apps=(hello connect)
 while [ "$#" -gt 0 ]; do

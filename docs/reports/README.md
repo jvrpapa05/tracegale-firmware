@@ -14,8 +14,10 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-25 | [The server's bad days: power cuts, dying parts and a full disk](2026-12-25-bad-days.md) | Of 62,000 messages that the server had acknowledged, none was lost and none stored twice; it was back by itself in 1 to 23 seconds |
+| 2026-12-25 | [What a device costs in the field](2026-12-25-field-costs.md) | An hourly check-in uses 3.5 MB of data a month over HTTPS and 4.1 MB over MQTT, and writes nothing to flash |
+| 2026-12-25 | [A whole fleet at once, over MQTT too](2026-12-25-whole-fleets.md) | 100,000 devices on MQTT checked in within two minutes on one six-core machine, with no message lost; before, 797 of only 2,000 got an answer; four faults that only a crowd can show are fixed |
 | 2026-12-25 | [Fifteen bad networks, and a modem that hangs](2026-12-25-bad-networks.md) | Over every network simulated, from weak Wi-Fi to NB-IoT and a cellular modem that hangs, a device enrolled, sent its crash and updated itself; of 1,355 log records, none was lost or arrived twice |
-| 2026-12-25 | [Damaged storage, full storage, and power cuts in the middle of a swap](2026-12-25-damaged-storage.md) | More than 1,200 devices with damaged flash all started, and the board came up after each of 149 power cuts during a swap; the tests found that an update could erase the image to go back to, now fixed |
 | 2026-12-25 | [Damaged storage, full storage, and power cuts in the middle of a swap](2026-12-25-damaged-storage.md) | More than 1,200 devices with damaged flash all started, and the board came up after each of 534 power cuts in the middle of a swap; the tests found that an update could erase the image to go back to, now fixed |
 | 2026-12-25 | [Security review before version 1](2026-12-25-security-review.md) | Eighteen weaknesses found and fixed, four of them of medium severity; none let a stranger in; the threat model is rewritten |
 | 2026-12-25 | [The firmware's own tests pass without Zephyr](2026-12-25-without-zephyr.md) | 137 of the firmware's tests pass on Linux and on an emulated Cortex-M4 with no operating system, and an example device without Zephyr enrolled with a real server over HTTPS and MQTT |
