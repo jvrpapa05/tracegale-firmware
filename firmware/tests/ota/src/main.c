@@ -219,6 +219,100 @@ ZTEST(ota, test_continues_after_a_power_loss)
 	expect_installed(next, sizeof(next), 5);
 }
 
+/* A crash leaves the RAM that says where the download is, so nothing is downloaded twice, however large the flash's pages are. */
+ZTEST(ota, test_continues_right_there_after_a_crash)
+{
+	offer(next, sizeof(next), 5);
+	for (int life = 1; life <= 4; life++) {
+		srv.gets = 0;
+		srv.drop_get_at = 8;
+		zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+		device_crashes();
+		zassert_equal(update_state(), TRACEGALE_UPDATE_DOWNLOADING);
+		zassert_equal(srv.bytes_sent, life * 7 * BLOCK, "in run %d", life);
+	}
+	srv.drop_get_at = 0;
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, 4 * 7 * BLOCK);
+	zassert_equal(srv.bytes_sent, sizeof(next), "every byte came once");
+	zassert_true(in_slot(SLOT1, image_start(), next, sizeof(next)));
+	device_crashes();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_a_crash_in_the_middle_of_a_write)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 30;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	/* It came during the next write, which may have left bits that don't last. So the page is erased, as after a power cut. */
+	tg_ota_test_spot(true);
+	device_crashes();
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, PAGE);
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_ram_that_is_behind_the_flash)
+{
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 30;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	/* A watchdog's reset lost the last lines of the data cache, so RAM doesn't know of the last piece. */
+	scribble(SLOT1, image_start() + 29 * BLOCK, &next[29 * BLOCK], BLOCK);
+	device_crashes();
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, PAGE);
+	zassert_true(in_slot(SLOT1, image_start(), next, sizeof(next)));
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
+ZTEST(ota, test_ram_that_tells_of_another_image)
+{
+	static uint8_t other[9 * 1024];
+
+	make_image(other, sizeof(other), 4, 77);
+	offer(next, sizeof(next), 5);
+	srv.drop_get_at = 12;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	device_crashes();
+	/* The server has another one now, which starts at its beginning. */
+	srv.gets = 0;
+	srv.bytes_sent = 0;
+	offer(other, sizeof(other), 6);
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(srv.first_offset, 0);
+	device_crashes();
+	srv.drop_get_at = 0;
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, 11 * BLOCK);
+	zassert_equal(srv.bytes_sent, sizeof(other));
+	device_restart();
+	expect_installed(other, sizeof(other), 6);
+}
+
+ZTEST(ota, test_a_crash_at_the_end_of_a_page)
+{
+	const uint32_t whole = 2 * PAGE;
+
+	zassert_not_equal(whole % BLOCK, 0);
+	offer(next, sizeof(next), 5);
+	/* A server with smaller pieces, so that one of them ends where a page does. */
+	srv.chunk_max = 128;
+	srv.drop_get_at = whole / 128 + 1;
+	zassert_equal(checkin(), -TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(srv.bytes_sent, whole);
+	device_crashes();
+	srv.drop_get_at = 0;
+	zassert_ok(checkin());
+	zassert_equal(srv.first_offset, whole);
+	zassert_equal(srv.bytes_sent, sizeof(next));
+	device_restart();
+	expect_installed(next, sizeof(next), 5);
+}
+
 ZTEST(ota, test_a_write_cut_short_is_erased)
 {
 	offer(next, sizeof(next), 5);

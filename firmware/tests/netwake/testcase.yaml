@@ -1,9 +1,25 @@
 # SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
 # SPDX-License-Identifier: Apache-2.0
 
+common:
+  platform_allow:
+    - native_sim
+  integration_platforms:
+    - native_sim
 tests:
   tracegale.netwake:
-    platform_allow:
-      - native_sim
-    integration_platforms:
-      - native_sim
+    extra_configs:
+      - CONFIG_TRACEGALE_NET_WAKE_JITTER_S=3
+  # After a crash there's no random wait. It's ten minutes here, so that the test would notice one.
+  tracegale.netwake.after_a_crash:
+    # It has updates, which ncs-check.sh leaves out where Nordic's Partition Manager takes over the simulator's flash.
+    tags: ota
+    extra_configs:
+      - CONFIG_TRACEGALE_NET_WAKE_JITTER_S=600
+      - CONFIG_TRACEGALE_BACKOFF_MIN_S=3600
+      - CONFIG_BOOTLOADER_MCUBOOT=y
+      - CONFIG_FLASH=y
+      - CONFIG_FLASH_MAP=y
+      - CONFIG_NVS=y
+      - CONFIG_SETTINGS=y
+      - CONFIG_SETTINGS_NVS=y

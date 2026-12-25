@@ -20,6 +20,7 @@
 #include "core.h"
 #include "fake.h"
 #include "ota.h"
+#include "row.h"
 #include "sha256.h"
 #include "transport.h"
 #include "wire.h"
@@ -82,6 +83,7 @@ static int fake_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t c
 	case TG_METRICS:
 	case TG_LOGS:
 		srv.reports++;
+		note_order(m.type == TG_METRICS ? 'm' : 'l');
 		if (srv.drop_reports) {
 			return dropped(detail);
 		}
@@ -92,6 +94,7 @@ static int fake_exchange(const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t c
 		reply_ack(rx, cap, rx_len, m.id, srv.pending);
 		return 0;
 	case TG_IMG_CHECK:
+		note_order('u');
 		srv.checks++;
 		srv.first_seen = false;
 		if (srv.error_on_check != 0) {
@@ -537,14 +540,38 @@ static void bootloader(void)
 	}
 }
 
-void device_restart(void)
+static void start_again(bool power_cut)
 {
 	bootloader();
 	/* RAM starts again. */
 	queued = 0;
 	tracegale_update_pause(false);
 	tg_ota_test_forget_pieces();
+	if (power_cut) {
+		tg_ota_test_spot(false);
+	}
+	tg_row_test_restart(power_cut);
 	tg_ota_boot();
+}
+
+void device_restart(void)
+{
+	start_again(true);
+}
+
+void device_crashes(void)
+{
+	tracegale_crashed();
+	start_again(false);
+}
+
+void note_order(char what)
+{
+	size_t len = strlen(srv.order);
+
+	if (len < sizeof(srv.order) - 1 && (len == 0 || srv.order[len - 1] != what)) {
+		srv.order[len] = what;
+	}
 }
 
 void other_updater_installs(const uint8_t *image, size_t len)

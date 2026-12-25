@@ -51,7 +51,7 @@ The functions that were running, newest first. **Your own code is in bold**, wit
 | **Waiting for symbols** | Upload its build's ELF file, and it's decoded straight away |
 | **Not decoded** | It can't be, for the reason shown |
 
-**Can't be read yet**, below the list of issues, says what each needs.
+**Can't be read yet**, below the list of issues, has a line for each build, with what's missing.
 
 > [!WARNING]
 > **A crash holds part of the device's memory,** which can include secrets. Only operators and administrators can download it.

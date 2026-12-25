@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.31 |
+| **Matches release** | Tracegale 1.0.0-rc.32 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -843,6 +843,8 @@ sequenceDiagram
 2. It then sends, in any order, whatever it has: a waiting crash (§5.2), a report of metrics (§6) and log records (§7).
    A device SHOULD send a crash first, because it matters most and is small.
 3. If any reply in the connection had `pending` bit 0 set, it SHOULD send `IMG_CHECK`, and continues as §5.3 says.
+   A device whose last run ended in a crash SHOULD do this before it sends metrics and log records. The update may be what
+   mends it, and this run may not last long enough for both.
 4. It closes the connection.
 
 A failure to send metrics or logs MUST NOT stop a device from asking for an update in the same check-in. Their data is
@@ -1353,6 +1355,8 @@ Tracegale release changed in the protocol, and each revision of this document.
   large replies never arrive (§5.3.5).
 - **Tracegale 1.0.0-rc.31, 25 December 2026.** No change to messages. Over MQTT, a device may send its first request without
   waiting for the broker's answers (§10.3). Tracegale's firmware does, and it now waits as long as an `ERROR` asks (§9.3).
+- **Tracegale 1.0.0-rc.32, 26 December 2026.** No change to messages. §5.1 now advises a device that keeps crashing to ask for its
+  update before it sends metrics and log records.
 
 ### 14.2 Revisions of this document
 

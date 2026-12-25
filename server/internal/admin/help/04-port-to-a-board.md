@@ -72,9 +72,9 @@ Measured on nRF52840, with crash reports, metrics and logs:
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 119,344 bytes | 34,452 bytes |
-| v4.4 | 117,016 bytes | 34,728 bytes |
-| v3.7 LTS | 115,940 bytes | 32,006 bytes |
+| v4.5 | 119,908 bytes | 34,474 bytes |
+| v4.4 | 117,576 bytes | 34,750 bytes |
+| v3.7 LTS | 116,440 bytes | 32,028 bytes |
 
 <details>
 <summary>Why is it that size?</summary>

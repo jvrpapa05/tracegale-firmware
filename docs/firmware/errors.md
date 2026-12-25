@@ -38,7 +38,7 @@ some.
 | 3 `CONNECT` | 22 | Zephyr's TLS couldn't load the credentials, and says nothing else. Most often Mbed TLS ran out of memory: `CONFIG_MBEDTLS_HEAP_SIZE` too small, or the C library's heap full. Since 1.0.0-rc.3, `tracegale commit` loads the credentials the same way, and says which one fails, and the build refuses a heap under 12,000 bytes |
 | 3 `CONNECT` | 12 | Out of memory, as above |
 | 3 `CONNECT` | 111 | Refused: nothing listens on that port, or a firewall said no |
-| 3 `CONNECT` | 116 | Timed out: the address isn't reachable, or a firewall drops the packets |
+| 3 `CONNECT` | 116 | Timed out: the address isn't reachable, or a firewall drops the packets, or a slow link takes longer than `CONFIG_NET_SOCKETS_CONNECT_TIMEOUT`, 3 s by default |
 | 3 `CONNECT` | 114, 118 | No network yet: the device has no address, or none that leads to the server. Normal while Wi-Fi or a modem comes up, and it clears by itself. Before 1.0.0-rc.29 this could show as 22 |
 
 ## Crash uploads

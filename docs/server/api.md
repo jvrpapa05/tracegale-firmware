@@ -947,9 +947,14 @@ The answer is 204, with no body.
 
 `GET /api/v1/releases`
 
-The newest 200.
+Newest first. There's no `next` on the last page.
 
 **Needs:** Viewer, or a deploy token.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases?project=acme-pumps"
@@ -979,7 +984,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases?project=acme-pum
       "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
       "signature_checked": true
     }
-  ]
+  ],
+  "next": "7"
 }
 ```
 
@@ -1122,9 +1128,14 @@ The answer is 204, with no body.
 
 `GET /api/v1/rollouts`
 
-The newest 200.
+Newest first, with those that ended after all others. There's no `next` on the last page.
 
 **Needs:** Viewer, or a deploy token.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pumps"
@@ -1155,7 +1166,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
       "pause_after_failures": 5,
       "failure_paused_at": null
     }
-  ]
+  ],
+  "next": "live.5"
 }
 ```
 
@@ -1727,13 +1739,16 @@ The answer is 204, with no body.
 
 `GET /api/v1/issues`
 
-Up to 200. An issue groups crashes with the same cause.
+The last seen first. An issue groups crashes with the same cause. There's no `next` on the last page.
 
 **Needs:** Viewer.
 
 | Parameter | Meaning |
 |---|---|
 | `archived` | true lists the archived issues instead of the open ones. |
+| `q` | Text in the title, ignoring case |
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues?project=acme-pumps"
@@ -1755,7 +1770,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues?project=acme-pumps
       "crash_count": 14,
       "device_count": 3
     }
-  ]
+  ],
+  "next": "1797471000000000.9"
 }
 ```
 
@@ -1765,7 +1781,14 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues?project=acme-pumps
 
 `GET /api/v1/issues/{id}`
 
+Its crashes come newest first. There's no `next` on the last page of them.
+
 **Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>?project=acme-pumps"
@@ -1804,7 +1827,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>?project=acme-
       "issue_id": null,
       "decoded_at": null
     }
-  ]
+  ],
+  "next": "1797471000000000.31"
 }
 ```
 
@@ -1890,13 +1914,15 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/unarc
 
 `GET /api/v1/crashes`
 
-Up to 200. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`.
+Newest first. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`. There's no `next` on the last page.
 
 **Needs:** Viewer.
 
 | Parameter | Meaning |
 |---|---|
 | `undecoded` | `true` for only those not decoded |
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes?project=acme-pumps"
@@ -1925,7 +1951,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes?project=acme-pump
       "issue_id": null,
       "decoded_at": null
     }
-  ]
+  ],
+  "next": "1797471000000000.31"
 }
 ```
 
@@ -1994,7 +2021,14 @@ The answer is 200, with the file.
 
 `GET /api/v1/symbols`
 
+Newest first. There's no `next` on the last page.
+
 **Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?project=acme-pumps"
@@ -2013,7 +2047,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?project=acme-pump
       "machine": "EM_ARM",
       "uploaded_at": "2026-12-17T01:30:00Z"
     }
-  ]
+  ],
+  "next": "1797471000000000.5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819"
 }
 ```
 

@@ -394,6 +394,8 @@ int tracegale_provision_server(const char *host, uint16_t port)
 		/* The port for this firmware's binding. */
 		port = CONFIG_TRACEGALE_SERVER_PORT;
 	}
+	/* An application may provision before anything else has opened the storage, and what's stored must not come after what it gives. */
+	tg_store_load();
 	k_mutex_lock(&lock, K_FOREVER);
 	strcpy(pending.host, host);
 	pending.port = port;
@@ -409,6 +411,7 @@ int tracegale_provision_credential(enum tracegale_credential type, const uint8_t
 	if (len > CONFIG_TRACEGALE_CRED_MAX_SIZE) {
 		return -TRACEGALE_ERR_TOO_LARGE;
 	}
+	tg_store_load();
 	k_mutex_lock(&lock, K_FOREVER);
 	memcpy(pending.cred[type], der, len);
 	pending.cred_len[type] = len;
@@ -567,6 +570,7 @@ int tg_store_commit(void)
 
 int tracegale_provision_commit(void)
 {
+	tg_store_load();
 	/* TLS keeps pointers into the credentials while a connection is open, so none is when they change. */
 	tg_core_exclusive_begin();
 
@@ -583,6 +587,7 @@ int tracegale_provision_erase(void)
 {
 	int rc;
 
+	tg_store_load();
 	tg_core_exclusive_begin();
 	k_mutex_lock(&lock, K_FOREVER);
 	ready = false;

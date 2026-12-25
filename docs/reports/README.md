@@ -14,6 +14,8 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-25 | [A bad build crashes every device, and the fix still gets through](2026-12-25-crash-loops.md) | Boards that crashed 10 to 90 seconds after every start all got the update that mends them; on NB-IoT it took 19 minutes, where 30% of it had come in 25 before |
+| 2026-12-25 | [Years of updates don't slow the pages down](2026-12-25-long-histories.md) | For 100,000 devices with a year of updates, the overview takes the database half a second, where it took 3 and more with every update; an issue that struck 100,000 times opens in under a tenth |
 | 2026-12-25 | [The server's bad days: power cuts, dying parts and a full disk](2026-12-25-bad-days.md) | Of 62,000 messages that the server had acknowledged, none was lost and none stored twice; it was back by itself in 1 to 23 seconds |
 | 2026-12-25 | [What a device costs in the field](2026-12-25-field-costs.md) | An hourly check-in uses 3.5 MB of data a month over HTTPS and 4.1 MB over MQTT, and writes nothing to flash |
 | 2026-12-25 | [A whole fleet at once, over MQTT too](2026-12-25-whole-fleets.md) | 100,000 devices on MQTT checked in within two minutes on one six-core machine, with no message lost; before, 797 of only 2,000 got an answer; four faults that only a crowd can show are fixed |

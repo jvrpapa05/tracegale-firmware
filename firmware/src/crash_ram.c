@@ -32,6 +32,8 @@
 #include <zephyr/settings/settings.h>
 #endif
 
+#include <tracegale/tracegale.h>
+
 #include "build_id.h"
 #include "crash.h"
 
@@ -173,6 +175,7 @@ static void backend_start(void)
 	const uint8_t *id;
 	size_t len = tg_build_id(&id);
 
+	tracegale_crashed();
 	store.magic = 0;
 	store.length = 0;
 	store.flags = 0;

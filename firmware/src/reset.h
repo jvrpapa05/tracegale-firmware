@@ -17,4 +17,13 @@ uint32_t tg_reset_reason_from_cause(uint32_t cause, bool shared_flag);
 /** Returns why the device last reset, which is read once per boot. */
 uint32_t tg_reset_reason(void);
 
+/* For a variable in RAM that a restart keeps. It holds anything after a power cut, so it needs a check of its own. A port has such RAM only
+ * if it says so; without it, what depends on this starts over at every restart.
+ */
+#if defined(__ZEPHYR__) || defined(TRACEGALE_PORT_NOINIT)
+#define TG_KEPT __noinit
+#else
+#define TG_KEPT
+#endif
+
 #endif /* TG_RESET_H_ */

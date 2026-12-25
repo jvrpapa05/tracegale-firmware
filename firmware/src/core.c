@@ -42,6 +42,7 @@
 #if defined(CONFIG_TRACEGALE_OTA)
 #include "ota.h"
 #endif
+#include "row.h"
 #include "service.h"
 #include "store.h"
 #if defined(CONFIG_TRACEGALE_ENROLL)
@@ -108,6 +109,11 @@ static const char *open_hint(int rc, int detail)
 	if (detail == ENETUNREACH) {
 		return "; the device's network isn't up";
 	}
+#if defined(CONFIG_NET_SOCKETS_CONNECT_TIMEOUT)
+	if (detail == ETIMEDOUT) {
+		return "; no answer within CONFIG_NET_SOCKETS_CONNECT_TIMEOUT";
+	}
+#endif
 	/* Zephyr's TLS sockets give EINVAL, without a message, for credentials Mbed TLS can't load. */
 	return detail == EINVAL ? "; TLS may be unable to load the credentials, or short of memory: see docs/firmware/errors.md" : "";
 }
@@ -122,6 +128,8 @@ static void log_open_failure(int rc, int detail)
 		LOG_WRN("Can't connect to %s: error %d (%s), detail %d%s", tg_store_host(), -rc, tg_error_name(rc), detail, hint);
 	}
 }
+
+static bool in_a_row(void);
 
 static uint32_t reset_reason(void)
 {
@@ -216,6 +224,8 @@ static struct {
 	uint8_t place;
 	/* The place of the report that goes after the others this time, or 0: see lost_place. */
 	uint8_t late;
+	/* The place of an update that's in a hurry, or 0: see TG_SERVICE_MENDS. */
+	uint8_t hurry;
 	uint32_t ids_before;
 } at;
 static struct tg_session session;
@@ -365,6 +375,9 @@ static uint8_t lost_place;
 
 static uint8_t place_of(const struct tg_service *svc)
 {
+	if (at.hurry != 0U && (svc->flags & TG_SERVICE_MENDS) != 0U) {
+		return at.hurry;
+	}
 	return svc->order == at.late ? TG_SERVICE_LATE : svc->order;
 }
 
@@ -555,6 +568,11 @@ static uint32_t first_step(void)
 		}
 	}
 	at.rc = rc;
+#if defined(CONFIG_TRACEGALE_OTA)
+	if (rc == 0 && (session.pending & TG_PENDING_UPDATE) != 0U && in_a_row()) {
+		at.hurry = tg_row_reported() ? TG_SERVICE_FIRST : TG_SERVICE_AFTER_CRASH;
+	}
+#endif
 	/* On the same connection, once the server has seen which firmware is running now. */
 	go(STAGE_SERVICE);
 	return 0;
@@ -887,6 +905,16 @@ static void load_once(void)
 	}
 }
 
+/* The last run ended in a crash, and this one may be as short. The update that's waiting may be what ends that, so there's no time to lose. */
+static bool in_a_row(void)
+{
+#if defined(CONFIG_TRACEGALE_CRASH) || defined(CONFIG_TRACEGALE_OTA)
+	return tg_row_left_ms() != 0U;
+#else
+	return false;
+#endif
+}
+
 /* Sets when the next attempt is due, from how the last one went. */
 static void schedule_after(int rc)
 {
@@ -901,7 +929,8 @@ static void schedule_after(int rc)
 	} else {
 		failures++;
 
-		uint32_t wait = tg_core_backoff_s(failures, sys_rand32_get());
+		/* In a row of crashes the waits don't grow, or a network that comes up late finds the device waiting out its last seconds. */
+		uint32_t wait = tg_core_backoff_s(in_a_row() ? 1U : failures, sys_rand32_get());
 
 		/* A server that's too busy says when to come back. Coming sooner would only keep it busy. */
 		if (session.wait_s != 0) {
@@ -979,8 +1008,23 @@ static uint32_t ms_until(int64_t when, int64_t now)
 static atomic_t network_came_up;
 #endif
 
-/* One step of the engine, with engine_lock held. */
+static uint32_t next_step(void);
+
+/* One step of the engine, with engine_lock held. @return how long until the next. */
 static uint32_t engine_step(void)
+{
+	uint32_t wait = next_step();
+#if defined(CONFIG_TRACEGALE_CRASH) || defined(CONFIG_TRACEGALE_OTA)
+	/* This run ends the row of crashes before it once it has lasted, which has to be noted then. */
+	uint32_t left = tg_row_left_ms();
+
+	return left != 0U ? MIN(wait, left) : wait;
+#else
+	return wait;
+#endif
+}
+
+static uint32_t next_step(void)
 {
 	load_once();
 	if (at.stage != STAGE_NONE) {
@@ -1001,7 +1045,8 @@ static uint32_t engine_step(void)
 	if (!asked_now && atomic_clear(&network_came_up)) {
 		uint32_t delay = 0;
 
-		if (CONFIG_TRACEGALE_NET_WAKE_JITTER_S > 0) {
+		/* A device that keeps crashing brings its network up at a time of its own, so there's no crowd to spread. */
+		if (CONFIG_TRACEGALE_NET_WAKE_JITTER_S > 0 && !in_a_row()) {
 			delay = sys_rand32_get() % (CONFIG_TRACEGALE_NET_WAKE_JITTER_S + 1U);
 			LOG_INF("Network is up, trying again in %u s", delay);
 		}

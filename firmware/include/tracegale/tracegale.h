@@ -297,6 +297,30 @@ int tracegale_modem_offline(bool offline);
 int tracegale_reset_cause(uint32_t *bits);
 
 /**
+ * @brief How many runs in a row, right before this one, ended in a crash or by a watchdog.
+ *
+ * A run that lasts ten minutes ends the row, so a crash after that counts as the first again. It's 0 after a restart for any other
+ * reason, after a power cut, and when an update has just replaced the build that crashed.
+ *
+ * A bad build can crash every device that runs it, soon after each start. The update that mends it then has to come in the little time
+ * that each run has. Tracegale asks for it early, and goes on with its download where the last run left it. An application can help: from
+ * the third crash in a row or so, it leaves out all that the network and Tracegale don't need, and so most likely what crashes. "A way out
+ * of a crash loop" in docs/firmware/README.md has an example.
+ *
+ * Counted in RAM that a restart doesn't clear. Needs CONFIG_TRACEGALE_CRASH or CONFIG_TRACEGALE_OTA.
+ */
+uint32_t tracegale_crashes_in_a_row(void);
+
+/**
+ * @brief Tell Tracegale that this run ends in a crash, for tracegale_crashes_in_a_row().
+ *
+ * Only for a fault handler of the application's own, before it restarts the device: Tracegale's own handler
+ * (CONFIG_TRACEGALE_CRASH_REBOOT) and its crash store (CONFIG_TRACEGALE_CRASH_RAM) do this, and the reset cause tells of a watchdog.
+ * Can be called from anywhere, also with interrupts locked. Needs CONFIG_TRACEGALE_CRASH or CONFIG_TRACEGALE_OTA.
+ */
+void tracegale_crashed(void);
+
+/**
  * @brief Give Tracegale the reset cause, for an application that reads it itself, or knows better, such as from a bootloader.
  *
  * @p bits are Zephyr's hwinfo reset cause bits. Call it early, before the first check-in reports the cause.

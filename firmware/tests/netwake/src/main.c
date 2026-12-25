@@ -14,12 +14,13 @@
 #include <tracegale/tracegale.h>
 
 #include "fake_creds.h"
+#include "row.h"
 #include "transport.h"
 #include "wire.h"
 
-/* Longer than the random wait in prj.conf, so a retry it brings forward always falls inside it. */
+/* Longer than the random wait in testcase.yaml, so a retry it brings forward always falls inside it. */
 #define WAIT_S 5
-#if defined(CONFIG_TRACEGALE_NET_WAKE_JITTER_S)
+#if defined(CONFIG_TRACEGALE_NET_WAKE_JITTER_S) && !defined(CONFIG_TRACEGALE_OTA)
 BUILD_ASSERT(CONFIG_TRACEGALE_NET_WAKE_JITTER_S + 2 <= WAIT_S);
 #endif
 
@@ -86,6 +87,16 @@ ZTEST(netwake, test_retries_when_the_network_comes_up_and_only_then)
 	struct tracegale_status status;
 	int before;
 
+#if defined(CONFIG_TRACEGALE_OTA)
+	/* The last run ended in a crash. */
+	tracegale_crashed();
+	tg_row_test_restart(false);
+	zassert_equal(tracegale_crashes_in_a_row(), 1);
+	/* The storage opens with whatever an application does first, such as a factory reset, or giving the credentials. Tracegale's thread
+	 * hasn't run yet.
+	 */
+	zassert_ok(tracegale_provision_erase());
+#endif
 	FAKE_PROVISION();
 
 	/* The first attempt fails, because the link isn't up yet, and the backoff is long. */

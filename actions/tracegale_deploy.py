@@ -214,10 +214,21 @@ def upload_elf(api, path):
           + (f", {out['crashes_requeued']} waiting crashes queued to decode" if out.get("crashes_requeued") else ""))
 
 
+def all_releases(api):
+    """Every release, a page at a time. A server before 1.0.0-rc.32 gives the newest 200 and no next."""
+    found, before = {}, None
+    while True:
+        _, out = api.call("GET", "/api/v1/releases" + ("?" + _query(before=before) if before else ""))
+        fresh = {r["id"]: r for r in out.get("releases", []) if r["id"] not in found}
+        found.update(fresh)
+        before = out.get("next")
+        if not before or not fresh:
+            return found.values()
+
+
 def prune(api, release, keep):
     """Deletes this token's older releases for the same hardware, past the newest few, that no rollout is using."""
-    _, out = api.call("GET", "/api/v1/releases")
-    mine = sorted((r for r in out.get("releases", []) if r.get("deploy_token_id") == release["deploy_token_id"]
+    mine = sorted((r for r in all_releases(api) if r.get("deploy_token_id") == release["deploy_token_id"]
                    and r.get("hardware") == release["hardware"]), key=lambda r: r["id"], reverse=True)
     for old in mine[keep:]:
         if old["id"] == release["id"] or old.get("live_rollouts"):

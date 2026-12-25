@@ -4,6 +4,29 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.32 (2026-12-26)
+
+What to do to move from rc.31: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **A device that keeps crashing gets the update that mends it.** A bad build can crash every device that runs it, seconds after each start. After a crash, a waiting
+  update now comes before the other reports, and its download goes on from the very byte where the crash cut it off. An emulated board on NB-IoT that crashed every
+  45 seconds was mended in 19 minutes. Before, it had 30% of its update after 25. Your application can help: `tracegale_crashes_in_a_row()` tells it to start
+  only what the network needs. [A way out of a crash loop](docs/firmware/README.md#a-way-out-of-a-crash-loop), and [the report](docs/reports/2026-12-25-crash-loops.md).
+- Fixed: **the overview and Updates got slower with every update that a fleet had ever had.** The database counted every device of every rollout, each time a page
+  opened. With 100,000 devices and a year of updates, the overview took 3 seconds, and a page gives up after 5. Now it takes half a second, however long the history is.
+  [The report](docs/reports/2026-12-25-long-histories.md).
+- Fixed: **a release's own page called a rollout "Running" that a newer one had overtaken.**
+- Fixed: **"Start a rollout" on an old release's page could offer another release.** This happened with 200 newer ones.
+- **Every list goes to its end.** Issues, crashes, symbol files, releases and ended rollouts stopped at the newest 200, and the counts did too. They come in pages now, and
+  the search on Issues looks through all of them.
+- **The API gives whole lists as well,** with `limit` and `before`, as it already did for devices and logs: issues, crashes, symbol files, releases and rollouts. `q` searches the issues.
+  The AI tools can ask for the newest few, so answers stay short.
+- **Crashes that can't be read are listed by build,** with what each needs and how many devices it's about. They were listed one by one, so a build without its symbol file filled the page.
+- **CI's clean-up of old releases sees all of them,** however many there are.
+- Fixed: **an application that stored credentials, or erased them, as the first thing in `main()` got an error** when Tracegale ran on its own thread.
+- **The guide has a second setting for slow links.** Zephyr gives up a connection after 3 seconds, which can be too short on NB-IoT and 2G. The log now names the setting
+  when this happens. [Cellular](docs/firmware/README.md#cellular).
+
 ## 1.0.0-rc.31 (2026-12-25)
 
 What to do to move from rc.30: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

@@ -22,6 +22,7 @@
 #include "build_id.h"
 #include "crash.h"
 #include "event.h"
+#include "row.h"
 #include "service.h"
 #include "sha256.h"
 #include "wire.h"
@@ -301,6 +302,7 @@ static int reply_step(struct tg_session *session)
 	LOG_INF("Crash sent, message %u", up.id);
 	erase();
 	crashes_sent++;
+	tg_row_report_sent();
 	tg_event(TRACEGALE_EVENT_CRASH_SENT, 0, 0);
 	up.finished++;
 	return next_crash(session);

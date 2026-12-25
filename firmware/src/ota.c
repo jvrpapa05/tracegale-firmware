@@ -19,6 +19,7 @@
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/drivers/flash.h>
 #include <zephyr/kernel.h>
+#include <zephyr/linker/section_tags.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
 #include <zephyr/settings/settings.h>
@@ -36,6 +37,7 @@
 #include "core.h"
 #include "event.h"
 #include "ota.h"
+#include "reset.h"
 #include "service.h"
 #include "sha256.h"
 #include "store.h"
@@ -161,6 +163,22 @@ struct ota_head {
 	uint32_t len;
 	uint8_t sha256[8];
 };
+
+/*
+ * Where the download is, in RAM that a restart doesn't clear, so that after a crash it goes on right there. After a power cut, it begins
+ * again at the last page that has data, since a write may have been cut short. Where a page is as large as 128 KB, that alone would keep
+ * a device that crashes every minute from ever getting past one on a slow link. Volatile, since a crash can come between any two writes.
+ */
+#define SPOT_MAGIC 0x5447534fu /* "TGSO" */
+static TG_KEPT volatile struct {
+	uint32_t magic;
+	/* Which image: the start of its SHA-256. */
+	uint32_t image;
+	uint32_t offset;
+	/* A write is under way, so what's in the flash there isn't certain. */
+	uint32_t writing;
+	uint32_t check;
+} spot;
 
 static struct ota_state st;
 /* How much of the image is in the slot. Known after this boot erased the slot or looked at it. */
@@ -1027,6 +1045,39 @@ static int stop(struct tg_session *session)
 	return next_piece(session);
 }
 
+static uint32_t spot_check(void)
+{
+	return ~(spot.image ^ spot.offset ^ spot.writing);
+}
+
+static void spot_keep(bool writing)
+{
+	spot.magic = 0;
+	spot.image = sys_get_le32(st.sha256);
+	spot.offset = offset;
+	spot.writing = writing;
+	spot.check = spot_check();
+	spot.magic = SPOT_MAGIC;
+}
+
+/* Whether the slot's data is known to end inside this page, or at its end, with the rest of the page blank. Then *end is where. */
+static bool spot_in_page(size_t begins, size_t size, uint8_t *scratch, size_t cap, uint32_t *end)
+{
+	uint32_t at = spot.offset;
+	bool blank = true;
+
+	if (spot.magic != SPOT_MAGIC || spot.check != spot_check() || spot.writing != 0U || spot.image != sys_get_le32(st.sha256) ||
+	    at > st.total_len || at % o.align != 0U || o.start + at <= begins || o.start + at > begins + size) {
+		return false;
+	}
+	/* RAM can be behind the flash after a watchdog's reset, on a chip that writes RAM through a cache. */
+	if (is_blank(o.slot, o.start + at, MIN(begins + size, o.slot->fa_size), scratch, cap, &blank) != 0) {
+		return false;
+	}
+	*end = at;
+	return blank;
+}
+
 /* Writes the piece in the buffer where the slot's data ends, once the slot is erased that far, and moves the offset past it. */
 static int store_step(struct tg_session *session)
 {
@@ -1052,6 +1103,7 @@ static int store_step(struct tg_session *session)
 		o.outcome = TRACEGALE_UPDATE_STORAGE;
 		return stop(session);
 	}
+	spot_keep(true);
 	if (flash_area_write(o.slot, o.start + offset, session->buf, padded) != 0) {
 		k_mutex_unlock(&slot_lock);
 		LOG_ERR("Update %u: can't write flash at %u", st.image_ref, (unsigned int)(o.start + offset));
@@ -1070,6 +1122,7 @@ static int store_step(struct tg_session *session)
 		(void)save_head();
 	}
 	offset += o.usable;
+	spot_keep(false);
 	k_mutex_unlock(&slot_lock);
 	note_stack();
 	progress();
@@ -1538,7 +1591,8 @@ static int resume(struct tg_session *session)
 /*
  * Finds how much of the image is in the slot, after a restart, a page at a time from the end. The slot was erased before the
  * download began, so everything after the last page with data in it is still blank. That last page may hold a write that a
- * power loss cut short, so it's erased and downloaded again, along with what a single write after it could have touched.
+ * power loss cut short, so it's erased and downloaded again, along with what a single write after it could have touched. Unless RAM
+ * still says where the data ends: see spot.
  */
 static int find_step(struct tg_session *session)
 {
@@ -1578,6 +1632,11 @@ static int find_step(struct tg_session *session)
 		return end_update(session, TRACEGALE_UPDATE_STORAGE);
 	}
 	o.blank_from = begins;
+	if (!blank && spot_in_page(begins, page.size, session->buf, session->cap, &offset)) {
+		o.erase_end = 0;
+		offset_known = true;
+		return resume(session);
+	}
 	if (!blank) {
 		o.erase_at = begins;
 		o.erase_end = MIN(begins + page.size + session->cap, o.slot->fa_size);
@@ -1684,6 +1743,15 @@ void tg_ota_test_forget_pieces(void)
 {
 	small_pieces = false;
 	large_ok = false;
+}
+
+void tg_ota_test_spot(bool writing)
+{
+	if (writing) {
+		spot_keep(true);
+	} else {
+		spot.magic = 0;
+	}
 }
 #endif
 
@@ -1911,5 +1979,5 @@ static void ota_checked_in(uint32_t ms)
  * check-in is still worth a restart.
  */
 TG_SERVICE_DEFINE(90, ota, .name = "Update", .priority = TRACEGALE_PRIORITY_HIGH,
-		  .flags = TG_SERVICE_AFTER_LOST_REPORT | TG_SERVICE_SHOWS_ID, .step = ota_step, .checked_in = ota_checked_in,
+		  .flags = TG_SERVICE_AFTER_LOST_REPORT | TG_SERVICE_SHOWS_ID | TG_SERVICE_MENDS, .step = ota_step, .checked_in = ota_checked_in,
 		  .closed = tg_ota_closed);

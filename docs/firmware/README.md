@@ -261,7 +261,7 @@ HTTPS is the default. For MQTT, add `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Every f
 |---|---|---|
 | **Option** | `CONFIG_TRACEGALE_TRANSPORT_HTTPS` | `CONFIG_TRACEGALE_TRANSPORT_MQTT` |
 | **Server port** | 8443, or 443 behind a proxy | 8883 |
-| **Flash** on `nrf52840dk`, Zephyr v4.5 | 119,344 bytes | 120,212 bytes |
+| **Flash** on `nrf52840dk`, Zephyr v4.5 | 119,908 bytes | 120,772 bytes |
 | **Firewalls** | Port 443 passes almost everywhere | Some networks block port 8883 |
 | **Downloads** | Several pieces at once, so [faster](#how-long-an-update-takes) | The same |
 | **Above 50,000 devices** | The server uses all its processor cores, so a fleet is back from an outage sooner | The broker uses one. [How far it goes](../server/scale.md) |
@@ -465,9 +465,12 @@ certificate then never arrives whole, so not even enrollment works:
 | v4.2 | `CONFIG_MODEM_CMUX_WORK_BUFFER_SIZE=1500` and `CONFIG_MODEM_CELLULAR_UART_BUFFER_SIZES=2048` | 9 KB |
 | v4.1 and v3.7 | `CONFIG_MODEM_CELLULAR_CMUX_MAX_FRAME_SIZE=1500`, `CONFIG_MODEM_CELLULAR_CHAT_BUFFER_SIZES=1500` and `CONFIG_MODEM_CELLULAR_UART_BUFFER_SIZES=2048` | 9 KB |
 
-**On NB-IoT and 2G, wait longer before repeating.** Zephyr's TCP sends everything again after 0.2 s, and the answer takes longer than that.
-With `CONFIG_NET_TCP_INIT_RETRANSMISSION_TIMEOUT=3000`, an update took 53% less data on NB-IoT and 32% less on 2G, for 20% and 15% more
-time.
+**On NB-IoT and 2G, wait longer.** An answer can take several seconds there, and Zephyr expects it sooner:
+
+| Set | Why |
+|---|---|
+| `CONFIG_NET_SOCKETS_CONNECT_TIMEOUT=15000` | A connection is given up after 3 s. Then the device can fail to connect every time, with error 3 and detail 116 |
+| `CONFIG_NET_TCP_INIT_RETRANSMISSION_TIMEOUT=3000` | TCP sends everything again after 0.2 s. With this, an update took 53% less data on NB-IoT and 32% less on 2G, for 20% and 15% more time |
 
 Tracegale raises `CONFIG_NET_BUF_TX_COUNT` from 16 to 24 by itself, since a full message never got through with 16. The build stops if
 you set too few.
@@ -546,8 +549,8 @@ device enrolls (to make its key and write the claim, then to write its certifica
 
 | On `nrf9151dk`, SDK v3.4.3 | Flash | RAM |
 |---|---|---|
-| HTTPS | 36,452 bytes | 19,600 bytes |
-| MQTT | 37,308 bytes | 19,286 bytes |
+| HTTPS | 37,024 bytes | 19,622 bytes |
+| MQTT | 37,884 bytes | 19,308 bytes |
 
 4 KB of that RAM is the SDK's own buffer for writing to the modem. Other modems that offload sockets aren't supported yet.
 
@@ -769,6 +772,44 @@ When the device crashes:
 | `CONFIG_TRACEGALE_BUILD_ID` | `y` | A GNU build ID in the image, 36 bytes of flash |
 | `CONFIG_TRACEGALE_SHELL_TEST` | `n` | `tracegale test crash` and `tracegale test fault`, to check the whole path. Also `tracegale test link`, to [check your own connection](#check-your-connection) |
 
+### A way out of a crash loop
+
+A bad build can crash every device that runs it, seconds after each start. The update that mends it then has to come in the time between
+two crashes. Tracegale makes the most of that time:
+
+- An update that's waiting comes before metrics and logs.
+- The download goes on from the byte where the crash cut it off.
+- When the network comes up, the device checks in at once, without the usual random wait. After a failure, its waits don't grow.
+
+An update of 285 KB got through to every board we had crash like this:
+
+| Network | Crashes after | Updated after |
+|---|---|---|
+| Wi-Fi | 10 s | 31 s |
+| LTE-M | 15 s | 1.9 min |
+| 2G | 30 s | 5.8 min |
+| NB-IoT | 45 s | 18.8 min |
+
+**Help it in your application.** A device that crashes before it's connected can't be reached at all. So from the third crash in a row, start
+only what the network needs:
+
+```c
+int main(void)
+{
+	start_network();
+	if (tracegale_crashes_in_a_row() < 3) {
+		start_sensors();
+		start_display();
+	} else {
+		/* Something above crashes. Without it, the update that mends it can come. In an hour, try it all again. */
+		LOG_WRN("Only the network, after %u crashes in a row", tracegale_crashes_in_a_row());
+		k_work_schedule(&restart_work, K_HOURS(1));
+	}
+```
+
+A reset by a watchdog counts as a crash. A run that lasts ten minutes ends the row, and so does a power cut, a restart of your own, or an update. If you
+have your own `k_sys_fatal_error_handler()` and use one of Zephyr's coredump backends, call `tracegale_crashed()` there.
+
 ### Keeping a crash through a power loss
 
 A device can crash while its network is down, wait hours, and lose power. So with `CONFIG_TRACEGALE_CRASH_KEEP`, a crash that
@@ -954,6 +995,7 @@ flowchart TD
 |---|---|
 | The connection drops | Continues from the same byte at its next check-in |
 | The power goes off during the download | Finds its place from what's in flash, and sends for at most one page and one message again |
+| The firmware crashes during the download | Continues from the same byte after the restart. More: [a way out of a crash loop](#a-way-out-of-a-crash-loop) |
 | The power goes off during MCUboot's swap | MCUboot finishes the swap at the next start |
 | The download is damaged | Never asks MCUboot to try it. Reported as `damaged` |
 | The image is signed with another key | MCUboot refuses it, and the running image stays. Reported as `not_started` |
@@ -1263,25 +1305,25 @@ included. CI fails if a figure grows by more than 32 bytes, so growth is always 
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 119,344 bytes | 34,452 bytes |
-| v4.4 | 117,016 bytes | 34,728 bytes |
-| v3.7 | 115,940 bytes | 32,006 bytes |
+| v4.5 | 119,908 bytes | 34,474 bytes |
+| v4.4 | 117,576 bytes | 34,750 bytes |
+| v3.7 | 116,440 bytes | 32,028 bytes |
 
 #### MQTT
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 120,212 bytes | 34,138 bytes |
-| v4.4 | 117,880 bytes | 34,414 bytes |
-| v3.7 | 116,816 bytes | 31,692 bytes |
+| v4.5 | 120,772 bytes | 34,160 bytes |
+| v4.4 | 118,444 bytes | 34,436 bytes |
+| v3.7 | 117,312 bytes | 31,714 bytes |
 
 #### Updates, added to either
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 10,860 bytes | 1,001 bytes |
-| v4.4 | 10,924 bytes | 1,001 bytes |
-| v3.7 | 10,708 bytes | 993 bytes |
+| v4.5 | 11,160 bytes | 1,021 bytes |
+| v4.4 | 11,232 bytes | 1,021 bytes |
+| v3.7 | 11,020 bytes | 1,013 bytes |
 
 MCUboot and the second image slot cost more than this, and are the same with any update system.
 

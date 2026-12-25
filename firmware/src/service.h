@@ -103,6 +103,11 @@ enum tg_service_flag {
 	TG_SERVICE_AFTER_LOST_REPORT = BIT(2),
 	/* The status shows this service's last message ID, when it sent one. */
 	TG_SERVICE_SHOWS_ID = BIT(3),
+	/* Updates: what this brings can be what mends a device that keeps crashing. In a row of crashes (row.h), when the server has an
+	 * update waiting, it comes before the reports, since such a device may not live long enough for both. Only a crash report, which is
+	 * short, goes before it, and not in two runs after each other: if the update itself is what crashes, the server still hears of it.
+	 */
+	TG_SERVICE_MENDS = BIT(4),
 };
 
 struct tg_service {
@@ -128,12 +133,16 @@ struct tg_service {
 
 /* The place of a report that was lost the last time: after the others, and before updates. */
 #define TG_SERVICE_LATE 89
+/* Those of an update in a row of crashes: before all others, or after the crash report. */
+#define TG_SERVICE_FIRST 1
+#define TG_SERVICE_AFTER_CRASH 11
 
 /*
  * Defines a service. Services run in the order of `number`, which each has for itself: crashes 10, metrics 20, logs 30, updates 90.
  */
 #define TG_SERVICE_DEFINE(number, id, ...)                                                                                    \
-	BUILD_ASSERT((number) > 0 && (number) <= 99 && (number) != TG_SERVICE_LATE, "from 1 to 99, but not 89");              \
+	BUILD_ASSERT((number) > TG_SERVICE_FIRST && (number) <= 99 && (number) != TG_SERVICE_AFTER_CRASH && (number) != TG_SERVICE_LATE, \
+		     "from 2 to 99, but not 11 or 89");                                                                       \
 	const STRUCT_SECTION_ITERABLE(tg_service, _CONCAT(tg_service_, id)) = {.order = (number), __VA_ARGS__}
 
 /* For services: records a failure in the status, as the core does. */

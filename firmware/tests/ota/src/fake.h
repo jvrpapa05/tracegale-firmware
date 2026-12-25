@@ -73,6 +73,10 @@ struct fake_server {
 	int results;
 	int reports;
 	uint32_t bytes_sent;
+	/* What came in which order: m for metrics, l for logs, however many messages they take, and u for the question whether there's an
+	 * update.
+	 */
+	char order[16];
 	/* The offset of the first IMG_GET after the last IMG_CHECK. */
 	uint32_t first_offset;
 	bool first_seen;
@@ -85,6 +89,8 @@ extern struct fake_server srv;
 /* Test hooks in ota.c: the message size of small pieces, and a restart's forgetting that they were chosen. */
 void tg_ota_test_small_message(size_t size);
 void tg_ota_test_forget_pieces(void);
+/* And for where the download is, in the RAM that a restart keeps: as when a crash comes in the middle of a write to flash, or gone. */
+void tg_ota_test_spot(bool writing);
 
 /* Starts the server again: nothing to offer, nothing seen and nothing going wrong. */
 void fake_server_reset(void);
@@ -112,10 +118,16 @@ size_t slot_room(void);
 /* The stand-in for MCUboot refuses the next image, as it would with a wrong signature. */
 extern bool bootloader_refuses;
 
-/* A restart: MCUboot installs a requested image, or brings the previous one back if the new one wasn't confirmed. Then
+/* A restart after a power cut: MCUboot installs a requested image, or brings the previous one back if the new one wasn't confirmed. Then
  * Tracegale starts.
  */
 void device_restart(void);
+
+/* The same after a crash, which leaves the RAM that a restart keeps as it is. */
+void device_crashes(void);
+
+/* Adds a letter to srv.order, unless it's the last one already. */
+void note_order(char what);
 
 /* Another updater, such as MCUmgr, writes this image to the second slot and has MCUboot try it. Tracegale has no record of it. */
 void other_updater_installs(const uint8_t *image, size_t len);

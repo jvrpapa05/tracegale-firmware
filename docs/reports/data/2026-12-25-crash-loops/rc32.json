@@ -1,0 +1,279 @@
+{
+ "image_bytes": {
+  "https": 284707,
+  "modem": 318263,
+  "mqtt": 285284,
+  "patient": 284714
+ },
+ "networks": {
+  "good Wi-Fi, 10 s": {
+   "cable": {
+    "delay": 0.003,
+    "jitter": 0.002,
+    "loss": 0.001
+   },
+   "lives": 10
+  },
+  "LTE-M, 15 s": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "lives": 15
+  },
+  "LTE-M, 30 s": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "lives": 30
+  },
+  "LTE-M over MQTT, 15 s": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "mqtt",
+   "lives": 15
+  },
+  "LTE-M over MQTT, 30 s": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "mqtt",
+   "lives": 30
+  },
+  "2G, 30 s": {
+   "cable": {
+    "delay": 0.25,
+    "jitter": 0.1,
+    "loss": 0.03,
+    "rate": 60000
+   },
+   "lives": 30
+  },
+  "2G, 60 s": {
+   "cable": {
+    "delay": 0.25,
+    "jitter": 0.1,
+    "loss": 0.03,
+    "rate": 60000
+   },
+   "lives": 60
+  },
+  "NB-IoT, patient TCP, 45 s": {
+   "cable": {
+    "delay": 0.8,
+    "jitter": 0.3,
+    "loss": 0.02,
+    "rate": 30000
+   },
+   "firmware": "patient",
+   "lives": 45
+  },
+  "NB-IoT, patient TCP, 90 s": {
+   "cable": {
+    "delay": 0.8,
+    "jitter": 0.3,
+    "loss": 0.02,
+    "rate": 30000
+   },
+   "firmware": "patient",
+   "lives": 90
+  },
+  "a cellular modem, 45 s": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "modem",
+   "lives": 45
+  }
+ },
+ "results": {
+  "good Wi-Fi, 10 s": {
+   "crashes after": 10,
+   "first crash arrived after": 4.7,
+   "starts until the first crash arrived": 1,
+   "mended after": 31.3,
+   "starts until it was mended": 3,
+   "crashes that arrived meanwhile": 1,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 40,
+    "2": 100
+   }
+  },
+  "LTE-M, 30 s": {
+   "crashes after": 30,
+   "first crash arrived after": 4.6,
+   "starts until the first crash arrived": 1,
+   "mended after": 107.4,
+   "starts until it was mended": 4,
+   "crashes that arrived meanwhile": 2,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 40,
+    "2": 80,
+    "3": 100
+   }
+  },
+  "LTE-M, 15 s": {
+   "crashes after": 15,
+   "first crash arrived after": 4.6,
+   "starts until the first crash arrived": 1,
+   "mended after": 116.3,
+   "starts until it was mended": 8,
+   "crashes that arrived meanwhile": 4,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 10,
+    "2": 30,
+    "3": 40,
+    "4": 60,
+    "5": 80,
+    "6": 90,
+    "7": 100
+   }
+  },
+  "LTE-M over MQTT, 30 s": {
+   "crashes after": 30,
+   "first crash arrived after": 4.4,
+   "starts until the first crash arrived": 1,
+   "mended after": 131.0,
+   "starts until it was mended": 5,
+   "crashes that arrived meanwhile": 2,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 30,
+    "2": 60,
+    "3": 90,
+    "4": 100
+   }
+  },
+  "LTE-M over MQTT, 15 s": {
+   "crashes after": 15,
+   "first crash arrived after": 4.3,
+   "starts until the first crash arrived": 1,
+   "mended after": 137.5,
+   "starts until it was mended": 9,
+   "crashes that arrived meanwhile": 4,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 10,
+    "2": 30,
+    "3": 40,
+    "4": 50,
+    "5": 70,
+    "7": 80,
+    "8": 100
+   }
+  },
+  "2G, 60 s": {
+   "crashes after": 60,
+   "first crash arrived after": 8.8,
+   "starts until the first crash arrived": 1,
+   "mended after": 299.5,
+   "starts until it was mended": 5,
+   "crashes that arrived meanwhile": 2,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 20,
+    "2": 50,
+    "3": 80,
+    "4": 100
+   }
+  },
+  "2G, 30 s": {
+   "crashes after": 30,
+   "first crash arrived after": 15.8,
+   "starts until the first crash arrived": 1,
+   "mended after": 346.4,
+   "starts until it was mended": 12,
+   "crashes that arrived meanwhile": 7,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 10,
+    "2": 20,
+    "4": 30,
+    "5": 40,
+    "6": 50,
+    "7": 70,
+    "9": 80,
+    "10": 90,
+    "11": 100
+   }
+  },
+  "a cellular modem, 45 s": {
+   "crashes after": 45,
+   "first crash arrived after": 15.2,
+   "starts until the first crash arrived": 1,
+   "mended after": 547.0,
+   "starts until it was mended": 12,
+   "crashes that arrived meanwhile": 11,
+   "downloaded, by start": {
+    "0": 0,
+    "2": 10,
+    "4": 30,
+    "5": 40,
+    "7": 50,
+    "8": 60,
+    "9": 70,
+    "10": 90,
+    "11": 100
+   }
+  },
+  "NB-IoT, patient TCP, 90 s": {
+   "crashes after": 90,
+   "first crash arrived after": 15.4,
+   "starts until the first crash arrived": 1,
+   "mended after": 901.0,
+   "starts until it was mended": 10,
+   "crashes that arrived meanwhile": 5,
+   "downloaded, by start": {
+    "0": 0,
+    "1": 10,
+    "2": 20,
+    "3": 30,
+    "4": 40,
+    "5": 50,
+    "6": 60,
+    "7": 80,
+    "8": 90,
+    "9": 100
+   }
+  },
+  "NB-IoT, patient TCP, 45 s": {
+   "crashes after": 45,
+   "first crash arrived after": 17.4,
+   "starts until the first crash arrived": 1,
+   "mended after": 1128.1,
+   "starts until it was mended": 25,
+   "crashes that arrived meanwhile": 12,
+   "downloaded, by start": {
+    "0": 0,
+    "3": 10,
+    "5": 20,
+    "7": 30,
+    "10": 40,
+    "12": 50,
+    "14": 60,
+    "17": 70,
+    "19": 80,
+    "21": 90,
+    "23": 100
+   }
+  }
+ }
+}

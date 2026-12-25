@@ -35,6 +35,14 @@ Open the rollout from **Updates**, and look for the device.
 | **Trying again** or **Failed** | Look up the **Last result** in [Update your devices](07-updates.md) |
 | Its firmware has no updates | The build warned, and said why. It needs MCUboot with two slots, your own signing key, and settings storage |
 
+## Every device crashes after an update
+
+Do as [When a release turns out bad](07-updates.md#when-a-release-turns-out-bad) says. Devices that keep crashing take the new build in the
+time between two crashes, a bit further each time, so you don't have to catch them online.
+
+A device that crashes before it has a network can't be reached. Your firmware can prepare for that:
+[A way out of a crash loop](https://jvrpapa05.github.io/tracegale-firmware/reference/firmware/crash-reports/#a-way-out-of-a-crash-loop).
+
 ## An upload is refused
 
 | The server says | What to do |

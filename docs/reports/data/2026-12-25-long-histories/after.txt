@@ -1,0 +1,38 @@
+Overview  devices by state                    18.5 ms, slowest    25.1 ms
+Overview  its figures                         40.3 ms, slowest    44.5 ms
+Overview  each version's 24 hours             59.8 ms, slowest    73.4 ms
+Overview  each version's 30 days             278.7 ms, slowest   333.0 ms
+Overview  crash-free share, 14 days           90.6 ms, slowest    96.9 ms
+Overview  crashes by version                 100.0 ms, slowest   154.5 ms
+Overview  latest events                       23.5 ms, slowest    37.6 ms
+Overview  firmware versions                   27.0 ms, slowest    39.1 ms
+Devices   first page, trouble first           68.9 ms, slowest   167.2 ms
+Devices   last page, by name                 158.8 ms, slowest   189.6 ms
+Devices   part of a name                      72.7 ms, slowest    88.8 ms
+Devices   one version in one cohort           33.2 ms, slowest    35.9 ms
+Devices   50 devices' 24 hours                 3.4 ms, slowest    65.8 ms
+Device    one device's 30 days                 0.9 ms, slowest    19.4 ms
+Overview  rollouts under way                  53.6 ms, slowest    55.1 ms
+Issues    a page of 25                         8.6 ms, slowest    12.1 ms
+Issues    a part of a title, of 1,000          0.9 ms, slowest     2.1 ms
+Issues    crashes that need someone            1.6 ms, slowest     2.7 ms
+Issue     one with 100,000 crashes             8.4 ms, slowest     8.9 ms
+Issue     how many are still here              5.0 ms, slowest     9.0 ms
+Issue     their first page                     0.9 ms, slowest     2.5 ms
+Issue     their last page                     66.8 ms, slowest    78.4 ms
+Issue     its builds                          22.0 ms, slowest    36.0 ms
+Device    its crashes                          0.6 ms, slowest     1.9 ms
+Issues    their two weeks                     10.0 ms, slowest    10.5 ms
+Rollout   installs over time                   5.3 ms, slowest    10.8 ms
+Rollout   first 50 of 33,000 devices          62.2 ms, slowest    66.9 ms
+Rollout   what it reaches                     64.8 ms, slowest    68.1 ms
+Logs      newest of a million                  3.8 ms, slowest    11.1 ms
+Logs      one device, by its name             38.1 ms, slowest    45.9 ms
+Logs      many devices, by their name         12.7 ms, slowest    15.0 ms
+Logs      a text in the message               27.2 ms, slowest    58.6 ms
+Logs      records by level, 7 days           155.5 ms, slowest   189.8 ms
+Updates   a page of ended rollouts            24.2 ms, slowest    31.1 ms
+API       all 51 rollouts                    154.4 ms, slowest   182.7 ms
+API       the newest 200 crashes               7.8 ms, slowest    59.4 ms
+API       those not read                      31.0 ms, slowest    61.1 ms
+--- PASS: TestPagesAtScale (9.38s)

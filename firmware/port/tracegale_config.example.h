@@ -43,6 +43,11 @@
 /* Crash reports: the functions with tg_port_crash_. */
 /* #define CONFIG_TRACEGALE_CRASH 1 */
 
+/* The linker script has a section .noinit, in RAM that the start-up code leaves alone. Then a device that crashes again and again gets the
+ * update that mends it sooner, and tracegale_crashes_in_a_row() counts. A fault handler of yours calls tracegale_crashed().
+ */
+/* #define TRACEGALE_PORT_NOINIT 1 */
+
 /* Enrollment: the device makes its own key on its first start, and gets its certificate from the server. It needs PSA Crypto,
  * from Mbed TLS 3.6 or 4, and the values in an enrollment key's build file, tracegale.conf. README.md turns that file into
  * tracegale_enroll.h.

@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+# SPDX-License-Identifier: Apache-2.0
+
+# One of these tests needs CONFIG_BOOTLOADER_MCUBOOT on native_sim, for Tracegale's updates. Before Zephyr v4.5 that option can't be chosen
+# there, because it wants an image that's linked at an offset in flash. See firmware/tests/ota/Kconfig.
+config HAS_FLASH_LOAD_OFFSET
+	default y
+
+source "Kconfig.zephyr"

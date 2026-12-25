@@ -1803,9 +1803,27 @@
     "summary": "List releases",
     "operationId": "listReleases",
     "x-role": "viewer",
-    "description": "The newest 200.",
+    "description": "Newest first. There's no `next` on the last page.",
     "x-token": "deploy",
     "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     },
      {
       "$ref": "#/components/parameters/project"
      }
@@ -1823,6 +1841,9 @@
            "items": {
             "$ref": "#/components/schemas/Release"
            }
+          },
+          "next": {
+           "type": "string"
           }
          }
         },
@@ -1846,7 +1867,8 @@
            "sha256": "9b74c9897bac770ffc029102a200c5de11a3f7c45be0c6a8d9e1f2031425364a",
            "signature_checked": true
           }
-         ]
+         ],
+         "next": "7"
         }
        }
       }
@@ -2146,9 +2168,27 @@
     "summary": "List rollouts",
     "operationId": "listRollouts",
     "x-role": "viewer",
-    "description": "The newest 200.",
+    "description": "Newest first, with those that ended after all others. There's no `next` on the last page.",
     "x-token": "deploy",
     "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     },
      {
       "$ref": "#/components/parameters/project"
      }
@@ -2166,6 +2206,9 @@
            "items": {
             "$ref": "#/components/schemas/Rollout"
            }
+          },
+          "next": {
+           "type": "string"
           }
          }
         },
@@ -2190,7 +2233,8 @@
            "pause_after_failures": 5,
            "failure_paused_at": null
           }
-         ]
+         ],
+         "next": "live.5"
         }
        }
       }
@@ -3308,7 +3352,7 @@
     "summary": "List issues",
     "operationId": "listIssues",
     "x-role": "viewer",
-    "description": "Up to 200. An issue groups crashes with the same cause.",
+    "description": "The last seen first. An issue groups crashes with the same cause. There's no `next` on the last page.",
     "parameters": [
      {
       "name": "archived",
@@ -3319,6 +3363,33 @@
        "type": "boolean",
        "default": false
       }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Text in the title, ignoring case"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
      },
      {
       "$ref": "#/components/parameters/project"
@@ -3337,6 +3408,9 @@
            "items": {
             "$ref": "#/components/schemas/Issue"
            }
+          },
+          "next": {
+           "type": "string"
           }
          }
         },
@@ -3352,7 +3426,8 @@
            "crash_count": 14,
            "device_count": 3
           }
-         ]
+         ],
+         "next": "1797471000000000.9"
         }
        }
       }
@@ -3371,6 +3446,7 @@
     "summary": "Get an issue and its crashes",
     "operationId": "getAnIssueAndItsCrashes",
     "x-role": "viewer",
+    "description": "Its crashes come newest first. There's no `next` on the last page of them.",
     "parameters": [
      {
       "name": "id",
@@ -3379,6 +3455,24 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
      },
      {
       "$ref": "#/components/parameters/project"
@@ -3400,6 +3494,9 @@
            "items": {
             "$ref": "#/components/schemas/Crash"
            }
+          },
+          "next": {
+           "type": "string"
           }
          }
         },
@@ -3432,7 +3529,8 @@
            "issue_id": null,
            "decoded_at": null
           }
-         ]
+         ],
+         "next": "1797471000000000.31"
         }
        }
       }
@@ -3583,7 +3681,7 @@
     "summary": "List crashes",
     "operationId": "listCrashes",
     "x-role": "viewer",
-    "description": "Up to 200. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`.",
+    "description": "Newest first. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`. There's no `next` on the last page.",
     "parameters": [
      {
       "name": "undecoded",
@@ -3593,6 +3691,24 @@
        "type": "boolean"
       },
       "description": "`true` for only those not decoded"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
      },
      {
       "$ref": "#/components/parameters/project"
@@ -3611,6 +3727,9 @@
            "items": {
             "$ref": "#/components/schemas/Crash"
            }
+          },
+          "next": {
+           "type": "string"
           }
          }
         },
@@ -3633,7 +3752,8 @@
            "issue_id": null,
            "decoded_at": null
           }
-         ]
+         ],
+         "next": "1797471000000000.31"
         }
        }
       }
@@ -3768,7 +3888,26 @@
     "summary": "List symbol files",
     "operationId": "listSymbolFiles",
     "x-role": "viewer",
+    "description": "Newest first. There's no `next` on the last page.",
     "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     },
      {
       "$ref": "#/components/parameters/project"
      }
@@ -3786,6 +3925,9 @@
            "items": {
             "$ref": "#/components/schemas/SymbolFile"
            }
+          },
+          "next": {
+           "type": "string"
           }
          }
         },
@@ -3798,7 +3940,8 @@
            "machine": "EM_ARM",
            "uploaded_at": "2026-12-17T01:30:00Z"
           }
-         ]
+         ],
+         "next": "1797471000000000.5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819"
         }
        }
       }

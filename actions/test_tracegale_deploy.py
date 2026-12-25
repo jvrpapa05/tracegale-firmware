@@ -20,8 +20,9 @@ import tracegale_deploy as td
 class FakeApi:
     """Answers as the server would, from a list of releases, and records what was asked."""
 
-    def __init__(self, releases, rollouts=()):
+    def __init__(self, releases, rollouts=(), page=200, stuck=False):
         self.releases = releases
+        self.page, self.stuck = page, stuck
         self.rollouts = list(rollouts)
         self.calls = []
         self.base = "https://fleet.test:8444"
@@ -30,8 +31,13 @@ class FakeApi:
         self.calls.append((method, path, json.loads(body) if body and content_type == "application/json" else None))
         if method == "POST" and path.startswith("/api/v1/releases"):
             return 201, {"release": self.releases[0]}
-        if method == "GET" and path == "/api/v1/releases":
-            return 200, {"releases": self.releases}
+        if method == "GET" and path.partition("?")[0] == "/api/v1/releases":
+            before = int(td.urllib.parse.parse_qs(path.partition("?")[2]).get("before", ["1000000"])[0])
+            left = self.releases if self.stuck else [r for r in self.releases if r["id"] < before]
+            answer = {"releases": left[:self.page]}
+            if len(left) > self.page:
+                answer["next"] = str(left[self.page - 1]["id"])
+            return 200, answer
         if method == "GET" and path.startswith("/api/v1/releases/"):
             return 200, {"release": self.releases[0], "rollouts": self.rollouts}
         if method == "POST" and path == "/api/v1/rollouts":
@@ -216,10 +222,6 @@ class Deploy(unittest.TestCase):
         self.deploy(api, "--keep", "1")
         self.assertFalse([c for c in api.calls if c[0] == "DELETE"])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_the_elf_file_is_uploaded_first(self):
         elf = Path(self.dir.name) / "zephyr.elf"
         elf.write_bytes(b"\x7fELF")
@@ -235,3 +237,19 @@ if __name__ == "__main__":
         self.assertEqual(code, 1)
         self.assertIn("zephyr.elf", text)
         self.assertFalse(api.calls)
+
+    def test_every_page_of_the_releases_is_read_before_old_ones_go(self):
+        api = FakeApi([release(id) for id in range(9, 0, -1)], page=2)
+        code, text = self.deploy(api, "--keep", "3")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(sorted(int(c[1].rsplit("/", 1)[1]) for c in api.calls if c[0] == "DELETE"), [1, 2, 3, 4, 5, 6])
+
+    def test_a_server_that_repeats_a_page_doesnt_hold_the_job_up(self):
+        api = FakeApi([release(9), release(8)], page=1, stuck=True)
+        code, text = self.deploy(api, "--keep", "1")
+        self.assertEqual(code, 0, text)
+        self.assertLess(len(api.calls), 6)
+
+
+if __name__ == "__main__":
+    unittest.main()

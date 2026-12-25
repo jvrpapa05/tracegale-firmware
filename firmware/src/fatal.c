@@ -12,6 +12,8 @@
 #include <zephyr/logging/log_ctrl.h>
 #include <zephyr/sys/reboot.h>
 
+#include <tracegale/tracegale.h>
+
 LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 
 /* Writing the log out now waits for the hardware. On a USB serial port that nobody has open, that wait may never end, and the
@@ -26,6 +28,7 @@ LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
 void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf)
 {
 	ARG_UNUSED(esf);
+	tracegale_crashed();
 	if (!CONSOLE_IS_USB) {
 		LOG_PANIC();
 	}

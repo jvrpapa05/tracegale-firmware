@@ -44,6 +44,18 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.31 to 1.0.0-rc.32
+
+**Firmware**
+
+| If your application | Then |
+|---|---|
+| Has an NB-IoT or 2G link through Zephyr's own TCP | Set `CONFIG_NET_SOCKETS_CONNECT_TIMEOUT=15000`: [Cellular](README.md#cellular) |
+| Could crash soon after its start | Have it start less after a few crashes in a row: [A way out of a crash loop](README.md#a-way-out-of-a-crash-loop) |
+| Runs without Zephyr | Add `firmware/port/src/tg_row.c` to the build. If RAM can outlive a restart, define `TRACEGALE_PORT_NOINIT` |
+
+**Server:** nothing to change. The database moves to version 23, so going back to rc.31 afterwards needs the backup that the upgrade makes.
+
 ## From 1.0.0-rc.30 to 1.0.0-rc.31
 
 **Firmware**

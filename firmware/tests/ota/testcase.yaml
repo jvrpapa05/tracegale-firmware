@@ -5,6 +5,8 @@
 # is in the end-to-end test, firmware/tests/e2e/run_ota.py.
 common:
   tags: ota
+  # An hour of the device's time, which takes 15 to 40 seconds here, and longer than the usual limit of 60 on a busy machine.
+  timeout: 300
   platform_allow:
     - native_sim
   integration_platforms:
