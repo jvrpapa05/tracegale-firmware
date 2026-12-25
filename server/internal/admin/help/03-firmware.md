@@ -13,7 +13,7 @@ One line in `prj.conf` turns Tracegale on. Your application needs no Tracegale c
 | **A network** with TCP | Ethernet, Wi-Fi or cellular, already working in your application |
 | **Settings storage** | A flash partition, to keep the credentials across restarts |
 | **Random numbers** | A hardware generator, which TLS needs |
-| **Memory** | About 122 KB of flash and 32 KB of RAM, plus 12 to 16 KB of heap while connected. Far less if your application already uses TLS |
+| **Memory** | About 115 KB of flash and 34 KB of RAM, plus 12 to 16 KB of heap while connected. Far less if your application already uses TLS |
 
 New to networking on this board? Start with [Port to a new board](04-port-to-a-board.md).
 
@@ -124,7 +124,7 @@ Add one more line. Every feature stays the same.
 CONFIG_TRACEGALE_TRANSPORT_MQTT=y
 ```
 
-The device then uses port **8883** in place of 8443. MQTT takes about 9 KB less flash, but some networks block its port.
+The device then uses port **8883** in place of 8443. MQTT takes about as much memory, but some networks block its port.
 
 </details>
 

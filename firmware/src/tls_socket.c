@@ -7,6 +7,7 @@
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/net/net_if.h>
 #include <zephyr/net/socket.h>
 #include <zephyr/net/tls_credentials.h>
 
@@ -18,6 +19,29 @@
 #include "tls_socket.h"
 
 LOG_MODULE_DECLARE(tracegale, CONFIG_TRACEGALE_LOG_LEVEL);
+
+/*
+ * Whether the device has no address to reach this one from, such as while a modem still looks for its network. Zephyr's connect() then
+ * says EINVAL, as it does for credentials that TLS can't load, or in v4.1 ENOTCONN, or in v3.7 ECONNABORTED, as for a failed handshake.
+ * Only Zephyr's own network stack can be asked.
+ */
+static bool no_address_yet(const struct zsock_addrinfo *to)
+{
+#if defined(CONFIG_NET_NATIVE_IPV4) && !defined(CONFIG_NET_SOCKETS_OFFLOAD)
+	if (to->ai_family == TG_AF_INET) {
+		return net_ipv4_is_addr_unspecified(
+			net_if_ipv4_select_src_addr(NULL, &((const struct tg_sockaddr_in *)to->ai_addr)->sin_addr));
+	}
+#endif
+#if defined(CONFIG_NET_NATIVE_IPV6) && !defined(CONFIG_NET_SOCKETS_OFFLOAD)
+	if (to->ai_family != TG_AF_INET) {
+		return net_ipv6_is_addr_unspecified(
+			net_if_ipv6_select_src_addr(NULL, &((const struct tg_sockaddr_in6 *)to->ai_addr)->sin6_addr));
+	}
+#endif
+	ARG_UNUSED(to);
+	return false;
+}
 
 /* Tries one address. @return 0, or a negative tracegale_error. */
 static int connect_to(int *out, const struct zsock_addrinfo *addr, const char *host, int *detail)
@@ -48,6 +72,9 @@ static int connect_to(int *out, const struct zsock_addrinfo *addr, const char *h
 		return 0;
 	}
 	*detail = errno;
+	if (no_address_yet(addr)) {
+		*detail = ENETUNREACH;
+	}
 	/* The check-in's own message says so, with the error. */
 	LOG_DBG("Can't connect to %s: %d", host, *detail);
 	zsock_close(sock);

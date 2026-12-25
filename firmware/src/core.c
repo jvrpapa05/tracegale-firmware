@@ -98,12 +98,22 @@ static uint32_t new_id(void)
 /* Whether a connection has opened since boot. Until one has, a failure is most often the network still coming up. */
 static bool reached;
 
+/* What a failure to connect most often comes from, for the log. */
+static const char *open_hint(int rc, int detail)
+{
+	if (rc != -TRACEGALE_ERR_CONNECT) {
+		return "";
+	}
+	if (detail == ENETUNREACH) {
+		return "; the device's network isn't up";
+	}
+	/* Zephyr's TLS sockets give EINVAL, without a message, for credentials Mbed TLS can't load. */
+	return detail == EINVAL ? "; TLS may be unable to load the credentials, or short of memory: see docs/firmware/errors.md" : "";
+}
+
 static void log_open_failure(int rc, int detail)
 {
-	/* Zephyr's TLS sockets give EINVAL, without a message, for credentials Mbed TLS can't load. */
-	const char *hint = rc == -TRACEGALE_ERR_CONNECT && detail == EINVAL
-				   ? "; TLS may be unable to load the credentials, or short of memory: see docs/firmware/errors.md"
-				   : "";
+	const char *hint = open_hint(rc, detail);
 
 	if (!reached) {
 		LOG_INF("Can't connect yet to %s: error %d (%s), detail %d%s", tg_store_host(), -rc, tg_error_name(rc), detail, hint);
@@ -197,11 +207,15 @@ static struct {
 	/* How long to leave a link that isn't ready before looking at it again. */
 	uint32_t look_ms;
 	int rc;
-	/* A report that was lost with its connection: the check-in fails for it, but an update is still asked for. */
+	/* A report that didn't get through: the check-in fails for it, but an update is still asked for. */
 	int report_rc;
+	/* It took the connection with it, so the next message, if there is one, goes on a new connection. */
+	bool lost;
 	/* The service whose turn it is, and the place of the last one that was looked at. */
 	const struct tg_service *service;
 	uint8_t place;
+	/* The place of the report that goes after the others this time, or 0: see lost_place. */
+	uint8_t late;
 	uint32_t ids_before;
 } at;
 static struct tg_session session;
@@ -331,7 +345,8 @@ static void enroll_end(int rc)
 		tg_event(TRACEGALE_EVENT_WAITING_FOR_APPROVAL, (int)enroll_retry_s, 0);
 	} else if (rc != 0) {
 		note_error(rc, session.detail);
-		LOG_WRN("Can't enroll: error %d, detail %d, message %u", -rc, session.detail, at.id);
+		LOG_WRN("Can't enroll: error %d (%s), detail %d, message %u%s", -rc, tg_error_name(rc), session.detail, at.id,
+			open_hint(rc, session.detail));
 	} else {
 		status.successes++;
 		tg_event(TRACEGALE_EVENT_ENROLLED, 0, 0);
@@ -347,6 +362,17 @@ static void enroll_end(int rc)
 }
 #endif
 
+/*
+ * The place of the report that lost the last check-in its connection, or 0. In the next one it goes after the other reports. One that
+ * never gets through, such as a message that some network on the way always loses, then can't keep the others from the server.
+ */
+static uint8_t lost_place;
+
+static uint8_t place_of(const struct tg_service *svc)
+{
+	return svc->order == at.late ? TG_SERVICE_LATE : svc->order;
+}
+
 /* The next service that may run, in the order of service.h, or NULL. */
 static const struct tg_service *next_service(void)
 {
@@ -354,14 +380,14 @@ static const struct tg_service *next_service(void)
 		const struct tg_service *next = NULL;
 
 		STRUCT_SECTION_FOREACH(tg_service, svc) {
-			if (svc->order > at.place && (next == NULL || svc->order < next->order)) {
+			if (place_of(svc) > at.place && (next == NULL || place_of(svc) < place_of(next))) {
 				next = svc;
 			}
 		}
 		if (next == NULL) {
 			return NULL;
 		}
-		at.place = next->order;
+		at.place = place_of(next);
 		if (next->step == NULL || next->priority < atomic_get(&muted_below)) {
 			continue;
 		}
@@ -372,32 +398,39 @@ static const struct tg_service *next_service(void)
 	return NULL;
 }
 
-/* A service has finished with this result: at.rc and at.report_rc follow the rules of TG_SERVICE_REPORT in service.h. */
+/* A service has finished with this result. What that means for the services after it is in service.h, at tg_service_flag. */
 static void service_end(int r)
 {
 	const struct tg_service *svc = at.service;
+	bool report = (svc->flags & TG_SERVICE_REPORT) != 0;
+	bool refused = r == -TRACEGALE_ERR_SERVER;
 
 	at.service = NULL;
 	if (r != 0) {
-		if (r == -TRACEGALE_ERR_SERVER) {
+		if (refused) {
 			status.last_server_error = session.detail;
 		}
 		note_error(r, session.detail);
 		LOG_WRN("%s not finished: error %d (%s), detail %d, message %u", svc->name, -r, tg_error_name(r), session.detail, next_id);
-		if (r == -TRACEGALE_ERR_SERVER && (svc->flags & TG_SERVICE_REFUSAL_OK)) {
-			/* The server answered, so the connection is good. */
-			r = 0;
-		} else if (svc->flags & TG_SERVICE_REPORT) {
+	}
+	if (report && r != 0 && !refused) {
+		at.lost = true;
+		at.report_rc = r;
+		lost_place = svc->order;
+	} else if (lost_place == svc->order) {
+		lost_place = 0;
+	}
+	if (report && refused) {
+		/* The server answered, so the connection is good, and the others can go on. */
+		if ((svc->flags & TG_SERVICE_REFUSAL_OK) == 0) {
 			at.report_rc = r;
 		}
+		r = 0;
 	}
 	if ((svc->flags & TG_SERVICE_SHOWS_ID) && next_id != at.ids_before) {
 		status.last_message_id = next_id;
 	}
 	at.rc = r;
-	if (at.rc == 0 && (svc->flags & TG_SERVICE_AFTER_LOST_REPORT)) {
-		at.rc = at.report_rc;
-	}
 }
 
 /* Runs one step of the service whose turn it is, and starts what the step asks for. @return as attempt_step(). */
@@ -409,10 +442,14 @@ static uint32_t service_step(enum tg_event event)
 
 	switch (next) {
 	case TG_STEP_SEND:
-		expect(TRAFFIC_SEND);
-		return 0;
 	case TG_STEP_PUSH:
-		expect(TRAFFIC_PUSH);
+		expect(next == TG_STEP_SEND ? TRAFFIC_SEND : TRAFFIC_PUSH);
+		if (at.lost) {
+			/* The message waits in the buffer until the new connection is open. */
+			at.lost = false;
+			hang_up();
+			go(STAGE_OPEN);
+		}
 		return 0;
 	case TG_STEP_RECEIVE:
 		expect(TRAFFIC_RECEIVE);
@@ -445,12 +482,23 @@ static uint32_t open_step(void)
 	at.open = rc == 0;
 	reached = reached || (at.open && !at.enrolling);
 	if (at.service != NULL) {
-		/* A service had it connect again. */
+		/* A service had it connect again, or has a message waiting for a new connection. */
+		bool message_waits = at.traffic != TRAFFIC_NONE;
+
 		go(STAGE_SERVICE);
 		if (rc == 0) {
+			if (message_waits) {
+				expect(at.traffic);
+				return 0;
+			}
 			return service_step(TG_EVENT_NEXT);
 		}
 		log_open_failure(rc, session.detail);
+		at.traffic = TRAFFIC_NONE;
+		if (message_waits) {
+			session.rc = rc;
+			return service_step(TG_EVENT_LOST);
+		}
 		service_end(rc);
 		return 0;
 	}
@@ -522,6 +570,8 @@ static uint32_t services_step(void)
 	if (at.service == NULL) {
 		at.service = next_service();
 		if (at.service == NULL) {
+			/* A report that didn't get through fails the check-in, so that it's sent again soon. */
+			at.rc = at.rc != 0 ? at.rc : at.report_rc;
 			go(STAGE_CLOSE);
 			return 0;
 		}
@@ -766,7 +816,7 @@ static void attempt_start(bool enrolling)
 	const struct tg_link *link = tg_link_get();
 
 	atomic_inc(&attempts_started);
-	at = (__typeof__(at)){.link = link, .enrolling = enrolling, .id = new_id(), .started = k_uptime_get_32()};
+	at = (__typeof__(at)){.link = link, .enrolling = enrolling, .id = new_id(), .started = k_uptime_get_32(), .late = lost_place};
 	session = (struct tg_session){
 		.buf = buffer, .cap = sizeof(buffer), .tx = buffer, .new_id = new_id, .pipeline = link->pipeline};
 	status.attempts++;

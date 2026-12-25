@@ -45,14 +45,15 @@ INSTALLED, NOT_STARTED, REVERTED, DAMAGED, DOWNGRADE = 1, 2, 3, 4, 7
 
 
 class Rig(e.Device):
-    """The board. Its flash is the file, which outlives the emulator."""
+    """The board. Its flash is the file, which outlives the emulator. network is what connects it, for QEMU: straight to this machine,
+    unless it's something else, such as cable.py's Cable."""
 
-    def __init__(self, folder, flash):
+    def __init__(self, folder, flash, network=("-nic", "user,model=lan9118")):
         command = [e.find_qemu("qemu-system-arm"), "-cpu", "cortex-m3", "-machine", "mps2-an385,memory-backend=flash",
                    "-object", f"memory-backend-file,id=flash,size={FLASH_SIZE},mem-path={flash},share=on",
                    # The CPU reads its first stack pointer and address at 0, where this board has other memory.
                    "-device", f"loader,file={folder / 'vectors.bin'},addr=0x0,force-raw=on",
-                   "-nic", "user,model=lan9118", "-nographic", "-serial", "stdio", "-monitor", "none"]
+                   "-nographic", "-serial", "stdio", "-monitor", "none", *network]
         self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      bufsize=0)
         self.output = ""

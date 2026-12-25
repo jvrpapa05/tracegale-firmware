@@ -760,6 +760,14 @@ config MAIN_STACK_SIZE
 	int
 	default 2048
 
+# Zephyr's TCP keeps what it sent until the server has it, and copies it once more for each segment that carries it. A full message
+# of 1 KB takes 20 of these buffers that way. Zephyr has 36 with Ethernet or Wi-Fi, but 16 without them, as with a cellular modem:
+# such a message, and the update after it, then never got through (found 2026-12-25 with a simulated modem). CMakeLists.txt stops a
+# build whose own number is too small.
+config NET_BUF_TX_COUNT
+	int
+	default 24 if !NET_PKT_LARGE_DEFAULTS && !(NET_L2_ETHERNET && $(KERNELVERSION) < 0x4050000)
+
 # Mbed TLS takes memory from the C library's heap, as it does without Tracegale, unless that heap is missing or small. Then it
 # gets a heap of its own. Turning that on everywhere changed TLS for the rest of an application too (found 2026-11-23). The
 # conditions are those under which Zephyr's COMMON_LIBC_MALLOC_ARENA_SIZE defaults to 0, 2 KB or 16 KB rather than all the RAM

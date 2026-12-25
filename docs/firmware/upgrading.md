@@ -44,6 +44,18 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.28 to 1.0.0-rc.29
+
+**Firmware**
+
+| If your application | Then |
+|---|---|
+| Is on a cellular modem, with Zephyr's own driver and PPP | Move to rc.29, and set the options in [Cellular](README.md#cellular). Before it, a device whose logs filled a message of 1 KB between two check-ins got stuck: neither they nor an update came through. If a device in the field doesn't take the update, cut its power. It then checks in at once, with few logs |
+| Sets `CONFIG_NET_BUF_TX_COUNT` itself | The build may stop, and says how many it needs: 20 for messages of 1 KB, 22 at most |
+| Looks for the detail 22 of a failed connection | While the network isn't up, it's now 114, or 101 on `native_sim` |
+
+**Server:** nothing to change, and the database stays at version 21.
+
 ## From 1.0.0-rc.27 to 1.0.0-rc.28
 
 **Firmware:** nothing to change, but one thing to look at:

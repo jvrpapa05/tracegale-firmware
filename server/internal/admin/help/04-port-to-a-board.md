@@ -66,29 +66,28 @@ Zephyr has no generator turned on for your chip, and Tracegale won't ship TLS th
 
 ## 4. Memory
 
-Tracegale adds about **122 KB of flash and 32 KB of RAM** to an application that has networking but no TLS, and 12 to 16 KB of heap while a connection is open. If the application already uses TLS, it's about **32 KB of flash and 12 KB of RAM**.
+Tracegale adds about **115 KB of flash and 34 KB of RAM** to an application that has networking but no TLS, and 12 to 16 KB of heap while a connection is open. If the application already uses TLS and looks up names, it's about **32 KB of flash and 16 KB of RAM**.
 
 Measured on nRF52840, with crash reports, metrics and logs:
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 124,712 bytes | 32,825 bytes |
-| v4.4 | 121,196 bytes | 33,113 bytes |
-| v3.7 LTS | 121,812 bytes | 30,411 bytes |
+| v4.5 | 117,668 bytes | 34,408 bytes |
+| v4.4 | 114,292 bytes | 34,696 bytes |
+| v3.7 LTS | 115,728 bytes | 31,994 bytes |
 
 <details>
 <summary>Why is it that size?</summary>
 
-Most of it is the secure connection, not Tracegale's own code. Shares of flash on v4.5, measured before metrics and logs were added:
+Half of it is the secure connection. Shares of flash on v4.5:
 
 | Part | Share |
 |---|---|
-| TLS: encryption, certificates and the handshake | 61% |
-| HTTP client | 9% |
-| Tracegale's own code | 9% |
+| TLS: encryption, certificates and the handshake | 49% |
+| Tracegale's own code | 20% |
+| Other Zephyr code | 15% |
+| Network code | 9% |
 | Name lookup (DNS) | 7% |
-| Network code | 7% |
-| Other Zephyr code | 7% |
 
 </details>
 
@@ -97,11 +96,11 @@ Most of it is the secure connection, not Tracegale's own code. Shares of flash o
 
 | Change | Saves | You lose |
 |---|---|---|
-| `CONFIG_TRACEGALE_CRASH=n` | 5.6 KB of flash, 2.5 KB of RAM | Crash reports |
-| `CONFIG_TRACEGALE_SHELL=n` | 3.1 KB of flash | The `tracegale` commands. Good for products |
+| `CONFIG_TRACEGALE_SHELL=n` | 8.1 KB of flash | The `tracegale` commands. Good for products |
+| `CONFIG_TRACEGALE_CRASH=n` | 5.3 KB of flash, 2.5 KB of RAM | Crash reports |
+| `CONFIG_TRACEGALE_LOGS=n` | 2.6 KB of flash, 2.1 KB of RAM | Logs |
 | `CONFIG_TRACEGALE_CRASH_KEEP=n` | 0.7 KB of flash | An unsent crash, if the power goes off |
 | A smaller `CONFIG_TRACEGALE_CRASH_RAM_SIZE` | The same amount of RAM | The older part of a large crash |
-| `CONFIG_TRACEGALE_TRANSPORT_MQTT=y` | About 9 KB of flash | Networks that block port 8883 |
 
 </details>
 
@@ -116,7 +115,7 @@ If the device crashes in Tracegale's own thread, raise `CONFIG_TRACEGALE_STACK_S
 |---|---|---|
 | Arm Cortex-M | Yes | Yes |
 | RISC-V, such as ESP32-C3 | Yes | Yes |
-| Xtensa, such as the original ESP32 | Yes, if you turn it on | Not yet |
+| Xtensa, such as the original ESP32 | Yes | Yes |
 
 On Zephyr v3.7, a backtrace shows only the crashing function and its caller on Cortex-M, and only the crashing function on RISC-V. v4.4 and later show it all.
 

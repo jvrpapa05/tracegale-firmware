@@ -315,5 +315,5 @@ static int crash_step(struct tg_session *session, enum tg_event event)
 	}
 }
 
-TG_SERVICE_DEFINE(10, crash, .name = "Crash", .priority = TRACEGALE_PRIORITY_HIGH, .flags = TG_SERVICE_SHOWS_ID,
-		  .step = crash_step);
+TG_SERVICE_DEFINE(10, crash, .name = "Crash", .priority = TRACEGALE_PRIORITY_HIGH,
+		  .flags = TG_SERVICE_REPORT | TG_SERVICE_SHOWS_ID, .step = crash_step);

@@ -261,7 +261,7 @@ HTTPS is the default. For MQTT, add `CONFIG_TRACEGALE_TRANSPORT_MQTT=y`. Every f
 |---|---|---|
 | **Option** | `CONFIG_TRACEGALE_TRANSPORT_HTTPS` | `CONFIG_TRACEGALE_TRANSPORT_MQTT` |
 | **Server port** | 8443, or 443 behind a proxy | 8883 |
-| **Flash** on `nrf52840dk`, Zephyr v4.5 | 115,204 bytes | 115,764 bytes |
+| **Flash** on `nrf52840dk`, Zephyr v4.5 | 117,668 bytes | 118,664 bytes |
 | **Firewalls** | Port 443 passes almost everywhere | Some networks block port 8883 |
 | **Downloads** | Several pieces at once, so [faster](#how-long-an-update-takes) | The same |
 
@@ -443,6 +443,47 @@ Tracegale uses whatever carries the application's sockets, with no code for any 
 | **Cellular** | Zephyr's modem driver (`CONFIG_MODEM_CELLULAR`) and PPP. `samples/connect/overlay-cellular.conf` has the lines to add. Set your SIM's access point with `CONFIG_MODEM_CELLULAR_APN`. Built for an LTE-M module and for an LTE Cat 1 bis module on the nRF93M1 DK, where TLS, enrollment and the device's key stay on the board's own processor |
 
 A link can come up slowly: see [When the network comes and goes](#when-the-network-comes-and-goes).
+
+### Cellular
+
+Zephyr's modem driver finds the network again after a lost signal, and dials again after a dropped call.
+
+**Give it larger buffers, or it loses data.** With its defaults, what comes at the serial port's full speed loses its end. The server's
+certificate then never arrives whole, so not even enrollment works:
+
+| Zephyr | Set | RAM |
+|---|---|---|
+| v4.3 and later | `CONFIG_MODEM_CMUX_WORK_BUFFER_SIZE_EXTRA=256` | 1 KB |
+| v4.2 | `CONFIG_MODEM_CMUX_WORK_BUFFER_SIZE=1500` and `CONFIG_MODEM_CELLULAR_UART_BUFFER_SIZES=2048` | 9 KB |
+| v4.1 and v3.7 | `CONFIG_MODEM_CELLULAR_CMUX_MAX_FRAME_SIZE=1500`, `CONFIG_MODEM_CELLULAR_CHAT_BUFFER_SIZES=1500` and `CONFIG_MODEM_CELLULAR_UART_BUFFER_SIZES=2048` | 9 KB |
+
+**On NB-IoT and 2G, wait longer before repeating.** Zephyr's TCP sends everything again after 0.2 s, and the answer takes longer than that.
+With `CONFIG_NET_TCP_INIT_RETRANSMISSION_TIMEOUT=3000`, an update took 53% less data on NB-IoT and 32% less on 2G, for 20% and 15% more
+time.
+
+Tracegale raises `CONFIG_NET_BUF_TX_COUNT` from 16 to 24 by itself, since a full message never got through with 16. The build stops if
+you set too few.
+
+**A modem can hang.** It answers nothing then, and the driver doesn't notice: only check-ins that keep failing show it. So have your
+application switch it off and on:
+
+```c
+/* Every second or so, on a thread of your own. */
+while (tracegale_get_event(&event)) {
+	if (event.kind == TRACEGALE_EVENT_CHECKED_IN) {
+		failures = 0;
+	} else if (event.kind == TRACEGALE_EVENT_FAILED) {
+		failures += 1 + event.missed;
+	}
+}
+if (failures >= 3) {
+	failures = 0;
+	pm_device_action_run(modem, PM_DEVICE_ACTION_SUSPEND);
+	pm_device_action_run(modem, PM_DEVICE_ACTION_RESUME);
+}
+```
+
+All of this is tested with a simulated modem, which loses its signal, drops the call and hangs in the middle of an update.
 
 ## The nRF Connect SDK
 <!-- icon: lucide/microchip -->
@@ -1106,8 +1147,10 @@ void on_door(void)
 ### Nothing is lost when a report is
 
 Values are given up only once the server has them. If the connection fails, or the server is busy, the next report covers both
-periods. If the server refuses a report for another reason, such as being older than metrics, the values are dropped. Either way, updates
-go ahead.
+periods. If the server refuses a report for another reason, such as being older than metrics, the values are dropped.
+
+**Nothing a device reports can hold back its update.** If a crash, metrics or logs lose the connection, Tracegale connects again for the
+update in the same check-in, and next time that report goes after the others.
 
 ### Options
 
@@ -1221,32 +1264,32 @@ included. CI fails if a figure grows by more than 32 bytes, so growth is always 
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 124,712 bytes | 32,825 bytes |
-| v4.4 | 121,196 bytes | 33,113 bytes |
-| v3.7 | 121,812 bytes | 30,411 bytes |
+| v4.5 | 117,668 bytes | 34,408 bytes |
+| v4.4 | 114,292 bytes | 34,696 bytes |
+| v3.7 | 115,728 bytes | 31,994 bytes |
 
 #### MQTT
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 115,368 bytes | 32,457 bytes |
-| v4.4 | 111,972 bytes | 32,745 bytes |
-| v3.7 | 113,240 bytes | 30,043 bytes |
+| v4.5 | 118,664 bytes | 34,093 bytes |
+| v4.4 | 115,284 bytes | 34,381 bytes |
+| v3.7 | 116,720 bytes | 31,679 bytes |
 
 #### Updates, added to either
 
 | Zephyr | Flash | RAM |
 |---|---|---|
-| v4.5 | 10,340 bytes | 761 bytes |
-| v4.4 | 10,428 bytes | 761 bytes |
-| v3.7 | 9,808 bytes | 753 bytes |
+| v4.5 | 10,760 bytes | 1,000 bytes |
+| v4.4 | 10,816 bytes | 1,000 bytes |
+| v3.7 | 10,004 bytes | 992 bytes |
 
 MCUboot and the second image slot cost more than this, and are the same with any update system.
 
 #### The application already uses TLS
 
-About **32.4 KB of flash and 12.2 KB of RAM** on v4.5 over HTTPS, measured before metrics and logs, and about 8 KB of flash less if it
-also uses DNS.
+About **32 KB of flash and 16 KB of RAM** on v4.5 if it also looks up names (DNS), and 46 KB and 21 KB if it doesn't. Crash reports, metrics,
+logs and the shell commands are included.
 
 <!-- /tabs -->
 
@@ -1257,15 +1300,15 @@ also uses DNS.
 <details>
 <summary>Where does the flash go?</summary>
 
-On v4.5, measured before metrics and logs:
+On v4.5, over HTTPS:
 
-| Part | Share | About |
-|---|---|---|
-| Mbed TLS: X.509, ECDSA, ECDH, AES-GCM, SHA-256 and the TLS 1.2 handshake | 61% | 71 KB |
-| Tracegale's own code, including crash reports and the shell | 9% | 10 KB |
-| DNS resolver | 7% | 8 KB |
-| Network code: TLS sockets and TCP paths the sample didn't use | 7% | 8 KB |
-| Other Zephyr code: settings, heap and helpers | 7% | 8 KB |
+| Part | Share |
+|---|---|
+| Mbed TLS: X.509, ECDSA, ECDH, AES-GCM, SHA-256 and the TLS 1.2 handshake | 49% |
+| Tracegale's own code, with crash reports, metrics, logs and the shell commands | 20% |
+| Other Zephyr code: settings, coredumps, the shell and helpers | 15% |
+| Network code: TLS sockets and TCP paths the sample didn't use | 9% |
+| DNS resolver | 7% |
 
 </details>
 
@@ -1285,11 +1328,15 @@ On v4.5, measured before metrics and logs:
 
 ### Making it smaller
 
+Measured on v4.5, 2026-12-25:
+
 | Option | Flash saved | RAM saved |
 |---|---|---|
-| `CONFIG_TRACEGALE_CRASH=n` | 5,628 bytes | 2,529 bytes |
-| `CONFIG_TRACEGALE_CRASH_KEEP=n` | 736 bytes | 16 bytes |
-| `CONFIG_TRACEGALE_SHELL=n` | 3,128 bytes | 0 |
+| `CONFIG_TRACEGALE_SHELL=n` | 8,296 bytes | 11 bytes |
+| `CONFIG_TRACEGALE_CRASH=n` | 5,472 bytes | 2,589 bytes |
+| `CONFIG_TRACEGALE_LOGS=n` | 2,672 bytes | 2,125 bytes |
+| `CONFIG_TRACEGALE_METRICS=n` | 2,104 bytes | 124 bytes |
+| `CONFIG_TRACEGALE_CRASH_KEEP=n` | 744 bytes | 16 bytes |
 | A smaller `CONFIG_TRACEGALE_CRASH_RAM_SIZE` | 0 | The same amount |
 
 Planned, each to be measured first: sharing the application's own MQTT connection, trimming Mbed TLS further,

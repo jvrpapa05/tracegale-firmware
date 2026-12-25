@@ -4,6 +4,25 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.29 (2026-12-25)
+
+What to do to move from rc.28: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- Fixed: **a device on a cellular modem could get stuck, its updates included.** Once its logs filled a message of 1 KB, that message never
+  left the device: without Ethernet or Wi-Fi, Zephyr has too few buffers for its TCP to send it. Logs, and the update after them, then
+  waited until the device restarted. Tracegale now asks for enough, and the build stops if the application sets too few.
+- **Nothing a device reports can hold back its update any more.** When a crash, metrics or logs lose the connection, the device connects again
+  for the update, in the same check-in. The next time, that report goes after the others, so it can't keep them from the server either.
+  Before, a crash that never got through kept a device from the update that would have repaired it.
+- **The log says when there's no network yet.** It used to suggest that TLS couldn't load the credentials.
+- **The guide has a section on cellular links:** two of Zephyr's defaults that lose data or send it twice, with what each costs, and how an
+  application notices a modem that hangs.
+- **Every release is now tested over bad networks and through a cellular modem.** Emulated boards enroll, check in, crash and update over
+  weak Wi-Fi, LTE-M, 2G and NB-IoT, with lost, late, repeated and damaged packets, while the network goes dead or gives them another
+  address. Two do so through Zephyr's own modem driver and a simulated modem, which loses its signal, drops the call and hangs in the
+  middle of the update. [The report](docs/reports/2026-12-25-bad-networks.md) has the figures.
+- **The sizes in the documents are now the measured ones.** Some were from an old release.
+
 ## 1.0.0-rc.28 (2026-12-25)
 
 What to do to move from rc.27: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

@@ -14,6 +14,7 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-25 | [Fifteen bad networks, and a modem that hangs](2026-12-25-bad-networks.md) | Over every network simulated, from weak Wi-Fi to NB-IoT and a cellular modem that hangs, a device enrolled, sent its crash and updated itself; of 1,355 log records, none was lost or arrived twice |
 | 2026-12-25 | [The firmware's own tests pass without Zephyr](2026-12-25-without-zephyr.md) | 137 of the firmware's tests pass on Linux and on an emulated Cortex-M4 with no operating system, and an example device without Zephyr enrolled with a real server over HTTPS and MQTT |
 | 2026-12-25 | [Tracegale holds up an application's loop for 8 ms at the most](2026-12-25-longest-step.md) | On Cortex-M3, M4 and M33 and on RISC-V, at 62.5 million instructions a second, the longest call took 8.3 ms and a whole check-in 9 to 16 ms, besides the time a chip needs to erase flash |
 | 2026-12-24 | [An update survives a power cut after any of its steps](2026-12-24-engine-in-steps.md) | An application's own loop runs all of Tracegale in steps of 177 ms at the most, on flash that takes 85 ms to erase a page; the power cut, updates paused, or the memory taken by the application after each of 119 steps: the new firmware was installed every time |

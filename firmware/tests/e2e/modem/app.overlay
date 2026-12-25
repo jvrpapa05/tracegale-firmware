@@ -1,0 +1,30 @@
+/*
+ * SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * A cellular modem on the second serial port of QEMU's mps2-an385, in place of its Ethernet: the one in tests/e2e/modem.py.
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		modem = &modem;
+	};
+};
+
+&uart1 {
+	status = "okay";
+	current-speed = <115200>;
+
+	modem: modem {
+		compatible = "quectel,bg95";
+		/* Nothing is at the other end of this pin. The simulated modem comes back by itself. */
+		mdm-power-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+		status = "okay";
+	};
+};
+
+&eth0 {
+	status = "disabled";
+};

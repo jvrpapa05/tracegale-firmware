@@ -59,7 +59,7 @@ you add it. The full guide: [docs/firmware/README.md](docs/firmware/README.md). 
 
 **Supported:** Zephyr v4.5, v4.4, v4.3, v4.2, v4.1 and v3.7 (LTS), and the nRF Connect SDK v3.4, v3.3, v3.1, v3.0 and v2.9.
 
-**What it costs:** about 118 KB of flash and 47 KB of RAM on top of an application with networking but no TLS, most of it
+**What it costs:** about 115 KB of flash and 50 KB of RAM on top of an application with networking but no TLS, half of it
 TLS; much less when the application already uses TLS, or on the nRF91 series, whose modem does TLS. Every feature can be
 turned off.
 

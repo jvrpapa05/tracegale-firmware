@@ -39,7 +39,7 @@ some.
 | 3 `CONNECT` | 12 | Out of memory, as above |
 | 3 `CONNECT` | 111 | Refused: nothing listens on that port, or a firewall said no |
 | 3 `CONNECT` | 116 | Timed out: the address isn't reachable, or a firewall drops the packets |
-| 3 `CONNECT` | 114, 118 | No route: the network is down, or the address is on no network the device has |
+| 3 `CONNECT` | 114, 118 | No network yet: the device has no address, or none that leads to the server. Normal while Wi-Fi or a modem comes up, and it clears by itself. Before 1.0.0-rc.29 this could show as 22 |
 
 ## Crash uploads
 

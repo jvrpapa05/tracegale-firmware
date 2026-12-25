@@ -8,8 +8,11 @@
  */
 
 #include <stdio.h>
+#include <zephyr/devicetree.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/net/net_if.h>
+#include <zephyr/pm/device.h>
 #include <zephyr/random/random.h>
 #include <zephyr/settings/settings.h>
 
@@ -19,8 +22,10 @@ LOG_MODULE_REGISTER(soak);
 
 /* About one line every ten seconds. */
 #define LINE_MS 10000
-/* How often the storage is filled, and for how long, in lines: about every hour, for about two minutes. */
+/* How often the storage is filled, and for how long, in lines: about every hour, for about two minutes. A build can give another number. */
+#ifndef FILL_EVERY
 #define FILL_EVERY 360
+#endif
 #define FILL_FOR 12
 #define FILL_NAMES 400
 
@@ -91,6 +96,44 @@ static void work(void *a, void *b, void *c)
 }
 
 K_THREAD_DEFINE(worker, 2048, work, NULL, NULL, NULL, 5, 0, 0);
+
+#if DT_NODE_EXISTS(DT_ALIAS(modem))
+/*
+ * With a cellular modem: server/test/bad_networks.py. Zephyr's driver finds the network again by itself, but a modem that hangs says
+ * nothing, so only the application can tell, by check-ins that keep failing. It then switches the modem off and on.
+ */
+#define FAILURES_BEFORE_A_NEW_START 3
+
+static void keep_modem(void *a, void *b, void *c)
+{
+	const struct device *modem = DEVICE_DT_GET(DT_ALIAS(modem));
+	struct tracegale_event event;
+	uint32_t failures = 0;
+
+	ARG_UNUSED(a);
+	ARG_UNUSED(b);
+	ARG_UNUSED(c);
+	(void)net_if_up(net_if_get_first_by_type(&NET_L2_GET_NAME(PPP)));
+	for (;;) {
+		k_sleep(K_SECONDS(1));
+		while (tracegale_get_event(&event)) {
+			if (event.kind == TRACEGALE_EVENT_CHECKED_IN || event.kind == TRACEGALE_EVENT_ENROLLED) {
+				failures = 0;
+			} else if (event.kind == TRACEGALE_EVENT_FAILED) {
+				failures += 1 + event.missed;
+			}
+		}
+		if (failures >= FAILURES_BEFORE_A_NEW_START) {
+			LOG_WRN("switching the modem off and on, after %u failures", failures);
+			failures = 0;
+			(void)pm_device_action_run(modem, PM_DEVICE_ACTION_SUSPEND);
+			(void)pm_device_action_run(modem, PM_DEVICE_ACTION_RESUME);
+		}
+	}
+}
+
+K_THREAD_DEFINE(modem_keeper, 2048, keep_modem, NULL, NULL, NULL, 6, 0, 0);
+#endif
 
 #if defined(CONFIG_TRACEGALE_AUTOSTART)
 int main(void)

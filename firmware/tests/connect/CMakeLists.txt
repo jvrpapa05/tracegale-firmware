@@ -7,3 +7,5 @@ project(tracegale_connect_test)
 
 target_include_directories(app PRIVATE ${ZEPHYR_TRACEGALE_MODULE_DIR}/firmware/src ../common)
 target_sources(app PRIVATE src/main.c)
+# The test says which server it is.
+zephyr_ld_options(-Wl,--wrap=tg_store_host -Wl,--wrap=tg_store_port)

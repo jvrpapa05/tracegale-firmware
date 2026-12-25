@@ -89,12 +89,13 @@ static inline struct tg_sha256 *tg_session_hash(struct tg_session *session, size
 }
 
 enum tg_service_flag {
-	/* A refusal by the server, an ERROR reply, doesn't fail the check-in. Metrics and logs: a report the server refuses must
-	 * never hold back an update, which may be what repairs the device.
-	 */
+	/* A report that the server refuses, with an ERROR reply, doesn't fail the check-in: it won't be sent again. */
 	TG_SERVICE_REFUSAL_OK = BIT(0),
-	/* A report: when its connection is lost, the check-in fails, later services are skipped, but those with
-	 * TG_SERVICE_AFTER_LOST_REPORT still run. On a link that connects for each message, the next one may get through.
+	/* A report. Nothing that a device has to report may keep an update from it: the update may be what repairs the reason.
+	 * After a refusal, all others go on. When the connection is lost, the later services are skipped, but those with
+	 * TG_SERVICE_AFTER_LOST_REPORT run on a new connection, if they have something to say. Either way the check-in fails at its
+	 * end, so that the report is sent again soon. If it was lost, it then goes after the others, at TG_SERVICE_LATE, so it
+	 * can't keep them from the server either.
 	 */
 	TG_SERVICE_REPORT = BIT(1),
 	TG_SERVICE_AFTER_LOST_REPORT = BIT(2),
@@ -123,12 +124,14 @@ struct tg_service {
 	void (*closed)(void);
 };
 
+/* The place of a report that was lost the last time: after the others, and before updates. */
+#define TG_SERVICE_LATE 89
+
 /*
- * Defines a service. Services run in the order of `number`, which each has for itself, and which is the order of their messages on
- * the wire, documented in docs/protocol/README.md: crashes 10, metrics 20, logs 30, updates 90.
+ * Defines a service. Services run in the order of `number`, which each has for itself: crashes 10, metrics 20, logs 30, updates 90.
  */
 #define TG_SERVICE_DEFINE(number, id, ...)                                                                                    \
-	BUILD_ASSERT((number) > 0 && (number) <= 99, "a service's place is from 1 to 99");                                      \
+	BUILD_ASSERT((number) > 0 && (number) <= 99 && (number) != TG_SERVICE_LATE, "from 1 to 99, but not 89");              \
 	const STRUCT_SECTION_ITERABLE(tg_service, _CONCAT(tg_service_, id)) = {.order = (number), __VA_ARGS__}
 
 /* For services: records a failure in the status, as the core does. */

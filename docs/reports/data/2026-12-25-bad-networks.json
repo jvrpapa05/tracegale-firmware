@@ -1,0 +1,416 @@
+{
+  "image_bytes": {
+    "https": 283587,
+    "modem": 317136,
+    "mqtt": 284274,
+    "patient": 283586
+  },
+  "networks": {
+    "good Wi-Fi": {
+      "cable": {
+        "delay": 0.003,
+        "jitter": 0.002,
+        "loss": 0.001
+      }
+    },
+    "weak Wi-Fi": {
+      "cable": {
+        "delay": 0.01,
+        "jitter": 0.01,
+        "loss": 0.03
+      }
+    },
+    "LTE-M": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      }
+    },
+    "LTE-M over MQTT": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      },
+      "firmware": "mqtt"
+    },
+    "2G": {
+      "cable": {
+        "delay": 0.25,
+        "jitter": 0.1,
+        "loss": 0.03,
+        "rate": 60000
+      }
+    },
+    "NB-IoT": {
+      "cable": {
+        "delay": 0.8,
+        "jitter": 0.3,
+        "loss": 0.02,
+        "rate": 30000
+      }
+    },
+    "2G, patient TCP": {
+      "cable": {
+        "delay": 0.25,
+        "jitter": 0.1,
+        "loss": 0.03,
+        "rate": 60000
+      },
+      "firmware": "patient"
+    },
+    "NB-IoT, patient TCP": {
+      "cable": {
+        "delay": 0.8,
+        "jitter": 0.3,
+        "loss": 0.02,
+        "rate": 30000
+      },
+      "firmware": "patient"
+    },
+    "one frame in ten lost": {
+      "cable": {
+        "delay": 0.03,
+        "jitter": 0.02,
+        "loss": 0.1
+      }
+    },
+    "reordered, repeated, damaged": {
+      "cable": {
+        "delay": 0.03,
+        "jitter": 0.02,
+        "reorder": 0.05,
+        "repeat": 0.05,
+        "damage": 0.01
+      }
+    },
+    "goes dead": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      },
+      "trouble": [
+        [
+          0.1,
+          "cut",
+          20
+        ],
+        [
+          0.35,
+          "cut",
+          75
+        ],
+        [
+          0.7,
+          "cut",
+          5
+        ],
+        [
+          0.8,
+          "cut",
+          40
+        ]
+      ]
+    },
+    "goes dead, over MQTT": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      },
+      "firmware": "mqtt",
+      "trouble": [
+        [
+          0.1,
+          "cut",
+          20
+        ],
+        [
+          0.35,
+          "cut",
+          75
+        ],
+        [
+          0.7,
+          "cut",
+          5
+        ],
+        [
+          0.8,
+          "cut",
+          40
+        ]
+      ]
+    },
+    "another address": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      },
+      "trouble": [
+        [
+          0.2,
+          "address",
+          0
+        ],
+        [
+          0.6,
+          "address",
+          0
+        ],
+        [
+          0.9,
+          "address",
+          0
+        ]
+      ]
+    },
+    "a cellular modem": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      },
+      "firmware": "modem"
+    },
+    "a modem in trouble": {
+      "cable": {
+        "delay": 0.06,
+        "jitter": 0.03,
+        "loss": 0.01,
+        "rate": 300000
+      },
+      "firmware": "modem",
+      "trouble": [
+        [
+          0.2,
+          "no_signal",
+          30
+        ],
+        [
+          0.5,
+          "drop_call",
+          0
+        ],
+        [
+          0.7,
+          "hang",
+          30
+        ]
+      ]
+    }
+  },
+  "results": {
+    "good Wi-Fi": {
+      "enrolled and checked in after": 4.0,
+      "crash arrived after": 2.1,
+      "updated after": 72.9,
+      "downloaded in": 6.1,
+      "log records": 48,
+      "frames": {
+        "frames": 2026,
+        "lost": 1,
+        "bytes": 532817
+      }
+    },
+    "weak Wi-Fi": {
+      "enrolled and checked in after": 4.0,
+      "crash arrived after": 2.1,
+      "updated after": 109.3,
+      "downloaded in": 36.5,
+      "log records": 54,
+      "frames": {
+        "frames": 2172,
+        "lost": 60,
+        "bytes": 570520
+      }
+    },
+    "reordered, repeated, damaged": {
+      "enrolled and checked in after": 4.0,
+      "crash arrived after": 2.2,
+      "updated after": 109.4,
+      "downloaded in": 40.6,
+      "log records": 55,
+      "frames": {
+        "frames": 2379,
+        "reordered": 122,
+        "repeated": 132,
+        "damaged": 17,
+        "bytes": 587296
+      }
+    },
+    "LTE-M": {
+      "enrolled and checked in after": 4.1,
+      "crash arrived after": 2.2,
+      "updated after": 125.7,
+      "downloaded in": 52.8,
+      "log records": 56,
+      "frames": {
+        "frames": 2291,
+        "lost": 19,
+        "bytes": 559069
+      }
+    },
+    "LTE-M over MQTT": {
+      "enrolled and checked in after": 8.1,
+      "crash arrived after": 2.1,
+      "updated after": 129.6,
+      "downloaded in": 52.6,
+      "log records": 56,
+      "frames": {
+        "frames": 3252,
+        "lost": 26,
+        "bytes": 611882
+      }
+    },
+    "another address": {
+      "enrolled and checked in after": 4.0,
+      "crash arrived after": 4.3,
+      "trouble": 3,
+      "updated after": 174.3,
+      "downloaded in": 103.4,
+      "log records": 72,
+      "frames": {
+        "frames": 2497,
+        "lost": 16,
+        "bytes": 584566
+      }
+    },
+    "one frame in ten lost": {
+      "enrolled and checked in after": 4.1,
+      "crash arrived after": 2.2,
+      "updated after": 204.4,
+      "downloaded in": 131.6,
+      "log records": 64,
+      "frames": {
+        "frames": 2462,
+        "lost": 246,
+        "bytes": 669019
+      }
+    },
+    "2G": {
+      "enrolled and checked in after": 8.1,
+      "crash arrived after": 4.3,
+      "updated after": 275.3,
+      "downloaded in": 188.3,
+      "log records": 72,
+      "frames": {
+        "frames": 3334,
+        "lost": 106,
+        "bytes": 811342
+      }
+    },
+    "2G, patient TCP": {
+      "enrolled and checked in after": 12.1,
+      "crash arrived after": 4.3,
+      "updated after": 317.8,
+      "downloaded in": 230.6,
+      "log records": 78,
+      "frames": {
+        "frames": 2367,
+        "lost": 72,
+        "bytes": 586218
+      }
+    },
+    "goes dead, over MQTT": {
+      "enrolled and checked in after": 4.0,
+      "crash arrived after": 2.2,
+      "trouble": 4,
+      "updated after": 344.0,
+      "downloaded in": 271.1,
+      "log records": 89,
+      "frames": {
+        "frames": 3363,
+        "lost": 30,
+        "cut": 80,
+        "bytes": 654807
+      }
+    },
+    "a cellular modem": {
+      "enrolled and checked in after": 20.0,
+      "crash arrived after": 31.9,
+      "updated after": 317.5,
+      "downloaded in": 214.3,
+      "log records": 98,
+      "modem": {
+        "switched on": 3,
+        "registered": 3,
+        "calls": 3,
+        "packets": 3446,
+        "told to wait": 418
+      },
+      "frames": {
+        "frames": 3462,
+        "lost": 27,
+        "bytes": 680474
+      }
+    },
+    "goes dead": {
+      "enrolled and checked in after": 4.0,
+      "crash arrived after": 2.1,
+      "trouble": 4,
+      "updated after": 368.2,
+      "downloaded in": 293.3,
+      "log records": 90,
+      "frames": {
+        "frames": 2546,
+        "lost": 28,
+        "cut": 76,
+        "bytes": 631032
+      }
+    },
+    "NB-IoT": {
+      "enrolled and checked in after": 24.3,
+      "crash arrived after": 17.0,
+      "updated after": 650.0,
+      "downloaded in": 524.5,
+      "log records": 124,
+      "frames": {
+        "frames": 4605,
+        "lost": 89,
+        "bytes": 1231672
+      }
+    },
+    "NB-IoT, patient TCP": {
+      "enrolled and checked in after": 22.2,
+      "crash arrived after": 16.9,
+      "updated after": 740.9,
+      "downloaded in": 613.4,
+      "log records": 120,
+      "frames": {
+        "frames": 2330,
+        "lost": 47,
+        "bytes": 580668
+      }
+    },
+    "a modem in trouble": {
+      "enrolled and checked in after": 18.0,
+      "crash arrived after": 29.7,
+      "trouble": 3,
+      "updated after": 846.9,
+      "downloaded in": 731.6,
+      "log records": 279,
+      "modem": {
+        "switched on": 6,
+        "registered": 5,
+        "calls": 6,
+        "packets": 3810,
+        "told to wait": 387
+      },
+      "frames": {
+        "frames": 3859,
+        "lost": 43,
+        "bytes": 760250
+      }
+    }
+  }
+}

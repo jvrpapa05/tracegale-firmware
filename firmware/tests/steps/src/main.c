@@ -11,9 +11,15 @@
 
 #include <tracegale/tracegale.h>
 
+#include "ack.h"
 #include "fake_creds.h"
+#include "service.h"
 #include "transport.h"
 #include "wire.h"
+
+/* The messages of this test's own services, by types that the real ones here don't use. */
+#define REPORT TG_XFER_START
+#define UPDATE TG_IMG_CHECK
 
 /* How the link behaves, and what it has seen. */
 static struct {
@@ -23,6 +29,13 @@ static struct {
 	int reply_ms;
 	int open_rc;
 	int reply_rc;
+
+	/* Messages of these types: one is lost, with all that comes after it on the connection, and the other is refused. */
+	int lose;
+	int refuse;
+	bool dead;
+	/* What the server got, such as "1H 1M 2U": the number of the connection, and what it was. */
+	char got[80];
 
 	int64_t since;
 	bool waiting;
@@ -64,6 +77,7 @@ static int slow_open(int *detail)
 	}
 	*detail = link.open_rc != 0 ? 77 : 0;
 	link.open = link.open_rc == 0;
+	link.dead = false;
 	return link.open_rc;
 }
 
@@ -84,6 +98,16 @@ static int slow_send(const uint8_t *tx, size_t tx_len, int *detail)
 	}
 	zassert_ok(tg_read_message(tx, tx_len, &msg));
 	link.sent[msg.type]++;
+	link.dead = link.dead || msg.type == link.lose;
+	if (!link.dead) {
+		char kind = msg.type == TG_HELLO ? 'H' : msg.type == TG_METRICS ? 'M' : msg.type == REPORT ? 'R' : msg.type == UPDATE ? 'U' : 0;
+		size_t at = strlen(link.got);
+
+		/* Logs come when there are some, which these tests don't look at. */
+		if (kind != 0) {
+			snprintf(&link.got[at], sizeof(link.got) - at, "%s%d%c", at > 0 ? " " : "", link.opens, kind);
+		}
+	}
 	return 0;
 }
 
@@ -93,7 +117,7 @@ static int slow_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
 	struct tg_writer w;
 
 	zassert_true(link.open);
-	if (still(link.reply_ms)) {
+	if (still(link.dead ? -1 : link.reply_ms)) {
 		return TG_LINK_BUSY;
 	}
 	if (link.reply_rc != 0) {
@@ -101,7 +125,12 @@ static int slow_receive(uint8_t *rx, size_t rx_cap, size_t *rx_len, int *detail)
 		return link.reply_rc;
 	}
 	zassert_ok(tg_read_message(link.message, link.len, &msg));
-	tg_write_begin(&w, rx, rx_cap, TG_ACK, msg.id, 0);
+	if (msg.type == link.refuse) {
+		tg_write_begin(&w, rx, rx_cap, TG_ERROR, msg.id, 1);
+		tg_write_uint(&w, 0, TG_WIRE_ERR_SERVER_BUSY);
+	} else {
+		tg_write_begin(&w, rx, rx_cap, TG_ACK, msg.id, 0);
+	}
 	*rx_len = w.len;
 	return 0;
 }
@@ -140,6 +169,50 @@ const struct tg_link *tg_link_get(void)
 
 	return &slow;
 }
+
+/* A report that goes first, and an update that goes last, with metrics between them. Each sends a message when it's due. */
+static struct {
+	bool report;
+	bool update;
+	uint32_t id;
+	/* How often the update was told that its message is lost. */
+	int update_lost;
+} due;
+
+static int send_one(struct tg_session *session, uint8_t type)
+{
+	struct tg_writer w;
+
+	due.id = session->new_id();
+	tg_write_begin(&w, session->buf, session->cap, type, due.id, 0);
+	session->len = w.len;
+	return TG_STEP_SEND;
+}
+
+static int report_step(struct tg_session *session, enum tg_event event)
+{
+	if (event == TG_EVENT_START) {
+		return due.report ? send_one(session, REPORT) : TG_STEP_DONE;
+	}
+	return event == TG_EVENT_REPLY ? tg_read_ack(session, due.id) : session->rc;
+}
+
+static int update_step(struct tg_session *session, enum tg_event event)
+{
+	if (event == TG_EVENT_START) {
+		return due.update ? send_one(session, UPDATE) : TG_STEP_DONE;
+	}
+	if (event == TG_EVENT_LOST) {
+		due.update_lost++;
+		return session->rc;
+	}
+	return tg_read_ack(session, due.id);
+}
+
+/* The numbers aren't the real services', which are in this build too: crashes on some boards, metrics and logs. */
+TG_SERVICE_DEFINE(15, test_report, .name = "Report", .priority = TRACEGALE_PRIORITY_HIGH, .flags = TG_SERVICE_REPORT, .step = report_step);
+TG_SERVICE_DEFINE(95, test_update, .name = "Update", .priority = TRACEGALE_PRIORITY_HIGH, .flags = TG_SERVICE_AFTER_LOST_REPORT,
+		  .step = update_step);
 
 static atomic_t woken;
 
@@ -197,6 +270,7 @@ static void before(void *fixture)
 {
 	ARG_UNUSED(fixture);
 	memset(&link, 0, sizeof(link));
+	memset(&due, 0, sizeof(due));
 	link.open_ms = 1500;
 	link.send_ms = 30;
 	link.reply_ms = 200;
@@ -331,6 +405,140 @@ ZTEST(steps, test_provisioned_again_meanwhile)
 	zassert_equal(link.opens, 2);
 	zassert_equal(now().successes, was.successes + 1);
 	zassert_equal(now().last_error, was.last_error, "that was no failure");
+}
+
+/* Another attempt, at once. */
+static void check_in_again(void)
+{
+	link.got[0] = '\0';
+	tracegale_connect_now();
+	(void)run_engine();
+}
+
+#define EXPECT_GOT(expected) zassert_str_equal(link.got, expected, "the server got %s, not %s", link.got, expected)
+
+/* A report that never gets through, such as a message that some network on the way always loses. It costs an update nothing but a new
+ * connection, and the other reports one check-in.
+ */
+ZTEST(steps, test_a_report_that_is_always_lost)
+{
+	struct tracegale_status was = now();
+
+	due.report = true;
+	due.update = true;
+	link.lose = REPORT;
+	(void)run_engine();
+	EXPECT_GOT("1H 2U");
+	zassert_equal(link.opens, 2);
+	zassert_equal(link.closes, 2);
+	zassert_equal(now().last_error, TRACEGALE_ERR_TIMEOUT);
+	zassert_equal(now().state, TRACEGALE_STATE_BACKING_OFF, "so what was lost is sent again soon");
+
+	/* From now on it goes after the others. */
+	check_in_again();
+	EXPECT_GOT("3H 3M 4U");
+	check_in_again();
+	EXPECT_GOT("5H 5M 6U");
+	zassert_equal(now().successes, was.successes);
+
+	/* Once it gets through, all is as before. */
+	link.lose = 0;
+	check_in_again();
+	EXPECT_GOT("7H 7M 7R 7U");
+	zassert_equal(now().successes, was.successes + 1);
+	check_in_again();
+	EXPECT_GOT("8H 8R 8M 8U");
+}
+
+/* With two that are always lost, each goes first in turn, so the third still gets through every other time. */
+ZTEST(steps, test_two_reports_that_are_always_lost)
+{
+	due.report = true;
+	due.update = true;
+	link.lose = REPORT;
+	(void)run_engine();
+	EXPECT_GOT("1H 2U");
+	link.lose = TG_METRICS;
+	check_in_again();
+	EXPECT_GOT("3H 4U");
+	check_in_again();
+	EXPECT_GOT("5H 5R 6U");
+	link.lose = 0;
+	check_in_again();
+	EXPECT_GOT("7H 7R 7M 7U");
+}
+
+/* An update with nothing to say needs no new connection. */
+ZTEST(steps, test_no_new_connection_for_nothing)
+{
+	due.report = true;
+	link.lose = REPORT;
+	(void)run_engine();
+	EXPECT_GOT("1H");
+	zassert_equal(link.opens, 1);
+	zassert_equal(link.closes, 1);
+	link.lose = 0;
+	check_in_again();
+}
+
+/* The server's refusal of one report leaves the connection as it was, so all the others go on. The check-in fails at its end. */
+ZTEST(steps, test_a_refused_report)
+{
+	struct tracegale_status was = now();
+
+	due.report = true;
+	due.update = true;
+	link.refuse = REPORT;
+	(void)run_engine();
+	EXPECT_GOT("1H 1R 1M 1U");
+	zassert_equal(link.opens, 1);
+	zassert_equal(now().last_error, TRACEGALE_ERR_SERVER);
+	zassert_equal(now().last_server_error, TG_WIRE_ERR_SERVER_BUSY);
+	zassert_equal(now().successes, was.successes);
+	zassert_equal(now().state, TRACEGALE_STATE_BACKING_OFF);
+	/* The metrics' refusal doesn't fail it: there's nothing to send again. */
+	link.refuse = TG_METRICS;
+	check_in_again();
+	EXPECT_GOT("2H 2R 2M 2U");
+	zassert_equal(now().successes, was.successes + 1);
+}
+
+/* The new connection doesn't open: the update hears that its message is lost, once, and that's the end. */
+ZTEST(steps, test_the_new_connection_fails)
+{
+	due.report = true;
+	due.update = true;
+	link.lose = REPORT;
+	RUN_UNTIL(link.dead);
+	link.open_rc = -TRACEGALE_ERR_CONNECT;
+	(void)run_engine();
+	EXPECT_GOT("1H");
+	zassert_equal(link.opens, 2);
+	zassert_equal(link.closes, 1);
+	zassert_equal(due.update_lost, 1);
+	zassert_equal(now().last_error, TRACEGALE_ERR_CONNECT);
+	link.open_rc = 0;
+	link.lose = 0;
+	check_in_again();
+	EXPECT_GOT("3H 3M 3R 3U");
+}
+
+/* The device is erased while the update waits for its new connection. */
+ZTEST(steps, test_erased_while_an_update_waits_to_connect)
+{
+	due.report = true;
+	due.update = true;
+	link.lose = REPORT;
+	RUN_UNTIL(link.opens == 2);
+	zassert_ok(tracegale_provision_erase());
+	zassert_equal(link.closes, 2);
+	zassert_equal(due.update_lost, 1);
+	zassert_equal(tracegale_run_engine(), TRACEGALE_ENGINE_IDLE);
+	zassert_equal(link.opens, 2, "nothing more is attempted");
+	link.lose = 0;
+	FAKE_PROVISION();
+	(void)run_engine();
+	EXPECT_GOT("1H 3H 3M 3R 3U");
 }
 
 /* Between the connection closing and the attempt's last step, there's nothing left to end: how it went counts. */

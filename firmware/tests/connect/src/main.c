@@ -6,12 +6,19 @@
  * is that a connection has one owner at every moment: none is left open when the engine gives up on it, and none is closed twice.
  */
 
+#include <errno.h>
+#include <zephyr/net/net_if.h>
+#include <zephyr/net/net_ip.h>
+#include <zephyr/net/tls_credentials.h>
 #include <zephyr/ztest.h>
 
 #include <tracegale/tracegale.h>
 
+#include "compat.h"
 #include "connect.h"
 #include "core.h"
+#include "cred.h"
+#include "tls_socket.h"
 #include "transport.h"
 
 #define CONNECT_MS 1000
@@ -168,6 +175,42 @@ ZTEST(connect, test_connects_here)
 	zassert_true(k_uptime_get() - started >= CONNECT_MS);
 	zassert_equal(connected_on, k_current_get());
 	zassert_equal(detail, 42);
+}
+
+/* The server's address, in place of the store's: a device can only be provisioned with credentials that TLS can load. */
+const char *__wrap_tg_store_host(void)
+{
+	return "10.9.8.7";
+}
+
+uint16_t __wrap_tg_store_port(void)
+{
+	return 8443;
+}
+
+/* Without an address, Zephyr's connect() says the same as for credentials that TLS can't load. The device tells the two apart. */
+ZTEST(connect, test_no_network_yet)
+{
+	struct net_if *iface = net_if_get_default();
+	struct tg_in_addr loopback;
+	int detail = 0;
+	int sock;
+	int rc;
+
+	/* Zephyr wants something under the tag, and loads everything but this at once. */
+	zassert_ok(tls_credential_add(tg_cred_sec_tag(), TLS_CREDENTIAL_PSK_ID, "none", 4));
+	zassert_ok(net_addr_pton(TG_AF_INET, "127.0.0.1", &loopback));
+	zassert_true(net_if_ipv4_addr_rm(iface, &loopback));
+	rc = tg_tls_open(&sock, &detail);
+	zassert_equal(rc, -TRACEGALE_ERR_CONNECT, "rc %d, detail %d", rc, detail);
+	zassert_equal(detail, ENETUNREACH, "detail %d", detail);
+
+	/* With one, there's a network to try. Nobody answers there. */
+	zassert_not_null(net_if_ipv4_addr_add(iface, &loopback, NET_ADDR_MANUAL, 0));
+	rc = tg_tls_open(&sock, &detail);
+	zassert_equal(rc, -TRACEGALE_ERR_CONNECT, "rc %d, detail %d", rc, detail);
+	zassert_not_equal(detail, ENETUNREACH);
+	zassert_ok(tls_credential_delete(tg_cred_sec_tag(), TLS_CREDENTIAL_PSK_ID));
 }
 
 ZTEST_SUITE(connect, NULL, NULL, before, NULL, NULL);

@@ -28,6 +28,7 @@
 #define TG_TLS_PEER_VERIFY_REQUIRED TLS_PEER_VERIFY_REQUIRED
 #define TG_TCP_NODELAY TCP_NODELAY
 #define TG_TLS_DEVICE_CERT TLS_CREDENTIAL_SERVER_CERTIFICATE
+#define tg_in_addr in_addr
 #define tg_sockaddr_in sockaddr_in
 #define tg_sockaddr_in6 sockaddr_in6
 #define tg_sockaddr_storage sockaddr_storage
@@ -45,6 +46,7 @@
 #define TG_TLS_PEER_VERIFY_REQUIRED ZSOCK_TLS_PEER_VERIFY_REQUIRED
 #define TG_TCP_NODELAY ZSOCK_TCP_NODELAY
 #define TG_TLS_DEVICE_CERT TLS_CREDENTIAL_PUBLIC_CERTIFICATE
+#define tg_in_addr net_in_addr
 #define tg_sockaddr_in net_sockaddr_in
 #define tg_sockaddr_in6 net_sockaddr_in6
 #define tg_sockaddr_storage net_sockaddr_storage

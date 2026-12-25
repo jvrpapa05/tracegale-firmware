@@ -130,6 +130,28 @@ if(CONFIG_TRACEGALE)
       "Only for a simulator or emulator, set CONFIG_TRACEGALE_INSECURE_RANDOM_FOR_TESTS=y.")
   endif()
 
+  # Zephyr's TCP keeps what it sent until it's acknowledged, up to 1,280 bytes, and copies it once more for each segment that carries
+  # it. Without the buffers for both, it tries the same for ever, and the check-in ends without ever sending the message. 190 bytes are
+  # for HTTP's header, with a server name of 40 characters, and for TLS around both. A segment has 40 of its own, or 60 with IPv6.
+  if(CONFIG_TRACEGALE_TLS AND NOT CONFIG_TRACEGALE_MODEM_SOCKETS AND CONFIG_NET_NATIVE_TCP AND CONFIG_NET_BUF_FIXED_DATA_SIZE)
+    math(EXPR tg_waiting "${CONFIG_TRACEGALE_MAX_MESSAGE} + 190")
+    if(tg_waiting GREATER 1280)
+      set(tg_waiting 1280)
+    endif()
+    if(CONFIG_NET_IPV6)
+      set(tg_header 60)
+    else()
+      set(tg_header 40)
+    endif()
+    math(EXPR tg_buffers "2 * ((${tg_waiting} + ${tg_header} + ${CONFIG_NET_BUF_DATA_SIZE} - 1) / ${CONFIG_NET_BUF_DATA_SIZE})")
+    if(CONFIG_NET_BUF_TX_COUNT LESS tg_buffers)
+      message(FATAL_ERROR
+        "Tracegale: CONFIG_NET_BUF_TX_COUNT=${CONFIG_NET_BUF_TX_COUNT} is too few. Zephyr's TCP could then never send a message of "
+        "CONFIG_TRACEGALE_MAX_MESSAGE=${CONFIG_TRACEGALE_MAX_MESSAGE} bytes, so logs, crashes and updates would get stuck. "
+        "Set at least CONFIG_NET_BUF_TX_COUNT=${tg_buffers}, or make CONFIG_TRACEGALE_MAX_MESSAGE smaller.")
+    endif()
+  endif()
+
   # The build file of an enrollment key sets CONFIG_TRACEGALE_ENROLL, which Kconfig drops without what it needs.
   if(NOT CONFIG_TRACEGALE_ENROLL AND NOT "${CONFIG_TRACEGALE_ENROLL_CERT}" STREQUAL "")
     message(WARNING
