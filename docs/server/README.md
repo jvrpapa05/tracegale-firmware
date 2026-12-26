@@ -216,6 +216,50 @@ services:
 
 It uses the authorization code flow with PKCE, a state and a nonce, and checks the ID token's signature, issuer, audience and expiry.
 
+## Email
+<!-- icon: lucide/mail -->
+<!-- summary: A mail server, so that alerts reach people. -->
+
+Alerts go out through an SMTP server of yours. In the web app, open **Server**, then **Set up email**. The password is encrypted with a key that isn't in the
+database.
+
+To set it up without the web app, put these in `.env` and run `docker compose up -d`. They go before what's set in the web app, which then only shows them:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TRACEGALE_SMTP_HOST` | None | The SMTP server |
+| `TRACEGALE_SMTP_FROM` | | Who the emails are from, such as `Tracegale <alerts@example.com>` |
+| `TRACEGALE_SMTP_USER`, `TRACEGALE_SMTP_PASSWORD` | None | The login there |
+| `TRACEGALE_SMTP_PORT` | `587` | Its port |
+| `TRACEGALE_SMTP_SECURITY` | `starttls`, and `tls` for port 465 | How the connection is encrypted. `none` is only for a relay of your own that asks for no password |
+| `TRACEGALE_WEB_URL` | The first of `TRACEGALE_SERVER_NAMES`, and the admin port | Where people open the web app, for the links in emails. Behind a proxy, that's the proxy's address |
+
+The web app takes only the ports that SMTP servers use: 25, 26, 465, 587, 588, 2465, 2525 and 2587. One on another port can be set here.
+
+> [!TIP]
+> **It worked if:** **Send a test** on the **Server** page brings you an email. If not, the page says what the SMTP server answered.
+
+The server itself can't reach any other network, since it holds the keys that your devices trust. A container of its own, `outside`, sends the email and has none of
+those keys. It also passes sign-ons on to your provider, and to no other address.
+
+<details>
+<summary>My mail server or sign-on provider has a certificate from our own CA</summary>
+
+Give both containers that CA, in a `compose.override.yaml`:
+
+```yaml
+x-our-ca: &our-ca
+  environment: {SSL_CERT_FILE: /our-ca.pem}
+  volumes: ["./our-ca.pem:/our-ca.pem:ro"]
+services:
+  server: *our-ca
+  outside: *our-ca
+```
+
+It replaces the public ones, so put those in the file too if you need both.
+
+</details>
+
 ## MQTT
 <!-- icon: lucide/radio -->
 <!-- summary: The broker, and how it keeps devices apart. -->
@@ -477,7 +521,7 @@ Put them in `server/.env`, then run `docker compose up -d`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TRACEGALE_EVENT_RETENTION_DAYS` | `90` | How long check-in records, and the count of each hour's, are kept. Whole days go at once |
+| `TRACEGALE_EVENT_RETENTION_DAYS` | `90` | How long check-in records, the count of each hour's, and what alerts found are kept. Whole days go at once |
 | `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` | `14` | How long each check-in's details are kept for its panel: what the device sent, whether over HTTPS or MQTT, and over HTTPS the IP address it came from. About 150 bytes each. From 1 to 3660, and never longer than the check-ins. Whole days go at once |
 | `TRACEGALE_CRASH_RETENTION_DAYS` | `90` | How long crashes and their coredumps are kept. Issues keep their counts |
 | `TRACEGALE_METRICS_RETENTION_DAYS` | `30` | How long each device's reports of metrics are kept, from 1 to 3660. Whole days go at once |
@@ -508,7 +552,7 @@ Of each part's own log, which `docker compose logs` shows, the newest 100 MB are
 |---|---|---|
 | `TRACEGALE_BACKUP_RECIPIENT` | None, so `backup.sh` refuses | The age public key (`age1...`) backups are encrypted to. See [Back up](#back-up) |
 
-For single sign-on, see [its own section](#single-sign-on).
+[Single sign-on](#single-sign-on) and [email](#email) have sections of their own.
 
 ## Behind a reverse proxy, such as Pangolin
 <!-- icon: lucide/globe -->
@@ -572,6 +616,27 @@ docker cp "$id":/release - | tar -x && docker rm "$id"
 tar -xzf release/bundle.tar.gz && rm -r release
 ./install.sh <name devices connect to> /var/backups/tracegale
 ```
+
+You don't have to be root, only allowed to use Docker. Then name a folder of your own for the backups.
+
+<details>
+<summary>What if the registry asks for a login?</summary>
+
+Log in for yourself, then for the updater, which runs apart from you. In the server's folder:
+
+```sh
+docker login <registry>
+docker --config .docker login <registry>
+```
+
+</details>
+
+<details>
+<summary>How do I stop it from looking for updates every day?</summary>
+
+Set `TRACEGALE_UPDATE_CHECK=off` in `.env` and run `docker compose up -d updater`. **Check now** still works.
+
+</details>
 
 ### Move to one-click updates
 
@@ -782,7 +847,7 @@ scrape_configs:
 The **Overview** also shows server administrators settings to fix: a name only this machine has, no backups, a proxy setting that trusts
 too much, or a nearly full disk. The log says them at each start.
 
-Without Prometheus, server administrators see the essentials on the **Server** page: disk, memory, CPU, the MQTT broker, the messages being
+**Without Prometheus,** say on the **Server** page who gets an [email](#email) when this server needs someone. Server administrators also see the essentials there: disk, memory, CPU, the MQTT broker, the messages being
 answered, the last backup, the database's size, and devices online in every project. What needs someone is also under **Needs
 you** on the **Overview**: a disk 80% full, first in the list from 90% or under 2 GB free; a backup over 26 hours old, first
 from 50 hours or when there's none; memory or CPU over 85%; the MQTT broker from 90%.
@@ -878,7 +943,8 @@ A DHCP reservation or a static address arrives sooner. Binding `0.0.0.0` avoids 
 |---|---|---|
 | `nginx` | The network and the Unix sockets | The server certificate's key |
 | `broker` | The network and its own socket. Not the database's network | The server certificate's key |
-| `server` | The database, its own sockets, the decoder's socket and the broker's | Device CA key, session key, database password |
+| `server` | The database, its own sockets, and those of the decoder, the broker and `outside` | Device CA key, session key, database password |
+| `outside` | Your mail server and your sign-on provider. It's alone on its network, and only the server reaches its socket | The mail server's password |
 | `decoder` | Nothing: it has no network. Only the server reaches its socket. GDB runs as a user of its own for each worker, which can write nowhere | None. It reads symbol files, and can't write them |
 | `db` | Nothing outside. It runs as PostgreSQL's own user, never root | Database password |
 | `init` | Nothing at all. It runs once at startup | All of them, because it creates them. It's the only one with the server CA's key |

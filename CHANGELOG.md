@@ -4,6 +4,31 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.35 (2026-12-26)
+
+What to do to move from rc.34: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Alerts by email.** Hear when a device goes silent, crashes in a new way, fails an update, or when a metric passes a limit, for the whole fleet or one cohort. Things that go
+  wrong together are in one email, another says when it's over, and nothing is told twice. The server has one of its own: for its disk, its backups and its load.
+  Set up your SMTP server under **Server**, try it out with one button, then open **Alerts**.
+- **Your own dashboards.** Put the charts that you want to see together on one page: metrics of the whole fleet, of one cohort or of single devices, the devices with the weakest
+  batteries, crashes, updates, versions. Every chart on the Metrics pages has a button that adds it. The API reads and writes a dashboard as one piece of JSON.
+- **Charts of a metric by cohort,** beside those by firmware.
+- **Updates shows the next step.** The dark button is **Upload a release**. Once a release is there that nobody has rolled out, it's listed as ready, with **Roll out** beside it.
+- **A button that you press says that it's at work,** and doesn't send its form twice. What went well pops up at the top right for a few seconds. A problem stays in the page.
+- **Less JSON.** It was on nine kinds of page. Now it's only where a device sent something: check-ins, metric reports and log records. A check-in shows its bytes too. The API still has
+  everything.
+- **"Checked in 14 times" opens the fourteen,** each with what it brought and how long it took to come. A wait much longer than usual stands out. In the side panel, **Back** leads from
+  one check-in back to the list.
+- Fixed: **one-click updates never worked for someone who isn't root.** The updater couldn't read the settings of whoever had installed the server. It said that nothing was changed, at every try.
+- **One-click updates from a registry that asks for a login.** The Server page says how to give the updater one.
+- Fixed: **single sign-on couldn't reach the provider in any installation.** The server has no way out of its network, on purpose, and it was only ever tested without that network.
+  Now a container of its own, `outside`, passes sign-ons on to your provider and sends email. It has none of the server's keys, and connects to nothing else.
+- Fixed: **a link from an email or a chat led to the login page, though you were signed in.** Now it opens its page. If you have to log in first, you land there too, and
+  not on the overview. A link to something in another project of yours offers to go there.
+- **The API reference explains each field of a request** that isn't clear from its name.
+- **The Server page says when the MQTT broker isn't connected.**
+
 ## 1.0.0-rc.34 (2026-12-26)
 
 What to do to move from rc.33: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

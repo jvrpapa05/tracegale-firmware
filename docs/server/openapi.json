@@ -82,6 +82,16 @@
    "x-icon": "lucide/chart-line"
   },
   {
+   "name": "Dashboards",
+   "description": "Pages of charts that a project's people put together. One is one piece of JSON, so you can keep it in a repository, or copy it to another project.",
+   "x-icon": "lucide/layout-dashboard"
+  },
+  {
+   "name": "Alerts",
+   "description": "What people want to hear of by email, and what was found. The web app calls a rule an alert.",
+   "x-icon": "lucide/bell"
+  },
+  {
    "name": "Monitoring and audit",
    "description": "Firmware versions, the audit log, and the server's own measurements.",
    "x-icon": "lucide/activity"
@@ -4414,6 +4424,422 @@
     }
    }
   },
+  "/api/v1/dashboards": {
+   "get": {
+    "tags": [
+     "Dashboards"
+    ],
+    "summary": "List dashboards",
+    "operationId": "listDashboards",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "dashboards": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Dashboard"
+           }
+          }
+         }
+        },
+        "example": {
+         "dashboards": [
+          {
+           "id": 3,
+           "name": "Pumps",
+           "charts": [
+            {
+             "id": "k3f7qz2a",
+             "show": "metric",
+             "metric": "battery_mv",
+             "kind": "gauge",
+             "draw": "lowest",
+             "cohort": "east",
+             "title": "Weakest battery in the east",
+             "wide": true
+            },
+            {
+             "id": "p7m2dq4x",
+             "show": "crashes"
+            }
+           ],
+           "version": 4,
+           "created_at": "2026-12-26T01:30:00Z",
+           "created_by": "ana",
+           "updated_at": "2026-12-26T02:10:00Z",
+           "updated_by": "ben"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Dashboards"
+    ],
+    "summary": "Make a dashboard",
+    "operationId": "makeADashboard",
+    "x-role": "operator",
+    "description": "Its charts are drawn in the order you give them. A project has up to 50 dashboards.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 64
+         },
+         "charts": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+           "$ref": "#/components/schemas/DashboardChart"
+          }
+         }
+        }
+       },
+       "example": {
+        "name": "Pumps",
+        "charts": [
+         {
+          "show": "metric",
+          "metric": "battery_mv",
+          "kind": "gauge",
+          "draw": "lowest",
+          "cohort": "east",
+          "title": "Weakest battery in the east",
+          "wide": true
+         },
+         {
+          "show": "crashes"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Dashboard"
+        },
+        "example": {
+         "id": 3,
+         "name": "Pumps",
+         "charts": [
+          {
+           "id": "k3f7qz2a",
+           "show": "metric",
+           "metric": "battery_mv",
+           "kind": "gauge",
+           "draw": "lowest",
+           "cohort": "east",
+           "title": "Weakest battery in the east",
+           "wide": true
+          },
+          {
+           "id": "p7m2dq4x",
+           "show": "crashes"
+          }
+         ],
+         "version": 4,
+         "created_at": "2026-12-26T01:30:00Z",
+         "created_by": "ana",
+         "updated_at": "2026-12-26T02:10:00Z",
+         "updated_by": "ben"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Another dashboard has that name, or there are 50",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/dashboards/{id}": {
+   "get": {
+    "tags": [
+     "Dashboards"
+    ],
+    "summary": "Get a dashboard",
+    "operationId": "getADashboard",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Dashboard"
+        },
+        "example": {
+         "id": 3,
+         "name": "Pumps",
+         "charts": [
+          {
+           "id": "k3f7qz2a",
+           "show": "metric",
+           "metric": "battery_mv",
+           "kind": "gauge",
+           "draw": "lowest",
+           "cohort": "east",
+           "title": "Weakest battery in the east",
+           "wide": true
+          },
+          {
+           "id": "p7m2dq4x",
+           "show": "crashes"
+          }
+         ],
+         "version": 4,
+         "created_at": "2026-12-26T01:30:00Z",
+         "created_by": "ana",
+         "updated_at": "2026-12-26T02:10:00Z",
+         "updated_by": "ben"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Dashboards"
+    ],
+    "summary": "Replace a dashboard",
+    "operationId": "replaceADashboard",
+    "x-role": "operator",
+    "description": "Takes what `GET` gave you, with your changes, or a dashboard from another project. A chart that keeps its `id` stays the same chart.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 64
+         },
+         "charts": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+           "$ref": "#/components/schemas/DashboardChart"
+          }
+         },
+         "version": {
+          "type": "integer",
+          "description": "The version that you changed. If there's a newer one, the answer is 409. Leave it out to replace whatever is there."
+         }
+        }
+       },
+       "example": {
+        "name": "Pumps",
+        "charts": [
+         {
+          "show": "metric",
+          "metric": "battery_mv",
+          "kind": "gauge",
+          "draw": "lowest",
+          "cohort": "east",
+          "title": "Weakest battery in the east",
+          "wide": true
+         },
+         {
+          "show": "crashes"
+         }
+        ],
+        "version": 3
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Dashboard"
+        },
+        "example": {
+         "id": 3,
+         "name": "Pumps",
+         "charts": [
+          {
+           "id": "k3f7qz2a",
+           "show": "metric",
+           "metric": "battery_mv",
+           "kind": "gauge",
+           "draw": "lowest",
+           "cohort": "east",
+           "title": "Weakest battery in the east",
+           "wide": true
+          },
+          {
+           "id": "p7m2dq4x",
+           "show": "crashes"
+          }
+         ],
+         "version": 4,
+         "created_at": "2026-12-26T01:30:00Z",
+         "created_by": "ana",
+         "updated_at": "2026-12-26T02:10:00Z",
+         "updated_by": "ben"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "It has been changed since that version, or another dashboard has that name",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Dashboards"
+    ],
+    "summary": "Delete a dashboard",
+    "operationId": "deleteADashboard",
+    "x-role": "operator",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/api/v1/devices/{id}/metrics": {
    "get": {
     "tags": [
@@ -4869,7 +5295,7 @@
     "summary": "Get a check-in",
     "operationId": "getACheckIn",
     "x-role": "viewer",
-    "description": "Everything known of one check-in, as the web view's JSON button gives it. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.",
+    "description": "Everything known of one check-in, as its page in the web app gives it under JSON. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.",
     "parameters": [
      {
       "name": "id",
@@ -5442,6 +5868,546 @@
         "example": {
          "ids": [
           "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/alert-rules": {
+   "get": {
+    "tags": [
+     "Alerts"
+    ],
+    "summary": "List alert rules",
+    "operationId": "listAlertRules",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "alert_rules": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/AlertRule"
+           }
+          }
+         }
+        },
+        "example": {
+         "alert_rules": [
+          {
+           "id": 4,
+           "name": "Weak batteries in the east",
+           "watch": "metric",
+           "settings": {
+            "metric": "battery_mv",
+            "kind": "gauge",
+            "below": 3300,
+            "minutes": 60,
+            "cohort": "east"
+           },
+           "emails": [
+            "ana@example.com"
+           ],
+           "zone": "Asia/Manila",
+           "enabled": true,
+           "created_at": "2026-12-26T01:30:00Z",
+           "created_by": "ana",
+           "updated_at": "2026-12-26T02:10:00Z",
+           "updated_by": "ben",
+           "checked_at": "2026-12-26T05:59:12Z",
+           "last_email_at": "2026-12-26T04:12:12Z",
+           "open": 1
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Alerts"
+    ],
+    "summary": "Make an alert rule",
+    "operationId": "makeAnAlertRule",
+    "x-role": "operator",
+    "description": "It's checked within a minute, and every minute after. A project has up to 100.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "watch",
+         "settings"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Named after what it watches if you leave it out."
+         },
+         "watch": {
+          "type": "string",
+          "enum": [
+           "silent",
+           "metric",
+           "crashes",
+           "updates"
+          ]
+         },
+         "settings": {
+          "$ref": "#/components/schemas/AlertSettings"
+         },
+         "emails": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+           "type": "string"
+          },
+          "description": "Who hears of it. Without any, it only shows in the web app and here."
+         },
+         "zone": {
+          "type": "string",
+          "description": "The time zone for the times in its emails, UTC by default."
+         },
+         "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether it's checked. `true` by default."
+         }
+        }
+       },
+       "example": {
+        "name": "Weak batteries in the east",
+        "watch": "metric",
+        "settings": {
+         "metric": "battery_mv",
+         "kind": "gauge",
+         "below": 3300,
+         "minutes": 60,
+         "cohort": "east"
+        },
+        "emails": [
+         "ana@example.com"
+        ],
+        "zone": "Asia/Manila"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertRule"
+        },
+        "example": {
+         "id": 4,
+         "name": "Weak batteries in the east",
+         "watch": "metric",
+         "settings": {
+          "metric": "battery_mv",
+          "kind": "gauge",
+          "below": 3300,
+          "minutes": 60,
+          "cohort": "east"
+         },
+         "emails": [
+          "ana@example.com"
+         ],
+         "zone": "Asia/Manila",
+         "enabled": true,
+         "created_at": "2026-12-26T01:30:00Z",
+         "created_by": "ana",
+         "updated_at": "2026-12-26T02:10:00Z",
+         "updated_by": "ben",
+         "checked_at": "2026-12-26T05:59:12Z",
+         "last_email_at": "2026-12-26T04:12:12Z",
+         "open": 1
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "There are 100",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/alert-rules/{id}": {
+   "get": {
+    "tags": [
+     "Alerts"
+    ],
+    "summary": "Get an alert rule",
+    "operationId": "getAnAlertRule",
+    "x-role": "viewer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertRule"
+        },
+        "example": {
+         "id": 4,
+         "name": "Weak batteries in the east",
+         "watch": "metric",
+         "settings": {
+          "metric": "battery_mv",
+          "kind": "gauge",
+          "below": 3300,
+          "minutes": 60,
+          "cohort": "east"
+         },
+         "emails": [
+          "ana@example.com"
+         ],
+         "zone": "Asia/Manila",
+         "enabled": true,
+         "created_at": "2026-12-26T01:30:00Z",
+         "created_by": "ana",
+         "updated_at": "2026-12-26T02:10:00Z",
+         "updated_by": "ben",
+         "checked_at": "2026-12-26T05:59:12Z",
+         "last_email_at": "2026-12-26T04:12:12Z",
+         "open": 1
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Alerts"
+    ],
+    "summary": "Replace an alert rule",
+    "operationId": "replaceAnAlertRule",
+    "x-role": "operator",
+    "description": "Send all of it. What it had found counts for nothing: what's still wrong is found again.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "watch",
+         "settings"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Named after what it watches if you leave it out."
+         },
+         "watch": {
+          "type": "string",
+          "enum": [
+           "silent",
+           "metric",
+           "crashes",
+           "updates"
+          ]
+         },
+         "settings": {
+          "$ref": "#/components/schemas/AlertSettings"
+         },
+         "emails": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+           "type": "string"
+          },
+          "description": "Who hears of it. Without any, it only shows in the web app and here."
+         },
+         "zone": {
+          "type": "string",
+          "description": "The time zone for the times in its emails, UTC by default."
+         },
+         "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether it's checked. `true` by default."
+         }
+        }
+       },
+       "example": {
+        "name": "Weak batteries in the east",
+        "watch": "metric",
+        "settings": {
+         "metric": "battery_mv",
+         "kind": "gauge",
+         "below": 3300,
+         "minutes": 60,
+         "cohort": "east"
+        },
+        "emails": [
+         "ana@example.com"
+        ],
+        "zone": "Asia/Manila"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertRule"
+        },
+        "example": {
+         "id": 4,
+         "name": "Weak batteries in the east",
+         "watch": "metric",
+         "settings": {
+          "metric": "battery_mv",
+          "kind": "gauge",
+          "below": 3300,
+          "minutes": 60,
+          "cohort": "east"
+         },
+         "emails": [
+          "ana@example.com"
+         ],
+         "zone": "Asia/Manila",
+         "enabled": true,
+         "created_at": "2026-12-26T01:30:00Z",
+         "created_by": "ana",
+         "updated_at": "2026-12-26T02:10:00Z",
+         "updated_by": "ben",
+         "checked_at": "2026-12-26T05:59:12Z",
+         "last_email_at": "2026-12-26T04:12:12Z",
+         "open": 1
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Alerts"
+    ],
+    "summary": "Delete an alert rule",
+    "operationId": "deleteAnAlertRule",
+    "x-role": "operator",
+    "description": "What it found goes with it.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/alerts": {
+   "get": {
+    "tags": [
+     "Alerts"
+    ],
+    "summary": "List alerts",
+    "operationId": "listAlerts",
+    "x-role": "viewer",
+    "description": "What the rules found, the newest first.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "description": "`open` for what's wrong now, or `over` for the rest.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "over"
+       ]
+      }
+     },
+     {
+      "name": "rule",
+      "in": "query",
+      "description": "Only from this rule, by its `id`.",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "alerts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Alert"
+           }
+          },
+          "next": {
+           "type": "string",
+           "description": "Send it as `before` for the next part. Not there at the end."
+          }
+         }
+        },
+        "example": {
+         "alerts": [
+          {
+           "id": 211,
+           "rule_id": 4,
+           "rule_name": "Weak batteries in the east",
+           "kind": "device",
+           "subject": "dev-0123456789abcdef0123456789abcdef",
+           "name": "Pump 12",
+           "detail": "3250",
+           "event": false,
+           "started_at": "2026-12-26T03:11:40Z",
+           "ended_at": null,
+           "told_at": "2026-12-26T04:12:12Z"
+          }
          ]
         }
        }
@@ -7393,6 +8359,300 @@
      "project_id",
      "what"
     ]
+   },
+   "Dashboard": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "charts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DashboardChart"
+      }
+     },
+     "version": {
+      "type": "integer",
+      "description": "One more with each change."
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_by": {
+      "type": "string"
+     }
+    }
+   },
+   "DashboardChart": {
+    "type": "object",
+    "required": [
+     "show"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Tells it from the others on its dashboard. The server gives it one."
+     },
+     "show": {
+      "type": "string",
+      "enum": [
+       "metric",
+       "devices",
+       "online",
+       "crashes",
+       "updates",
+       "versions",
+       "logs"
+      ],
+      "description": "`devices` is a list of the ten devices with the lowest or highest last value of a metric."
+     },
+     "metric": {
+      "type": "string",
+      "description": "For `metric` and `devices`: its name, as devices report it. The firmware's own start with `sys.`"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "gauge",
+       "counter"
+      ],
+      "description": "`gauge` if you leave it out."
+     },
+     "draw": {
+      "type": "string",
+      "enum": [
+       "average",
+       "lowest",
+       "highest",
+       "total",
+       "versions",
+       "cohorts"
+      ],
+      "description": "For a gauge `average` (with the lowest and highest), `lowest`, `highest`, `versions` or `cohorts`; for a counter `total`, `versions` or `cohorts`; for `devices` `lowest` or `highest`; for `online` `total` or `versions`. The first of each if you leave it out."
+     },
+     "cohort": {
+      "type": "string",
+      "description": "Only this cohort's devices. An empty one is the devices without a cohort."
+     },
+     "devices": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+       "type": "string"
+      },
+      "description": "Only these devices, by ID, with a line for each. Not for `online` and `devices`, nor together with `cohort`."
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "wide": {
+      "type": "boolean",
+      "description": "Across the page rather than half of it."
+     }
+    }
+   },
+   "AlertSettings": {
+    "type": "object",
+    "description": "What counts, by what the rule watches. A setting for another kind of rule is refused.",
+    "properties": {
+     "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8784,
+      "description": "For `silent`: how long a device may go without a check-in."
+     },
+     "metric": {
+      "type": "string",
+      "description": "For `metric`: its name on devices."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "gauge",
+       "counter"
+      ],
+      "description": "For `metric`, `gauge` by default. A counter counts what was added since the report before."
+     },
+     "below": {
+      "type": "integer",
+      "description": "For `metric`: a value under this counts, in the unit that devices send."
+     },
+     "above": {
+      "type": "integer",
+      "description": "For `metric`: a value over this counts. Give `below`, `above` or both."
+     },
+     "minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10080,
+      "description": "For `metric`: how long it has to last before anyone hears of it."
+     },
+     "new_issues": {
+      "type": "boolean",
+      "description": "For `crashes`: each new issue, and one that comes back after it was archived."
+     },
+     "per_hour": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000,
+      "description": "For `crashes`: more crashes than this in an hour."
+     },
+     "failed": {
+      "type": "boolean",
+      "description": "For `updates`: each device that an update fails on."
+     },
+     "paused": {
+      "type": "boolean",
+      "description": "For `updates`: a rollout that pauses itself."
+     },
+     "cohort": {
+      "type": "string",
+      "description": "Only devices in this cohort, or with \"\" those in none."
+     }
+    }
+   },
+   "AlertRule": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "watch": {
+      "type": "string",
+      "enum": [
+       "silent",
+       "metric",
+       "crashes",
+       "updates"
+      ]
+     },
+     "settings": {
+      "$ref": "#/components/schemas/AlertSettings"
+     },
+     "emails": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "zone": {
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_by": {
+      "type": "string"
+     },
+     "checked_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "It's checked every minute. `null` until the first time."
+     },
+     "last_email_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "open": {
+      "type": "integer",
+      "description": "How much is wrong now."
+     }
+    }
+   },
+   "Alert": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "rule_id": {
+      "type": "integer"
+     },
+     "rule_name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "device",
+       "issue",
+       "reopened",
+       "crashes",
+       "update",
+       "rollout"
+      ],
+      "description": "What `subject` is."
+     },
+     "subject": {
+      "type": "string",
+      "description": "A device's or an issue's or a rollout's `id`, a rollout's and a device's with a `/` between for an update that failed, or `many` for crashes."
+     },
+     "name": {
+      "type": "string",
+      "description": "The device's name, the issue's title or the release's version."
+     },
+     "detail": {
+      "type": "string",
+      "description": "The metric's last value, how many crashes, the device that an issue is new on, or the version and the outcome of an update that failed."
+     },
+     "event": {
+      "type": "boolean",
+      "description": "Whether it's something that happened, such as a new issue. Anything else lasts from `started_at` to `ended_at`."
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "ended_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "`null` while it's wrong."
+     },
+     "told_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When its email was written."
+     }
+    }
    }
   }
  }

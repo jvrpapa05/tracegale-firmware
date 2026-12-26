@@ -42,6 +42,8 @@ GUIDES = [
     "07-updates",
     "04-port-to-a-board",
     "08-metrics",
+    "13-dashboards",
+    "14-alerts",
     "09-logs",
     "10-accounts",
     "11-remote-access",

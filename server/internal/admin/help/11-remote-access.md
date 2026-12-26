@@ -1,5 +1,5 @@
 # Reach Tracegale from outside
-<!-- order: 11 -->
+<!-- order: 13 -->
 <!-- icon: lucide/globe -->
 <!-- summary: Put Tracegale behind a reverse proxy such as Pangolin, for people and devices away from your network. -->
 

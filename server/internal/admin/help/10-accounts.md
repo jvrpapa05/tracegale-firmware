@@ -1,5 +1,5 @@
 # Manage members and projects
-<!-- order: 10 -->
+<!-- order: 12 -->
 <!-- icon: lucide/users -->
 <!-- summary: Add people, choose what each can do, organize devices into projects, and see who did what. -->
 

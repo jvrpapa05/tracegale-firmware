@@ -44,6 +44,17 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.34 to 1.0.0-rc.35
+
+Only the server changed. The database moves to version 26, so going back to rc.34 afterwards needs the backup that the upgrade makes.
+
+| If you | Then |
+|---|---|
+| Want an email when something's wrong | Set up your SMTP server under **Server**, then open **Alerts** |
+| Use single sign-on | It works now. If you had given the server a network of its own for it, in a `compose.override.yaml`, take that away again |
+
+Charts by cohort start with the upgrade. What devices reported before counts as "No cohort".
+
 ## From 1.0.0-rc.33 to 1.0.0-rc.34
 
 Only the server changed, and there's nothing to do. **If releases couldn't be uploaded in the web app,** they can now.

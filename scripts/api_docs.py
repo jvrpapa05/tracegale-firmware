@@ -134,7 +134,23 @@ def curl(method, path, op, parameters):
     return " \\\n".join(lines)
 
 
-def call(path, method, op, common):
+def fields(schema, schemas, before=""):
+    """A row for each field of a request that has something to say, with those inside another, such as settings.hours."""
+    rows = []
+    for name, field in schema.get("properties", {}).items():
+        inside = field.get("$ref") or field.get("items", {}).get("$ref")
+        many = "[]" if "items" in field else ""
+        text = field.get("description", "")
+        if "enum" in field and not all(f"`{value}`" in text for value in field["enum"]):
+            text += (" " if text else "") + "One of " + ", ".join(f"`{value}`" for value in field["enum"]) + "."
+        if text:
+            rows.append(f"| `{before}{name}` | {text} |")
+        if inside:
+            rows += fields(schemas[inside.split("/")[-1]], schemas, f"{before}{name}{many}.")
+    return rows
+
+
+def call(path, method, op, common, schemas):
     out = [f"### {op['summary']}", "", f"`{method.upper()} {path}`", ""]
     if "description" in op:
         out += [op["description"], ""]
@@ -149,6 +165,8 @@ def call(path, method, op, common):
         may = [f"`{name}`" for name in schema["properties"] if name not in schema.get("required", [])]
         out += [f"**Send:** {', '.join(must)}" + (f", and if you like {', '.join(may)}" if may else "") + ".", ""]
     out.append(block("bash", curl(method, path, op, parameters)))
+    if rows := fields(schema, schemas):
+        out += ["<details>", "<summary>What each field means</summary>", "", "| Field | Meaning |", "|---|---|", *rows, "", "</details>", ""]
     good = next(code for code in op["responses"] if code.startswith("2"))
     media = op["responses"][good].get("content", {})
     example = media.get("application/json", {}).get("example")
@@ -169,7 +187,7 @@ def page(spec):
         out += [f"## {tag['name']}", f"<!-- icon: {tag['x-icon']} -->", f"<!-- summary: {tag['description']} -->", "",
                 "| Call | What it does |", "|---|---|"]
         out += [f"| `{m.upper()} {p}` | [{op['summary']}](#{re.sub(r'[^a-z0-9 -]', '', op['summary'].lower()).replace(' ', '-')}) |" for p, m, op in ops]
-        out += [""] + [call(*o, spec["components"]["parameters"]) for o in ops]
+        out += [""] + [call(*o, spec["components"]["parameters"], spec["components"]["schemas"]) for o in ops]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip() + "\n"
 
 

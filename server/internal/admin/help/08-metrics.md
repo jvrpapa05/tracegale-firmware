@@ -70,4 +70,4 @@ They're estimates. If the server's reply is lost, the device sends the same valu
 
 </details>
 
-Next: [Read your devices' logs](09-logs.md).
+Next: [Put your own dashboards together](13-dashboards.md).

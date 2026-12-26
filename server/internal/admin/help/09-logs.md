@@ -1,5 +1,5 @@
 # Read your devices' logs
-<!-- order: 9 -->
+<!-- order: 11 -->
 <!-- icon: lucide/scroll-text -->
 <!-- summary: Search what your devices logged, including what they logged while they couldn't reach the server. -->
 

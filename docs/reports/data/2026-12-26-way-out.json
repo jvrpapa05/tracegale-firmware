@@ -1,0 +1,16 @@
+{
+ "provider": "the test's own",
+ "smtp_server_set_in": "the web app",
+ "passed": [
+  "The server's network leads nowhere. The container with a way out is alone on its network, and has none of the server's files",
+  "The way out leads to the sign-on provider, and to no other address",
+  "An SMTP server set up in the web app works, a wrong password is said, and nobody can read the right one",
+  "The Server page's test email arrives, and one that's refused says why",
+  "A device that went silent is in an email to two people after 60 s",
+  "Someone who follows an email's link signs in at the provider, and lands on the device's page",
+  "An email that the mail server didn't take waits, and arrives once when it's back. The web app says so meanwhile"
+ ],
+ "silent_to_email_s": 60.0,
+ "sign_on_s": 0.65,
+ "mail_server_back_to_email_s": 60.5
+}

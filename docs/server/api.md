@@ -1191,6 +1191,15 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 ```
 
 <details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `pause_after_failures` | Pause the rollout once this many devices have failed its update for good: the bootloader refused the image, or it failed three times. Resuming it allows as many more. 0, the default, never pauses it. |
+
+</details>
+
+<details>
 <summary>The answer, 201</summary>
 
 ```json
@@ -2312,7 +2321,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/checkins?pro
 
 `GET /api/v1/devices/{id}/checkins/{checkin}`
 
-Everything known of one check-in, as the web view's JSON button gives it. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.
+Everything known of one check-in, as its page in the web app gives it under JSON. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.
 
 **Needs:** Viewer.
 
@@ -2587,6 +2596,583 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/reports/<id>
 |---|---|
 | 404 | Not found |
 
+## Dashboards
+<!-- icon: lucide/layout-dashboard -->
+<!-- summary: Pages of charts that a project's people put together. One is one piece of JSON, so you can keep it in a repository, or copy it to another project. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/dashboards` | [List dashboards](#list-dashboards) |
+| `POST /api/v1/dashboards` | [Make a dashboard](#make-a-dashboard) |
+| `GET /api/v1/dashboards/{id}` | [Get a dashboard](#get-a-dashboard) |
+| `PUT /api/v1/dashboards/{id}` | [Replace a dashboard](#replace-a-dashboard) |
+| `DELETE /api/v1/dashboards/{id}` | [Delete a dashboard](#delete-a-dashboard) |
+
+### List dashboards
+
+`GET /api/v1/dashboards`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "dashboards": [
+    {
+      "id": 3,
+      "name": "Pumps",
+      "charts": [
+        {
+          "id": "k3f7qz2a",
+          "show": "metric",
+          "metric": "battery_mv",
+          "kind": "gauge",
+          "draw": "lowest",
+          "cohort": "east",
+          "title": "Weakest battery in the east",
+          "wide": true
+        },
+        {
+          "id": "p7m2dq4x",
+          "show": "crashes"
+        }
+      ],
+      "version": 4,
+      "created_at": "2026-12-26T01:30:00Z",
+      "created_by": "ana",
+      "updated_at": "2026-12-26T02:10:00Z",
+      "updated_by": "ben"
+    }
+  ]
+}
+```
+
+</details>
+
+### Make a dashboard
+
+`POST /api/v1/dashboards`
+
+Its charts are drawn in the order you give them. A project has up to 50 dashboards.
+
+**Needs:** Operator.
+
+**Send:** `name`, and if you like `charts`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards?project=acme-pumps" \
+  -d '{"name": "Pumps", "charts": [{"show": "metric", "metric": "battery_mv", "kind": "gauge", "draw": "lowest", "cohort": "east", "title": "Weakest battery in the east", "wide": true}, {"show": "crashes"}]}'
+```
+
+<details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `charts[].id` | Tells it from the others on its dashboard. The server gives it one. |
+| `charts[].show` | `devices` is a list of the ten devices with the lowest or highest last value of a metric. One of `metric`, `devices`, `online`, `crashes`, `updates`, `versions`, `logs`. |
+| `charts[].metric` | For `metric` and `devices`: its name, as devices report it. The firmware's own start with `sys.` |
+| `charts[].kind` | `gauge` if you leave it out. One of `gauge`, `counter`. |
+| `charts[].draw` | For a gauge `average` (with the lowest and highest), `lowest`, `highest`, `versions` or `cohorts`; for a counter `total`, `versions` or `cohorts`; for `devices` `lowest` or `highest`; for `online` `total` or `versions`. The first of each if you leave it out. |
+| `charts[].cohort` | Only this cohort's devices. An empty one is the devices without a cohort. |
+| `charts[].devices` | Only these devices, by ID, with a line for each. Not for `online` and `devices`, nor together with `cohort`. |
+| `charts[].wide` | Across the page rather than half of it. |
+
+</details>
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "id": 3,
+  "name": "Pumps",
+  "charts": [
+    {
+      "id": "k3f7qz2a",
+      "show": "metric",
+      "metric": "battery_mv",
+      "kind": "gauge",
+      "draw": "lowest",
+      "cohort": "east",
+      "title": "Weakest battery in the east",
+      "wide": true
+    },
+    {
+      "id": "p7m2dq4x",
+      "show": "crashes"
+    }
+  ],
+  "version": 4,
+  "created_at": "2026-12-26T01:30:00Z",
+  "created_by": "ana",
+  "updated_at": "2026-12-26T02:10:00Z",
+  "updated_by": "ben"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 409 | Another dashboard has that name, or there are 50 |
+
+### Get a dashboard
+
+`GET /api/v1/dashboards/{id}`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 3,
+  "name": "Pumps",
+  "charts": [
+    {
+      "id": "k3f7qz2a",
+      "show": "metric",
+      "metric": "battery_mv",
+      "kind": "gauge",
+      "draw": "lowest",
+      "cohort": "east",
+      "title": "Weakest battery in the east",
+      "wide": true
+    },
+    {
+      "id": "p7m2dq4x",
+      "show": "crashes"
+    }
+  ],
+  "version": 4,
+  "created_at": "2026-12-26T01:30:00Z",
+  "created_by": "ana",
+  "updated_at": "2026-12-26T02:10:00Z",
+  "updated_by": "ben"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Replace a dashboard
+
+`PUT /api/v1/dashboards/{id}`
+
+Takes what `GET` gave you, with your changes, or a dashboard from another project. A chart that keeps its `id` stays the same chart.
+
+**Needs:** Operator.
+
+**Send:** `name`, and if you like `charts`, `version`.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?project=acme-pumps" \
+  -d '{"name": "Pumps", "charts": [{"show": "metric", "metric": "battery_mv", "kind": "gauge", "draw": "lowest", "cohort": "east", "title": "Weakest battery in the east", "wide": true}, {"show": "crashes"}], "version": 3}'
+```
+
+<details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `charts[].id` | Tells it from the others on its dashboard. The server gives it one. |
+| `charts[].show` | `devices` is a list of the ten devices with the lowest or highest last value of a metric. One of `metric`, `devices`, `online`, `crashes`, `updates`, `versions`, `logs`. |
+| `charts[].metric` | For `metric` and `devices`: its name, as devices report it. The firmware's own start with `sys.` |
+| `charts[].kind` | `gauge` if you leave it out. One of `gauge`, `counter`. |
+| `charts[].draw` | For a gauge `average` (with the lowest and highest), `lowest`, `highest`, `versions` or `cohorts`; for a counter `total`, `versions` or `cohorts`; for `devices` `lowest` or `highest`; for `online` `total` or `versions`. The first of each if you leave it out. |
+| `charts[].cohort` | Only this cohort's devices. An empty one is the devices without a cohort. |
+| `charts[].devices` | Only these devices, by ID, with a line for each. Not for `online` and `devices`, nor together with `cohort`. |
+| `charts[].wide` | Across the page rather than half of it. |
+| `version` | The version that you changed. If there's a newer one, the answer is 409. Leave it out to replace whatever is there. |
+
+</details>
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 3,
+  "name": "Pumps",
+  "charts": [
+    {
+      "id": "k3f7qz2a",
+      "show": "metric",
+      "metric": "battery_mv",
+      "kind": "gauge",
+      "draw": "lowest",
+      "cohort": "east",
+      "title": "Weakest battery in the east",
+      "wide": true
+    },
+    {
+      "id": "p7m2dq4x",
+      "show": "crashes"
+    }
+  ],
+  "version": 4,
+  "created_at": "2026-12-26T01:30:00Z",
+  "created_by": "ana",
+  "updated_at": "2026-12-26T02:10:00Z",
+  "updated_by": "ben"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+| 409 | It has been changed since that version, or another dashboard has that name |
+
+### Delete a dashboard
+
+`DELETE /api/v1/dashboards/{id}`
+
+**Needs:** Operator.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+## Alerts
+<!-- icon: lucide/bell -->
+<!-- summary: What people want to hear of by email, and what was found. The web app calls a rule an alert. -->
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/alert-rules` | [List alert rules](#list-alert-rules) |
+| `POST /api/v1/alert-rules` | [Make an alert rule](#make-an-alert-rule) |
+| `GET /api/v1/alert-rules/{id}` | [Get an alert rule](#get-an-alert-rule) |
+| `PUT /api/v1/alert-rules/{id}` | [Replace an alert rule](#replace-an-alert-rule) |
+| `DELETE /api/v1/alert-rules/{id}` | [Delete an alert rule](#delete-an-alert-rule) |
+| `GET /api/v1/alerts` | [List alerts](#list-alerts) |
+
+### List alert rules
+
+`GET /api/v1/alert-rules`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "alert_rules": [
+    {
+      "id": 4,
+      "name": "Weak batteries in the east",
+      "watch": "metric",
+      "settings": {
+        "metric": "battery_mv",
+        "kind": "gauge",
+        "below": 3300,
+        "minutes": 60,
+        "cohort": "east"
+      },
+      "emails": [
+        "ana@example.com"
+      ],
+      "zone": "Asia/Manila",
+      "enabled": true,
+      "created_at": "2026-12-26T01:30:00Z",
+      "created_by": "ana",
+      "updated_at": "2026-12-26T02:10:00Z",
+      "updated_by": "ben",
+      "checked_at": "2026-12-26T05:59:12Z",
+      "last_email_at": "2026-12-26T04:12:12Z",
+      "open": 1
+    }
+  ]
+}
+```
+
+</details>
+
+### Make an alert rule
+
+`POST /api/v1/alert-rules`
+
+It's checked within a minute, and every minute after. A project has up to 100.
+
+**Needs:** Operator.
+
+**Send:** `watch`, `settings`, and if you like `name`, `emails`, `zone`, `enabled`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules?project=acme-pumps" \
+  -d '{"name": "Weak batteries in the east", "watch": "metric", "settings": {"metric": "battery_mv", "kind": "gauge", "below": 3300, "minutes": 60, "cohort": "east"}, "emails": ["ana@example.com"], "zone": "Asia/Manila"}'
+```
+
+<details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `name` | Named after what it watches if you leave it out. |
+| `watch` | One of `silent`, `metric`, `crashes`, `updates`. |
+| `settings.hours` | For `silent`: how long a device may go without a check-in. |
+| `settings.metric` | For `metric`: its name on devices. |
+| `settings.kind` | For `metric`, `gauge` by default. A counter counts what was added since the report before. One of `gauge`, `counter`. |
+| `settings.below` | For `metric`: a value under this counts, in the unit that devices send. |
+| `settings.above` | For `metric`: a value over this counts. Give `below`, `above` or both. |
+| `settings.minutes` | For `metric`: how long it has to last before anyone hears of it. |
+| `settings.new_issues` | For `crashes`: each new issue, and one that comes back after it was archived. |
+| `settings.per_hour` | For `crashes`: more crashes than this in an hour. |
+| `settings.failed` | For `updates`: each device that an update fails on. |
+| `settings.paused` | For `updates`: a rollout that pauses itself. |
+| `settings.cohort` | Only devices in this cohort, or with "" those in none. |
+| `emails` | Who hears of it. Without any, it only shows in the web app and here. |
+| `zone` | The time zone for the times in its emails, UTC by default. |
+| `enabled` | Whether it's checked. `true` by default. |
+
+</details>
+
+<details>
+<summary>The answer, 201</summary>
+
+```json
+{
+  "id": 4,
+  "name": "Weak batteries in the east",
+  "watch": "metric",
+  "settings": {
+    "metric": "battery_mv",
+    "kind": "gauge",
+    "below": 3300,
+    "minutes": 60,
+    "cohort": "east"
+  },
+  "emails": [
+    "ana@example.com"
+  ],
+  "zone": "Asia/Manila",
+  "enabled": true,
+  "created_at": "2026-12-26T01:30:00Z",
+  "created_by": "ana",
+  "updated_at": "2026-12-26T02:10:00Z",
+  "updated_by": "ben",
+  "checked_at": "2026-12-26T05:59:12Z",
+  "last_email_at": "2026-12-26T04:12:12Z",
+  "open": 1
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 409 | There are 100 |
+
+### Get an alert rule
+
+`GET /api/v1/alert-rules/{id}`
+
+**Needs:** Viewer.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 4,
+  "name": "Weak batteries in the east",
+  "watch": "metric",
+  "settings": {
+    "metric": "battery_mv",
+    "kind": "gauge",
+    "below": 3300,
+    "minutes": 60,
+    "cohort": "east"
+  },
+  "emails": [
+    "ana@example.com"
+  ],
+  "zone": "Asia/Manila",
+  "enabled": true,
+  "created_at": "2026-12-26T01:30:00Z",
+  "created_by": "ana",
+  "updated_at": "2026-12-26T02:10:00Z",
+  "updated_by": "ben",
+  "checked_at": "2026-12-26T05:59:12Z",
+  "last_email_at": "2026-12-26T04:12:12Z",
+  "open": 1
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Replace an alert rule
+
+`PUT /api/v1/alert-rules/{id}`
+
+Send all of it. What it had found counts for nothing: what's still wrong is found again.
+
+**Needs:** Operator.
+
+**Send:** `watch`, `settings`, and if you like `name`, `emails`, `zone`, `enabled`.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?project=acme-pumps" \
+  -d '{"name": "Weak batteries in the east", "watch": "metric", "settings": {"metric": "battery_mv", "kind": "gauge", "below": 3300, "minutes": 60, "cohort": "east"}, "emails": ["ana@example.com"], "zone": "Asia/Manila"}'
+```
+
+<details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `name` | Named after what it watches if you leave it out. |
+| `watch` | One of `silent`, `metric`, `crashes`, `updates`. |
+| `settings.hours` | For `silent`: how long a device may go without a check-in. |
+| `settings.metric` | For `metric`: its name on devices. |
+| `settings.kind` | For `metric`, `gauge` by default. A counter counts what was added since the report before. One of `gauge`, `counter`. |
+| `settings.below` | For `metric`: a value under this counts, in the unit that devices send. |
+| `settings.above` | For `metric`: a value over this counts. Give `below`, `above` or both. |
+| `settings.minutes` | For `metric`: how long it has to last before anyone hears of it. |
+| `settings.new_issues` | For `crashes`: each new issue, and one that comes back after it was archived. |
+| `settings.per_hour` | For `crashes`: more crashes than this in an hour. |
+| `settings.failed` | For `updates`: each device that an update fails on. |
+| `settings.paused` | For `updates`: a rollout that pauses itself. |
+| `settings.cohort` | Only devices in this cohort, or with "" those in none. |
+| `emails` | Who hears of it. Without any, it only shows in the web app and here. |
+| `zone` | The time zone for the times in its emails, UTC by default. |
+| `enabled` | Whether it's checked. `true` by default. |
+
+</details>
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "id": 4,
+  "name": "Weak batteries in the east",
+  "watch": "metric",
+  "settings": {
+    "metric": "battery_mv",
+    "kind": "gauge",
+    "below": 3300,
+    "minutes": 60,
+    "cohort": "east"
+  },
+  "emails": [
+    "ana@example.com"
+  ],
+  "zone": "Asia/Manila",
+  "enabled": true,
+  "created_at": "2026-12-26T01:30:00Z",
+  "created_by": "ana",
+  "updated_at": "2026-12-26T02:10:00Z",
+  "updated_by": "ben",
+  "checked_at": "2026-12-26T05:59:12Z",
+  "last_email_at": "2026-12-26T04:12:12Z",
+  "open": 1
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### Delete an alert rule
+
+`DELETE /api/v1/alert-rules/{id}`
+
+What it found goes with it.
+
+**Needs:** Operator.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?project=acme-pumps"
+```
+
+The answer is 204, with no body.
+
+| Status | When |
+|---|---|
+| 404 | Not found |
+
+### List alerts
+
+`GET /api/v1/alerts`
+
+What the rules found, the newest first.
+
+**Needs:** Viewer.
+
+| Parameter | Meaning |
+|---|---|
+| `state` | `open` for what's wrong now, or `over` for the rest. |
+| `rule` | Only from this rule, by its `id`. |
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alerts?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "alerts": [
+    {
+      "id": 211,
+      "rule_id": 4,
+      "rule_name": "Weak batteries in the east",
+      "kind": "device",
+      "subject": "dev-0123456789abcdef0123456789abcdef",
+      "name": "Pump 12",
+      "detail": "3250",
+      "event": false,
+      "started_at": "2026-12-26T03:11:40Z",
+      "ended_at": null,
+      "told_at": "2026-12-26T04:12:12Z"
+    }
+  ]
+}
+```
+
+</details>
+
 ## Monitoring and audit
 <!-- icon: lucide/activity -->
 <!-- summary: Firmware versions, the audit log, and the server's own measurements. -->
@@ -2782,6 +3368,15 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices/ta
 ```
 
 <details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `ids` | Up to 1,000 of the list's |
+
+</details>
+
+<details>
 <summary>The answer, 200</summary>
 
 ```json
@@ -2808,6 +3403,15 @@ They stay out, such as one that was revoked after the backup.
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices/refuse" \
   -d '{"ids": ["dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"]}'
 ```
+
+<details>
+<summary>What each field means</summary>
+
+| Field | Meaning |
+|---|---|
+| `ids` | Up to 1,000 of the list's |
+
+</details>
 
 <details>
 <summary>The answer, 200</summary>

@@ -74,7 +74,7 @@ the ones you mean.
 
 ## Start a rollout
 
-1. On **Updates**, choose **Start a rollout**, then the release.
+1. On **Updates**, choose **Roll out** beside the release that you uploaded. For an older one, choose **Start a rollout**, then the release.
 2. Enter a **cohort**, or leave it empty for every device.
 3. Enter a **percentage**, or leave it at 100.
 4. Leave **End earlier rollouts to the same devices** ticked, so the devices are offered only this release, then choose **Start rollout**.

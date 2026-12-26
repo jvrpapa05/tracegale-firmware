@@ -57,7 +57,7 @@ A log record, a check-in, a crash or an audit event opens beside its list, which
 
 | To | Do this |
 |---|---|
-| Keep the record, or attach it to a bug report | **JSON** |
+| See or copy exactly what a device sent, in a check-in, a metric report or a log record | **JSON**, at the bottom |
 | Get an address to send to someone | **Open as a page** |
 | Go back to the list | **Close**, or press `Esc` |
 
