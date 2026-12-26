@@ -13,7 +13,7 @@ Run `tracegale status` on the device, and look up its `last error`:
 | 2 | Name not found | The server's name, and the application's DNS |
 | 3 | No connection | The network, any firewall, and the port: 8443 for HTTPS, 8883 for MQTT |
 | 4 | TLS failed | The device must use a name in `TRACEGALE_SERVER_NAMES`, and credentials from this server |
-| 9 | The server refused it | Detail 11: the device was revoked or deleted, or its serial number is blocked |
+| 9 | The server refused it | Detail 11: the device was revoked or deleted, or its serial number is blocked. After a restore: it was added since the backup, so take it back under **Server**, **Unknown devices** |
 | 11 | Storage failed | The application's settings storage. On the nRF91 series, the device's log says whether the modem couldn't go offline or refused |
 | 12 | Credentials refused | A piece is missing or doubled, or the key is another device's. Paste all the commands again |
 | 13 | The MQTT broker refused it | Detail 5: the certificate isn't from this server |

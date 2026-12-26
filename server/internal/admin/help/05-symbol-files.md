@@ -51,9 +51,11 @@ curl --cacert server-ca.pem -H "Authorization: Bearer $TRACEGALE_TOKEN" \
 
 ## Delete old ones
 
-Symbol files take space, often several megabytes each. When no device runs a build any more, choose **Delete** next to its file.
-The page that asks first says how many crashes came from that build. Crashes already decoded keep their backtraces; a crash
-from that build that arrives later waits until the file is uploaded again. Keep the files of release builds as long as any
-device runs them.
+Symbol files take space, often several megabytes each. **Devices** says how many run each build.
+
+- **Delete … unused** removes those that no device runs, once they're over 30 days old. It's there when there are any.
+- **Delete** next to a file removes that one, whatever runs it.
+
+Crashes already decoded keep their backtraces. One of a deleted build that arrives later waits until the file is uploaded again.
 
 Next: [Read crashes and issues](06-crashes.md).

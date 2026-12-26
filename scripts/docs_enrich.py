@@ -118,6 +118,8 @@ class Page:
                 j = i + 1
                 while line.startswith("|") and j < len(lines) and lines[j].startswith("|"):
                     j += 1
+                if line.startswith("|") and (j < i + 2 or not re.match(r"^\|[\s:|-]+$", lines[i + 1])):
+                    self.fail(f"a row is cut off from its table: {line[:60]!r}")
                 out.append(("heading" if line.startswith("#") else "table", lines[i:j], None))
                 i = j
             else:

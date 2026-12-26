@@ -452,6 +452,15 @@ Tracegale uses whatever carries the application's sockets, with no code for any 
 
 A link can come up slowly: see [When the network comes and goes](#when-the-network-comes-and-goes).
 
+### IPv6
+
+Many cellular networks have nothing else. Set `CONFIG_NET_IPV6=y` in your application, and give the server's name an IPv6 address (an `AAAA` record). Where your operator
+translates (NAT64), a server with IPv4 alone works too. The server needs no setting: Docker listens on the machine's IPv6 addresses as well.
+
+With both `CONFIG_NET_IPV4` and `CONFIG_NET_IPV6`, the device tries each address of the server until one works. One that doesn't costs it the connection's
+timeout, 3 seconds by default, at every check-in. So build with only the kind that your network has, if you know it.
+[Tested](../reports/2026-12-26-ipv6.md) over HTTPS and MQTT, updates included.
+
 ### Cellular
 
 Zephyr's modem driver finds the network again after a lost signal, and dials again after a dropped call.
@@ -789,6 +798,8 @@ An update of 285 KB got through to every board we had crash like this:
 | LTE-M | 15 s | 1.9 min |
 | 2G | 30 s | 5.8 min |
 | NB-IoT | 45 s | 18.8 min |
+
+When a whole fleet crashes, the server has the devices take turns, so that each one's download gets to its end: [Updates for a large fleet](../server/scale.md#updates).
 
 **Help it in your application.** A device that crashes before it's connected can't be reached at all. So from the third crash in a row, start
 only what the network needs:

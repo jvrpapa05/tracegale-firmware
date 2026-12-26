@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.32 |
+| **Matches release** | Tracegale 1.0.0-rc.33 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -291,8 +291,8 @@ S to D. The reply that a request was accepted.
 | 0 | `pending` | uint | Optional | Flags for the device. Absent means 0 |
 
 `pending` bit 0 (value 1) means an update may be waiting for the device. A server SHOULD set it in its reply to `HELLO`
-when a rollout includes the device and it hasn't finished. Other bits are reserved: a server MUST send them as 0, and a
-device MUST ignore them.
+when a rollout includes the device and it hasn't finished. While it has more to do than it can, it MAY wait with that until
+a later check-in. Other bits are reserved: a server MUST send them as 0, and a device MUST ignore them.
 
 <!-- example: ack, an update is waiting -->
 <div class="example" style="break-inside:avoid;margin-top:12px">
@@ -892,6 +892,9 @@ complete. Tracegale's firmware puts a crash counter in every coredump for this r
 **Progress.** `chunk_max` MUST be at least 64, and a server MUST take every chunk it accepts whole. A device MAY give an upload up
 after more chunks than that needs, so that a server can't keep it sending without end.
 
+**Uploads that were given up.** A server MAY discard an unfinished upload, those without a chunk for longest first. A device that
+still wants it hears `unknown_transfer`, and starts it again.
+
 **A bad hash.** If the whole upload's SHA-256 doesn't match, the server replies `hash_mismatch` and discards the upload.
 
 ### 5.3 Firmware update
@@ -1357,6 +1360,8 @@ Tracegale release changed in the protocol, and each revision of this document.
   waiting for the broker's answers (§10.3). Tracegale's firmware does, and it now waits as long as an `ERROR` asks (§9.3).
 - **Tracegale 1.0.0-rc.32, 26 December 2026.** No change to messages. §5.1 now advises a device that keeps crashing to ask for its
   update before it sends metrics and log records.
+- **Tracegale 1.0.0-rc.33, 26 December 2026.** No change to messages. A server that has more to do than it can may announce an update at a later
+  check-in (§4.3), and may discard uploads that were given up (§5.2). Tracegale's server does both.
 
 ### 14.2 Revisions of this document
 

@@ -1,0 +1,305 @@
+{
+ "image_bytes": {
+  "both": 288136,
+  "ipv6": 276671,
+  "ipv6-mqtt": 277239
+ },
+ "networks": {
+  "good Wi-Fi": {
+   "cable": {
+    "delay": 0.003,
+    "jitter": 0.002,
+    "loss": 0.001
+   }
+  },
+  "weak Wi-Fi": {
+   "cable": {
+    "delay": 0.01,
+    "jitter": 0.01,
+    "loss": 0.03
+   }
+  },
+  "LTE-M": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   }
+  },
+  "LTE-M over MQTT": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "mqtt"
+  },
+  "2G": {
+   "cable": {
+    "delay": 0.25,
+    "jitter": 0.1,
+    "loss": 0.03,
+    "rate": 60000
+   }
+  },
+  "NB-IoT": {
+   "cable": {
+    "delay": 0.8,
+    "jitter": 0.3,
+    "loss": 0.02,
+    "rate": 30000
+   }
+  },
+  "2G, patient TCP": {
+   "cable": {
+    "delay": 0.25,
+    "jitter": 0.1,
+    "loss": 0.03,
+    "rate": 60000
+   },
+   "firmware": "patient"
+  },
+  "NB-IoT, patient TCP": {
+   "cable": {
+    "delay": 0.8,
+    "jitter": 0.3,
+    "loss": 0.02,
+    "rate": 30000
+   },
+   "firmware": "patient"
+  },
+  "one frame in ten lost": {
+   "cable": {
+    "delay": 0.03,
+    "jitter": 0.02,
+    "loss": 0.1
+   }
+  },
+  "reordered, repeated, damaged": {
+   "cable": {
+    "delay": 0.03,
+    "jitter": 0.02,
+    "reorder": 0.05,
+    "repeat": 0.05,
+    "damage": 0.01
+   }
+  },
+  "goes dead": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "trouble": [
+    [
+     0.1,
+     "cut",
+     20
+    ],
+    [
+     0.35,
+     "cut",
+     75
+    ],
+    [
+     0.7,
+     "cut",
+     5
+    ],
+    [
+     0.8,
+     "cut",
+     40
+    ]
+   ]
+  },
+  "goes dead, over MQTT": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "mqtt",
+   "trouble": [
+    [
+     0.1,
+     "cut",
+     20
+    ],
+    [
+     0.35,
+     "cut",
+     75
+    ],
+    [
+     0.7,
+     "cut",
+     5
+    ],
+    [
+     0.8,
+     "cut",
+     40
+    ]
+   ]
+  },
+  "another address": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "trouble": [
+    [
+     0.2,
+     "address",
+     0
+    ],
+    [
+     0.6,
+     "address",
+     0
+    ],
+    [
+     0.9,
+     "address",
+     0
+    ]
+   ]
+  },
+  "a cellular modem": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "modem"
+  },
+  "a modem in trouble": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000
+   },
+   "firmware": "modem",
+   "trouble": [
+    [
+     0.2,
+     "no_signal",
+     30
+    ],
+    [
+     0.5,
+     "drop_call",
+     0
+    ],
+    [
+     0.7,
+     "hang",
+     30
+    ]
+   ]
+  },
+  "IPv6 only": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000,
+    "router": "ipv4=off,ipv6=on,ipv6-prefix=fd5a:7a6c:1::,ipv6-host=fd5a:7a6c:1::2"
+   },
+   "firmware": "ipv6"
+  },
+  "IPv6 only, over MQTT": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000,
+    "router": "ipv4=off,ipv6=on,ipv6-prefix=fd5a:7a6c:1::,ipv6-host=fd5a:7a6c:1::2"
+   },
+   "firmware": "ipv6-mqtt"
+  },
+  "both, of which IPv6 works": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000,
+    "router": "ipv4=off,ipv6=on,ipv6-prefix=fd5a:7a6c:1::,ipv6-host=fd5a:7a6c:1::2"
+   },
+   "firmware": "both"
+  },
+  "both, of which IPv4 works": {
+   "cable": {
+    "delay": 0.06,
+    "jitter": 0.03,
+    "loss": 0.01,
+    "rate": 300000,
+    "router": "ipv6=off"
+   },
+   "firmware": "both"
+  }
+ },
+ "results": {
+  "both, of which IPv4 works": {
+   "enrolled and checked in after": 4.0,
+   "crash arrived after": 2.1,
+   "updated after": 139.7,
+   "downloaded in": 68.8,
+   "log records": 57,
+   "frames": {
+    "frames": 2409,
+    "lost": 27,
+    "bytes": 580486,
+    "ip bytes": 545202
+   }
+  },
+  "IPv6 only": {
+   "enrolled and checked in after": 8.1,
+   "crash arrived after": 2.1,
+   "updated after": 153.6,
+   "downloaded in": 52.5,
+   "log records": 56,
+   "frames": {
+    "frames": 2301,
+    "lost": 27,
+    "bytes": 592825,
+    "ip bytes": 560611
+   }
+  },
+  "IPv6 only, over MQTT": {
+   "enrolled and checked in after": 4.0,
+   "crash arrived after": 2.1,
+   "updated after": 157.8,
+   "downloaded in": 58.7,
+   "log records": 57,
+   "frames": {
+    "frames": 3165,
+    "lost": 30,
+    "bytes": 652611,
+    "ip bytes": 608301
+   }
+  },
+  "both, of which IPv6 works": {
+   "enrolled and checked in after": 14.2,
+   "crash arrived after": 6.3,
+   "updated after": 153.6,
+   "downloaded in": 70.8,
+   "log records": 61,
+   "frames": {
+    "frames": 2443,
+    "lost": 28,
+    "bytes": 627342,
+    "ip bytes": 592776
+   }
+  }
+ }
+}

@@ -4,6 +4,38 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.33 (2026-12-26)
+
+What to do to move from rc.32: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Devices that were added after the last backup can come back after a restore.** The restored server doesn't know them, and refused them for good, though it made
+  their certificates. It now lists them under **Server**, **Unknown devices**, and an administrator takes them back, one by one or all at once. The API can too.
+- **A restore no longer brings a rollout back to life that you had ended since the backup.** All rollouts wait after a restore, and one button resumes the ones still
+  wanted. Old logins end too. [What was done after the backup](docs/server/README.md#what-was-done-after-the-backup).
+- Fixed: **a server that started with its clock hours ahead could refuse devices for hours after the clock was set right.** That happens with a hardware clock on
+  local time. What the server had signed meanwhile wasn't good yet: the MQTT broker refused every device, and HTTPS the ones just added. After a start in the year
+  2000, as with an empty battery, the broker refused everyone for a day.
+- Fixed: **a clock set far ahead by mistake deleted every old record** at the next hourly clean-up. Now nothing goes for a day, and the overview says why.
+- Fixed: **the server's own log grew without a limit,** by about 850 bytes for each check-in. With 100,000 devices, that's 2 GB a day. It no longer has a line for every
+  check-in, unless `TRACEGALE_LOG_LEVEL` is `debug`, and Docker keeps the newest 100 MB of each part's log. A line that comes thousands of times, as in an overload, is
+  written 20 times in 10 seconds, and then how many more there were.
+- **`backup.sh` looks after a folder:** `./backup.sh /var/backups/tracegale` writes a new backup there, with a copy of `.env`, and removes those older than 30 days. The
+  newest seven always stay. [Back up](docs/server/README.md#each-backup).
+- **Tested on networks with IPv6 only,** as many cellular ones are, over HTTPS and MQTT, updates included. The firmware needed no change. [IPv6](docs/firmware/README.md#ipv6), and
+  [the report](docs/reports/2026-12-26-ipv6.md).
+- Fixed: **a large fleet that keeps crashing hardly got the update that mends it.** All of it downloaded at once, and hardly any download came to its end between two crashes. Of
+  10,000 devices that crashed every 30 seconds, it had reached 73 over HTTPS and none over MQTT after 12 minutes. Now such devices take turns while
+  there's too much to do, and all have it after 2.1 minutes over HTTPS and 10.0 over MQTT. [The report](docs/reports/2026-12-26-a-fleet-updates.md).
+- Fixed: **over MQTT, messages got lost while thousands of devices downloaded at once,** and each of those devices waited half a minute for nothing.
+- **Updates for many devices at once take less from the server.** 10,000 devices that start within 5 seconds are done after 2.1 minutes over HTTPS and
+  5.0 over MQTT, where it was 4.3 and 7.5.
+- **The Server page says how busy the MQTT broker is,** and so does `tracegale_mqtt_broker_busy_ratio` for Prometheus.
+- Fixed: **a device that was cut off in four crash reports couldn't send another for up to a week.** The oldest unfinished one makes room now.
+- Fixed: **a version whose devices had all been silent for a day had no line on the overview.**
+- Fixed: **a rollout's bar never looked finished,** and could hide its failures when they were few among many.
+- **Symbol files show how many devices run their build,** and one button deletes those that no device runs, once they're over 30 days old. The API has it too. They could only
+  go one by one, and nothing said which ones were still needed.
+
 ## 1.0.0-rc.32 (2026-12-26)
 
 What to do to move from rc.31: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

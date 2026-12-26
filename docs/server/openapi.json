@@ -2086,7 +2086,8 @@
            "failed": 0,
            "state": "running",
            "pause_after_failures": 5,
-           "failure_paused_at": null
+           "failure_paused_at": null,
+           "restore_paused_at": null
           }
          ]
         }
@@ -2231,7 +2232,8 @@
            "failed": 0,
            "state": "running",
            "pause_after_failures": 5,
-           "failure_paused_at": null
+           "failure_paused_at": null,
+           "restore_paused_at": null
           }
          ],
          "next": "live.5"
@@ -2337,7 +2339,8 @@
           "failed": 0,
           "state": "running",
           "pause_after_failures": 5,
-          "failure_paused_at": null
+          "failure_paused_at": null,
+          "restore_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2475,7 +2478,8 @@
           "failed": 0,
           "state": "running",
           "pause_after_failures": 5,
-          "failure_paused_at": null
+          "failure_paused_at": null,
+          "restore_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96,
@@ -2668,7 +2672,8 @@
           "failed": 0,
           "state": "running",
           "pause_after_failures": 5,
-          "failure_paused_at": null
+          "failure_paused_at": null,
+          "restore_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2761,7 +2766,8 @@
           "failed": 0,
           "state": "paused",
           "pause_after_failures": 5,
-          "failure_paused_at": null
+          "failure_paused_at": null,
+          "restore_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2854,7 +2860,8 @@
           "failed": 0,
           "state": "running",
           "pause_after_failures": 5,
-          "failure_paused_at": null
+          "failure_paused_at": null,
+          "restore_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -2948,7 +2955,8 @@
           "failed": 0,
           "state": "ended",
           "pause_after_failures": 5,
-          "failure_paused_at": null
+          "failure_paused_at": null,
+          "restore_paused_at": null
          },
          "devices_reached": 10,
          "devices_matching": 96
@@ -3938,7 +3946,8 @@
            "name": "zephyr.elf",
            "size": 3145728,
            "machine": "EM_ARM",
-           "uploaded_at": "2026-12-17T01:30:00Z"
+           "uploaded_at": "2026-12-17T01:30:00Z",
+           "devices": 128
           }
          ],
          "next": "1797471000000000.5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819"
@@ -4007,7 +4016,8 @@
           "name": "zephyr.elf",
           "size": 3145728,
           "machine": "EM_ARM",
-          "uploaded_at": "2026-12-17T01:30:00Z"
+          "uploaded_at": "2026-12-17T01:30:00Z",
+          "devices": 128
          },
          "crashes_requeued": 2
         }
@@ -4048,6 +4058,50 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/symbols/delete-unused": {
+   "post": {
+    "tags": [
+     "Crashes"
+    ],
+    "summary": "Delete unused symbol files",
+    "operationId": "deleteUnusedSymbolFiles",
+    "x-role": "operator",
+    "description": "Those of builds that no device ran at its last check-in, uploaded over 30 days ago. Crashes already decoded keep their backtraces.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "deleted": {
+           "type": "integer"
+          },
+          "bytes": {
+           "type": "integer",
+           "description": "Their size together"
+          }
+         }
+        },
+        "example": {
+         "deleted": 41,
+         "bytes": 512360448
         }
        }
       }
@@ -5146,6 +5200,258 @@
      }
     }
    }
+  },
+  "/api/v1/server/unknown-devices": {
+   "get": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "List unknown devices",
+    "operationId": "listUnknownDevices",
+    "x-role": "server",
+    "description": "Devices and enrollment keys whose certificates are from this server, which has no record of them. After a restore, they're the ones added since the backup. The last to ask comes first. There's no `next` on the last page.",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 to 500. 200 by default"
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The `next` of the answer before, for the page after it"
+     },
+     {
+      "name": "refused",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "`true` for the ones that were refused, instead of the ones that wait"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "unknown_devices": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "kind": {
+              "type": "string",
+              "description": "`device` or `enrollment key`"
+             },
+             "first_seen_at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "last_seen_at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "hardware": {
+              "type": "string"
+             },
+             "fw_version": {
+              "type": "string"
+             },
+             "refused_at": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+             },
+             "refused_by": {
+              "type": "string"
+             }
+            }
+           }
+          },
+          "next": {
+           "type": "string"
+          }
+         }
+        },
+        "example": {
+         "unknown_devices": [
+          {
+           "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+           "first_seen_at": "2026-12-17T01:30:00Z",
+           "last_seen_at": "2026-12-17T02:30:00Z",
+           "hardware": "nrf52840dk/nrf52840",
+           "fw_version": "1.4.0",
+           "refused_at": null,
+           "refused_by": "",
+           "kind": "device"
+          }
+         ],
+         "next": "200"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/server/unknown-devices/take-back": {
+   "post": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "Take unknown devices back",
+    "operationId": "takeUnknownDevicesBack",
+    "x-role": "server",
+    "description": "They join the project, named after their IDs, and come at their next try, which can take an hour. An enrollment key has each new device wait for approval. Also undoes a refusal.",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Up to 1,000 of the list's"
+         }
+        },
+        "required": [
+         "ids"
+        ]
+       },
+       "example": {
+        "ids": [
+         "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ids": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Those it changed"
+          }
+         }
+        },
+        "example": {
+         "ids": [
+          "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/server/unknown-devices/refuse": {
+   "post": {
+    "tags": [
+     "Monitoring and audit"
+    ],
+    "summary": "Refuse unknown devices",
+    "operationId": "refuseUnknownDevices",
+    "x-role": "server",
+    "description": "They stay out, such as one that was revoked after the backup.",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Up to 1,000 of the list's"
+         }
+        },
+        "required": [
+         "ids"
+        ]
+       },
+       "example": {
+        "ids": [
+         "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ids": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Those it changed"
+          }
+         }
+        },
+        "example": {
+         "ids": [
+          "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -5838,6 +6144,14 @@
       ],
       "format": "date-time",
       "description": "When it paused itself because devices failed. Null unless it is paused for that reason."
+     },
+     "restore_paused_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When a restore of the server paused it. Null otherwise"
      }
     },
     "example": {
@@ -5862,7 +6176,8 @@
      "on_version": 12,
      "complete": true,
      "pause_after_failures": 5,
-     "failure_paused_at": null
+     "failure_paused_at": null,
+     "restore_paused_at": null
     },
     "required": [
      "id",
@@ -6243,6 +6558,10 @@
        ""
       ],
       "description": "How it came in: `web` in the web app, `api` with an account's API token, `ci` with a deploy token, whose name is then the uploader's. Empty for an upload from before the server recorded it."
+     },
+     "devices": {
+      "type": "integer",
+      "description": "How many devices ran the build at their last check-in"
      }
     },
     "example": {
@@ -6252,7 +6571,8 @@
      "machine": "EM_ARM",
      "uploaded_at": "2026-12-17T01:30:00Z",
      "uploaded_by": "Firmware CI",
-     "via": "ci"
+     "via": "ci",
+     "devices": 128
     },
     "required": [
      "build_id",

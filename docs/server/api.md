@@ -1093,7 +1093,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acm
       "failed": 0,
       "state": "running",
       "pause_after_failures": 5,
-      "failure_paused_at": null
+      "failure_paused_at": null,
+      "restore_paused_at": null
     }
   ]
 }
@@ -1164,7 +1165,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
       "failed": 0,
       "state": "running",
       "pause_after_failures": 5,
-      "failure_paused_at": null
+      "failure_paused_at": null,
+      "restore_paused_at": null
     }
   ],
   "next": "live.5"
@@ -1210,7 +1212,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
     "failed": 0,
     "state": "running",
     "pause_after_failures": 5,
-    "failure_paused_at": null
+    "failure_paused_at": null,
+    "restore_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1264,7 +1267,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>?project=acm
     "failed": 0,
     "state": "running",
     "pause_after_failures": 5,
-    "failure_paused_at": null
+    "failure_paused_at": null,
+    "restore_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96,
@@ -1368,7 +1372,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/percent?pro
     "failed": 0,
     "state": "running",
     "pause_after_failures": 5,
-    "failure_paused_at": null
+    "failure_paused_at": null,
+    "restore_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1414,7 +1419,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/pau
     "failed": 0,
     "state": "paused",
     "pause_after_failures": 5,
-    "failure_paused_at": null
+    "failure_paused_at": null,
+    "restore_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1460,7 +1466,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/res
     "failed": 0,
     "state": "running",
     "pause_after_failures": 5,
-    "failure_paused_at": null
+    "failure_paused_at": null,
+    "restore_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1508,7 +1515,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/abo
     "failed": 0,
     "state": "ended",
     "pause_after_failures": 5,
-    "failure_paused_at": null
+    "failure_paused_at": null,
+    "restore_paused_at": null
   },
   "devices_reached": 10,
   "devices_matching": 96
@@ -1733,6 +1741,7 @@ The answer is 204, with no body.
 | `GET /api/v1/crashes/{id}/coredump` | [Download a coredump](#download-a-coredump) |
 | `GET /api/v1/symbols` | [List symbol files](#list-symbol-files) |
 | `POST /api/v1/symbols` | [Upload a symbol file](#upload-a-symbol-file) |
+| `POST /api/v1/symbols/delete-unused` | [Delete unused symbol files](#delete-unused-symbol-files) |
 | `DELETE /api/v1/symbols/{build}` | [Delete a symbol file](#delete-a-symbol-file) |
 
 ### List issues
@@ -2045,7 +2054,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?project=acme-pump
       "name": "zephyr.elf",
       "size": 3145728,
       "machine": "EM_ARM",
-      "uploaded_at": "2026-12-17T01:30:00Z"
+      "uploaded_at": "2026-12-17T01:30:00Z",
+      "devices": 128
     }
   ],
   "next": "1797471000000000.5f0c9d1e2a3b4c5d6e7f8091a2b3c4d5e6f70819"
@@ -2079,7 +2089,8 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?name=…&project=
     "name": "zephyr.elf",
     "size": 3145728,
     "machine": "EM_ARM",
-    "uploaded_at": "2026-12-17T01:30:00Z"
+    "uploaded_at": "2026-12-17T01:30:00Z",
+    "devices": 128
   },
   "crashes_requeued": 2
 }
@@ -2092,6 +2103,30 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?name=…&project=
 | 200 | It was there already: `already_uploaded` is true |
 | 409 | Another file has this build ID |
 | 413 | Larger than the server's limit |
+
+### Delete unused symbol files
+
+`POST /api/v1/symbols/delete-unused`
+
+Those of builds that no device ran at its last check-in, uploaded over 30 days ago. Crashes already decoded keep their backtraces.
+
+**Needs:** Operator.
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols/delete-unused?project=acme-pumps"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "deleted": 41,
+  "bytes": 512360448
+}
+```
+
+</details>
 
 ### Delete a symbol file
 
@@ -2562,6 +2597,9 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/reports/<id>
 | `GET /api/v1/audit` | [Read the audit log](#read-the-audit-log) |
 | `GET /api/v1/audit/{id}` | [Get an audit event](#get-an-audit-event) |
 | `GET /api/v1/server/metrics` | [Read the server's own measurements](#read-the-servers-own-measurements) |
+| `GET /api/v1/server/unknown-devices` | [List unknown devices](#list-unknown-devices) |
+| `POST /api/v1/server/unknown-devices/take-back` | [Take unknown devices back](#take-unknown-devices-back) |
+| `POST /api/v1/server/unknown-devices/refuse` | [Refuse unknown devices](#refuse-unknown-devices) |
 
 ### Count devices by firmware version
 
@@ -2686,3 +2724,100 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/metrics"
 ```
 
 The answer is 200, with the file.
+
+### List unknown devices
+
+`GET /api/v1/server/unknown-devices`
+
+Devices and enrollment keys whose certificates are from this server, which has no record of them. After a restore, they're the ones added since the backup. The last to ask comes first. There's no `next` on the last page.
+
+**Needs:** Server administrator.
+
+| Parameter | Meaning |
+|---|---|
+| `limit` | 1 to 500. 200 by default |
+| `before` | The `next` of the answer before, for the page after it |
+| `refused` | `true` for the ones that were refused, instead of the ones that wait |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices"
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "unknown_devices": [
+    {
+      "id": "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718",
+      "first_seen_at": "2026-12-17T01:30:00Z",
+      "last_seen_at": "2026-12-17T02:30:00Z",
+      "hardware": "nrf52840dk/nrf52840",
+      "fw_version": "1.4.0",
+      "refused_at": null,
+      "refused_by": "",
+      "kind": "device"
+    }
+  ],
+  "next": "200"
+}
+```
+
+</details>
+
+### Take unknown devices back
+
+`POST /api/v1/server/unknown-devices/take-back`
+
+They join the project, named after their IDs, and come at their next try, which can take an hour. An enrollment key has each new device wait for approval. Also undoes a refusal.
+
+**Needs:** Server administrator.
+
+**Send:** `ids`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices/take-back?project=acme-pumps" \
+  -d '{"ids": ["dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"]}'
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "ids": [
+    "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+  ]
+}
+```
+
+</details>
+
+### Refuse unknown devices
+
+`POST /api/v1/server/unknown-devices/refuse`
+
+They stay out, such as one that was revoked after the backup.
+
+**Needs:** Server administrator.
+
+**Send:** `ids`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices/refuse" \
+  -d '{"ids": ["dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"]}'
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "ids": [
+    "dev-3f9a1c5e7b2d4860a1b2c3d4e5f60718"
+  ]
+}
+```
+
+</details>

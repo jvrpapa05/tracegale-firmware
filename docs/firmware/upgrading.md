@@ -44,6 +44,16 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.32 to 1.0.0-rc.33
+
+Only the server changed. The database moves to version 24, so going back to rc.32 afterwards needs the backup that the upgrade makes.
+
+**If the Server page lists unknown devices and you never restored a backup,** they were deleted before this version, and still ask. Refuse them there.
+
+**If a crontab line backs up your server,** see whether anything removes the old files. `backup.sh <folder>` now does: [Each backup](../server/README.md#each-backup).
+
+**If something of yours reads the server's log for check-ins,** set `TRACEGALE_LOG_LEVEL=debug` in `server/.env`. The web app and the API have them too.
+
 ## From 1.0.0-rc.31 to 1.0.0-rc.32
 
 **Firmware**

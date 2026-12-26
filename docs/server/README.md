@@ -231,8 +231,8 @@ The broker is Eclipse Mosquitto, in a container of its own:
 | **Topics** | A device can publish only to `tg/v1/<identity>/up`, and read only `tg/v1/<identity>/down` |
 | **Storage** | None: no retained messages or sessions |
 | **The server's side** | A Unix socket that only the two share. If the broker is down, the server keeps trying, and HTTPS isn't affected |
-
 | **Revoked devices** | Refused at the handshake. The server writes a revocation list for the broker within about 15 seconds, and pushes the device off if it's connected |
+| **A large fleet** | The broker does all its work on one processor thread, and the **Server** page shows how busy that is. A fleet that large does better on HTTPS, which uses them all: [How far one server goes](scale.md) |
 
 ## Revoke a device
 <!-- icon: lucide/ban -->
@@ -298,6 +298,7 @@ The server finds the right file by its build ID. The same file again does nothin
 | `POST /api/v1/symbols?name=<name>` | Upload an ELF file as the body |
 | `GET /api/v1/symbols` | List symbol files |
 | `DELETE /api/v1/symbols/<build ID>` | Delete one, for a build no device runs any more; decoded crashes keep their backtraces |
+| `POST /api/v1/symbols/delete-unused` | Delete those over 30 days old whose build no device runs |
 | `GET /api/v1/issues`, `GET /api/v1/issues/<id>` | Issues, and one issue with its crashes |
 | `GET /api/v1/crashes`, `?undecoded=true` | Recent crashes, or only those not decoded |
 | `GET /api/v1/crashes/<id>`, `.../coredump` | One crash, or its raw coredump |
@@ -496,6 +497,10 @@ Put them in `server/.env`, then run `docker compose up -d`.
 | `TRACEGALE_IMAGE_MAX_MB` | `16` | Largest firmware image accepted, from 1 to 1024 |
 | `TRACEGALE_IMAGE_QUOTA_MB` | `2048` | Most space all of a project's firmware images may take together, in the database. An upload past it is refused; delete old releases |
 | `TRACEGALE_IMAGE_CACHE_MB` | `256` | Memory for firmware images that devices are downloading. At least `TRACEGALE_IMAGE_MAX_MB` |
+| `TRACEGALE_LOG_LEVEL` | `info` | What the server's own log says. The same line comes at most 20 times in 10 seconds, and then `left_out` says how many more there were. `debug` leaves nothing out, and adds a line for every check-in, report of metrics and batch of logs, which is about 850 bytes a check-in |
+
+Of each part's own log, which `docker compose logs` shows, the newest 100 MB are kept. To send them elsewhere, give the services another `logging` in a
+`compose.override.yaml`.
 
 ### Backups
 
@@ -652,22 +657,25 @@ docker compose run --rm backup backup-key > tracegale-backup.key
 ### Each backup
 
 ```sh
-./backup.sh > tracegale-$(date -u +%Y%m%dT%H%M%SZ).tgbackup
+./backup.sh /var/backups/tracegale
 ```
+
+It writes a new file there, with a copy of `.env` beside it, and then removes those older than 30 days. The newest seven always stay. For another number of days,
+name it last: `./backup.sh /var/backups/tracegale 90`.
 
 Daily is a sensible start, with a crontab line on the server:
 
 ```text
-15 3 * * * cd /opt/tracegale/server && ./backup.sh > /var/backups/tracegale/tracegale-$(date -u +\%Y\%m\%dT\%H\%M\%SZ).tgbackup
+15 3 * * * /opt/tracegale/server/backup.sh /var/backups/tracegale
 ```
 
 - [ ] Copy each file off the host
-- [ ] Keep a copy of `.env`, and note the version you run. A backup has neither
+- [ ] Back up right after adding many devices, such as a production run. A restore refuses the ones it doesn't know, until you take them back
 
 <details>
 <summary>What's inside a backup?</summary>
 
-A tar file. `MANIFEST.json` says when it was made and the database's version. The two `.age` parts are the database (`pg_dump`'s custom
+A tar file. `MANIFEST.json` says when it was made, by which version of Tracegale, and the database's version. The two `.age` parts are the database (`pg_dump`'s custom
 format) and the volumes, encrypted as they're produced, so nothing plain reaches a disk. The age tool opens them too:
 
 ```sh
@@ -680,7 +688,7 @@ age -d -i tracegale-backup.key database.dump.age > database.dump
 <!-- icon: lucide/archive-restore -->
 <!-- summary: Bring a server back on a new host, and have its devices carry on. -->
 
-1. Check out the same version or a later one on the new host, with your `.env`. Don't start it.
+1. On the new host, check out the same version or a later one, or unpack the bundle of its release. Put your `.env` in it, and don't start it.
 2. If the host has another name, set `TRACEGALE_SERVER_NAMES`. Point the old name at the new host too, because devices still use it.
 3. Restore:
 
@@ -689,13 +697,37 @@ age -d -i tracegale-backup.key database.dump.age > database.dump
 ```
 
 It brings back the keys, the symbol files and the database, then starts everything. A backup from an older version is upgraded, and one
-from a newer version is refused.
+from a newer version is refused. Everyone has to log in again.
+
+### What was done after the backup
+
+It's lost with the old server. `restore.sh` says so at its end, and holds back what could do harm:
+
+| Since the backup | After the restore | What to do |
+|---|---|---|
+| Devices or enrollment keys were added | They're refused. They show under **Server**, **Unknown devices**, as they ask, which can take an hour | Take them back there, but not one that you had revoked since |
+| Rollouts were ended | All rollouts are paused | Under **Updates**, end those again, and resume the rest |
+| Devices, keys, tokens or accounts were revoked | They work again | Revoke them again |
+| Names, cohorts, roles or passwords were changed | The old ones are back | Change them again. A cohort decides which updates a device gets, so look at those before you resume a rollout |
+| Accounts, projects, releases or symbol files were added | They're missing | Add them again, or run your CI again |
+| Crashes, logs and metrics arrived | They're missing | Nothing. Devices send the next ones as always |
 
 <details>
 <summary>It stopped part way, or refuses to run?</summary>
 
 It refuses an install that has already run, so that it can never replace a working CA. If a restore stopped part way, run
 `docker compose down -v` **on the new host only**, and start again.
+
+</details>
+
+<details>
+<summary>I brought back a snapshot of the whole machine instead</summary>
+
+The same is lost, and the server doesn't know it. Tell it, with the time of the snapshot, and it pauses the rollouts and ends all sessions:
+
+```sh
+docker compose exec server /tracegale after-restore 2026-12-17T03:15:00Z
+```
 
 </details>
 
@@ -732,6 +764,7 @@ scrape_configs:
 | `tracegale_disk_free_bytes` | Free space on the disk with the symbol files, usually the database's too |
 | `tracegale_retention_last_success_timestamp_seconds{step}`, `tracegale_retention_failures_total{step}` | Each hourly clean-up |
 | `tracegale_mqtt_bridge_connected` | 1 while the server is connected to the MQTT broker |
+| `tracegale_mqtt_broker_busy_ratio` | How much of its time the broker's one thread has something to do, from 0 to 1 |
 | `tracegale_last_backup_timestamp_seconds` | When the backup tool last finished a backup; missing until the first |
 
 ### Alerts worth having
@@ -743,15 +776,16 @@ scrape_configs:
 - [ ] The last backup is over a day old: `time() - tracegale_last_backup_timestamp_seconds > 93600`
 - [ ] A retention step hasn't succeeded for a day
 - [ ] The MQTT bridge is at 0 for more than a few minutes
+- [ ] The MQTT broker is over 0.9 busy for more than an hour. A fleet that large does better on HTTPS
 - [ ] From outside, the device port doesn't answer
 
 The **Overview** also shows server administrators settings to fix: a name only this machine has, no backups, a proxy setting that trusts
 too much, or a nearly full disk. The log says them at each start.
 
-Without Prometheus, server administrators see the essentials on the **Server** page: disk, memory, CPU, the messages being
+Without Prometheus, server administrators see the essentials on the **Server** page: disk, memory, CPU, the MQTT broker, the messages being
 answered, the last backup, the database's size, and devices online in every project. What needs someone is also under **Needs
 you** on the **Overview**: a disk 80% full, first in the list from 90% or under 2 GB free; a backup over 26 hours old, first
-from 50 hours or when there's none; memory or CPU over 85%.
+from 50 hours or when there's none; memory or CPU over 85%; the MQTT broker from 90%.
 
 ## On a bad day
 <!-- icon: lucide/cloud-lightning -->
@@ -765,10 +799,13 @@ is on the disk.
 | **The machine loses power** | Docker starts every part again when the machine is back. Devices try again by themselves |
 | **One part dies** | Docker starts it again. Devices that were waiting on it try again |
 | **The disk is full** | Devices are told to come back later, and keep what they have. Pages say that the database isn't answering. Make room, and it goes on by itself within a minute |
+| **The clock is wrong** | Once it's right again, every device is answered within half a minute. While it's more than a week off, nothing is deleted for its age for a day, and the overview says so |
+| **The whole fleet comes at once** | When there are too many, devices are told to come back in half a minute, and an update goes on where it was. Devices that keep crashing take turns with the update that mends them. [What one server takes](scale.md) |
 | **The disk returns wrong data** | The next backup fails, and the overview says that one is missing. Restore the last good one on another disk |
 
-The first three are tested before every release, with devices checking in all the while: every message that had been acknowledged is there afterwards, once.
-[The report](../reports/2026-12-25-bad-days.md).
+The first four are tested before every release, with devices checking in all the while: every message that had been acknowledged is there afterwards, once.
+Reports: [the first three](../reports/2026-12-25-bad-days.md), [the clock and the restore](../reports/2026-12-26-restores-and-clocks.md), and
+[the whole fleet](../reports/2026-12-26-a-fleet-updates.md).
 
 > [!NOTE]
 > **Was your server installed before 1.0.0-rc.31?** Then turn on the checksums that notice a failing disk, once. The server is away meanwhile: seconds for a small

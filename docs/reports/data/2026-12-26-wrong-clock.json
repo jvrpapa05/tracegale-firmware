@@ -1,0 +1,155 @@
+{
+ "now": [
+  {
+   "clock": "ahead",
+   "devices": 200,
+   "acknowledged": 1200,
+   "answered_after_s": 1.4
+  },
+  {
+   "clock": "leap",
+   "devices": 200,
+   "acknowledged": 3301,
+   "answered_after_s": 5.2
+  },
+  {
+   "clock": "dead",
+   "devices": 200,
+   "acknowledged": 2946,
+   "answered_after_s": 9.1
+  },
+  {
+   "clock": "start",
+   "devices": 200,
+   "acknowledged": 1800,
+   "answered_after_s": 1.3
+  }
+ ],
+ "1.0.0-rc.32": {
+  "ahead: while it's eight hours ahead": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "ahead: 30 s after it was set right": {
+   "answered": 0,
+   "met": {
+    "HTTPS: hello: HTTP 400": 100,
+    "MQTT: connect: TLS failed, bad certificate": 100
+   }
+  },
+  "ahead: when the right time is 6.8 hours later": {
+   "answered": 0,
+   "met": {
+    "HTTPS: hello: HTTP 400": 100,
+    "MQTT: connect: TLS failed, bad certificate": 100
+   }
+  },
+  "ahead: when the right time is 7.2 hours later": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "leap: before": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "leap: right after it leapt a year": {
+   "answered": 0,
+   "met": {
+    "HTTPS: hello: server_busy": 100,
+    "MQTT: connect: TLS failed, expired certificate": 63,
+    "MQTT: hello: server_busy": 37
+   }
+  },
+  "leap: rows left after the clean-ups": {
+   "device_events": 0,
+   "metric_reports": 0,
+   "log_records": 0
+  },
+  "leap: 5 s after it was set right": {
+   "answered": 0,
+   "met": {
+    "HTTPS: hello: server_busy": 100,
+    "MQTT: hello: server_busy": 100
+   }
+  },
+  "leap: 65 s after": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "dead: before": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "dead: 30 s after it was set right": {
+   "answered": 100,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: connect: TLS failed, expired certificate": 100
+   }
+  },
+  "dead: 2 minutes after": {
+   "answered": 100,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: connect: TLS failed, expired certificate": 100
+   }
+  },
+  "start: before": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "start: while it's eight hours ahead": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  },
+  "start: 30 s after it was set right": {
+   "answered": 100,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: connect: TLS failed, bad certificate": 100
+   }
+  },
+  "start: 90 s after": {
+   "answered": 100,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: connect: TLS failed, bad certificate": 100
+   }
+  },
+  "start: when the right time is 6.8 hours later": {
+   "answered": 100,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: connect: TLS failed, bad certificate": 100
+   }
+  },
+  "start: when the right time is 7.3 hours later": {
+   "answered": 200,
+   "met": {
+    "HTTPS: ok": 100,
+    "MQTT: ok": 100
+   }
+  }
+ }
+}

@@ -292,7 +292,8 @@ use much less data and time over TCP, at a cost in RAM: 1,024 bytes was measured
 whether an image runs, so a breached server can't get its own image booted (threat T1).
 
 **When a device asks:** only after a reply in the same connection had bit 0 of `pending` set. A device that's told nothing
-sends no `IMG_CHECK`, so a fleet with no rollout costs the server nothing.
+sends no `IMG_CHECK`, so a fleet with no rollout costs the server nothing. A server with too much to do may wait with it until a
+later check-in.
 
 **The image:** `kind` 0 is one MCUboot image, signed, exactly as it's written to the second slot. `sha256` and `total_len`
 describe those bytes. The first `IMG_DATA` must carry at least the image's 32-byte header, which a device examines before

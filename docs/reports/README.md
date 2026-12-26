@@ -14,6 +14,9 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-26 | [After a restore, and with a wrong clock](2026-12-26-restores-and-clocks.md) | A restored server takes back devices that its backup never knew; after a clock that was hours or years wrong, all 200 devices were answered within 10 seconds and nothing was lost, where a start eight hours ahead had shut out every device on MQTT for seven |
+| 2026-12-26 | [Ten thousand devices update at once, even while they crash](2026-12-26-a-fleet-updates.md) | 10,000 devices that started an update within 5 seconds had it after 2.1 minutes over HTTPS and 5.0 over MQTT; when all of them crashed every 30 seconds, after 2.1 and 10.0 |
+| 2026-12-26 | [Networks with IPv6 only](2026-12-26-ipv6.md) | A device enrolled, sent its crash and updated itself where there's nothing but IPv6, over HTTPS and MQTT; one with both kinds of address found the one that worked |
 | 2026-12-25 | [A bad build crashes every device, and the fix still gets through](2026-12-25-crash-loops.md) | Boards that crashed 10 to 90 seconds after every start all got the update that mends them; on NB-IoT it took 19 minutes, where 30% of it had come in 25 before |
 | 2026-12-25 | [Years of updates don't slow the pages down](2026-12-25-long-histories.md) | For 100,000 devices with a year of updates, the overview takes the database half a second, where it took 3 and more with every update; an issue that struck 100,000 times opens in under a tenth |
 | 2026-12-25 | [The server's bad days: power cuts, dying parts and a full disk](2026-12-25-bad-days.md) | Of 62,000 messages that the server had acknowledged, none was lost and none stored twice; it was back by itself in 1 to 23 seconds |

@@ -19,9 +19,10 @@ import time
 
 
 class Cable:
-    """Times are in seconds, shares from 0 to 1, and rate in bits a second, each way; 0 is no limit."""
+    """Times are in seconds, shares from 0 to 1, and rate in bits a second, each way; 0 is no limit. router has more settings for QEMU's built-in
+    router, such as "ipv4=off"."""
 
-    def __init__(self, delay=0.0, jitter=0.0, loss=0.0, reorder=0.0, repeat=0.0, damage=0.0, rate=0, queue=2.0, seed=1):
+    def __init__(self, delay=0.0, jitter=0.0, loss=0.0, reorder=0.0, repeat=0.0, damage=0.0, rate=0, queue=2.0, seed=1, router=""):
         self.delay, self.jitter, self.loss, self.reorder, self.repeat, self.damage = delay, jitter, loss, reorder, repeat, damage
         self.rate, self.queue = rate, queue
         self.random = random.Random(seed)
@@ -38,7 +39,7 @@ class Cable:
         self.sockets[2].close()
         self.sockets[3].close()
         self.qemu = shutil.which("qemu-system-arm")
-        self.router = None
+        self.router, self.router_settings = None, "," + router if router else ""
         self._start_router()
         self.running = True
         self.thread = threading.Thread(target=self._carry, daemon=True)
@@ -55,7 +56,7 @@ class Cable:
 
     def _start_router(self):
         self.router = subprocess.Popen([self.qemu, "-machine", "none", "-nodefaults", "-display", "none", "-monitor", "none", "-serial", "none",
-                                        "-netdev", self._dgram("d0", self.ports[3], self.ports[1]), "-netdev", "user,id=u0",
+                                        "-netdev", self._dgram("d0", self.ports[3], self.ports[1]), "-netdev", "user,id=u0" + self.router_settings,
                                         "-netdev", "hubport,id=h0,hubid=0,netdev=d0", "-netdev", "hubport,id=h1,hubid=0,netdev=u0"],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -92,9 +93,11 @@ class Cable:
                     continue
                 self.counts["frames"] += 1
                 self.counts["bytes"] += len(frame)
+                # What a mobile operator counts: the IP packet's own length, without Ethernet's header and padding.
                 if frame[12:14] == b"\x08\x00":
-                    # What a mobile operator counts: the IP packet's own length, without Ethernet's header and padding.
                     self.counts["ip bytes"] += int.from_bytes(frame[16:18], "big")
+                elif frame[12:14] == b"\x86\xdd":
+                    self.counts["ip bytes"] += 40 + int.from_bytes(frame[18:20], "big")
                 if now < self.cut_until:
                     self.counts["cut"] += 1
                     continue
