@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.33 |
+| **Matches release** | Tracegale 1.0.0-rc.34 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -1362,6 +1362,7 @@ Tracegale release changed in the protocol, and each revision of this document.
   update before it sends metrics and log records.
 - **Tracegale 1.0.0-rc.33, 26 December 2026.** No change to messages. A server that has more to do than it can may announce an update at a later
   check-in (§4.3), and may discard uploads that were given up (§5.2). Tracegale's server does both.
+- **Tracegale 1.0.0-rc.34, 26 December 2026.** No change to messages.
 
 ### 14.2 Revisions of this document
 

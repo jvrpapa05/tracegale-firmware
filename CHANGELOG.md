@@ -4,6 +4,14 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.34 (2026-12-26)
+
+What to do to move from rc.33: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- Fixed: **nobody could upload a release in the web app since rc.26.** It said "Name the hardware this image is for", whatever hardware you chose. The page had the file above the other
+  fields, and the server only read what came before the file. Uploads by API and CI weren't affected. A real browser uploads a release and a symbol file before every release now.
+- **Pages say who can do what you can't.** To someone who isn't an administrator, the page of signing keys looked empty. The same goes for deploy tokens, enrollment keys and symbol files.
+
 ## 1.0.0-rc.33 (2026-12-26)
 
 What to do to move from rc.32: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

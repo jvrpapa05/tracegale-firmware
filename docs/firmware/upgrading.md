@@ -44,6 +44,10 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.33 to 1.0.0-rc.34
+
+Only the server changed, and there's nothing to do. **If releases couldn't be uploaded in the web app,** they can now.
+
 ## From 1.0.0-rc.32 to 1.0.0-rc.33
 
 Only the server changed. The database moves to version 24, so going back to rc.32 afterwards needs the backup that the upgrade makes.
