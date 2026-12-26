@@ -79,6 +79,10 @@ Open **Devices**, then **To approve**, and open the device.
 | A new device you don't recognise | **Decline and revoke**. It can't ask again, even once it's deleted |
 | A known device asking with a new key, after an erase or a reflash | **Approve**, but only if you know why it lost its key. Otherwise **Decline the new key** |
 
+> [!TIP]
+> **A board on your desk loses its key with every USB upload?** As an administrator, open its **Settings** and choose **Accept for 8 hours**. Until then it gets a new key without anyone's approval.
+> Every other device still waits.
+
 ## Add one device by hand
 
 1. Open **Devices**, then **Add a device**.

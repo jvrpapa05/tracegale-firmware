@@ -39,6 +39,8 @@ Open a device, then **Metrics**. Point at a chart to read its values, or open th
 
 ![A device's metrics for the last 7 days.](images/device-metrics.png)
 
+**Drag** a chart to see earlier times. To zoom, hold **Ctrl** and scroll, or use two fingers. All charts on the page move together.
+
 A gap means that the device was off, or couldn't reach the server.
 
 To read every value of one report, open the check-in it came with, on the device's page.

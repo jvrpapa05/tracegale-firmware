@@ -43,8 +43,7 @@ imgtool getpub -k signing-key.pem -e pem
 ## Upload a release
 
 1. **Raise the version** in your application's `VERSION` file, and build. Devices refuse a version older than the one they run.
-2. On **Updates**, choose **Upload a release**. Choose the **Hardware**, which must be exactly what your devices report.
-3. Pick the signed image, then choose **Upload**:
+2. On **Updates**, choose **Upload a release**, and pick the signed image:
 
 | Build | File |
 |---|---|
@@ -52,9 +51,10 @@ imgtool getpub -k signing-key.pem -e pem
 | Without sysbuild | `build/zephyr/zephyr.signed.bin` |
 | Encrypted images | `zephyr.signed.encrypted.bin`, in the same folder |
 
-![Uploading a release, with the hardware outlined.](images/updates-upload.png)
+3. As **Symbol file**, pick the same build's `zephyr.elf`, so that its crashes can be read. If it's of another build, the page says so. You can also add it later, under **Symbols**.
+4. Choose the **Hardware**, which must be exactly what your devices report, then **Upload**.
 
-4. Upload the same build's ELF file under **Symbols**, so that its crashes can be decoded.
+![Uploading a release, with the hardware outlined.](images/updates-upload.png)
 
 <details>
 <summary>My hardware isn't in the list?</summary>
@@ -131,11 +131,13 @@ The time under **Updated** opens that device's progress in this rollout.
 
 | Last result | What to do |
 |---|---|
-| The bootloader didn't start it | Sign with the key that the device's bootloader was built with |
+| The bootloader didn't start it | Sign with the key that the device's bootloader was built with. If the image is encrypted, the bootloader also needs the key for that |
+| Signed with another key | Sign with the key that the device's bootloader was built with |
+| It can't decrypt the image | The signature is fine. Encrypt it for the key in the device's bootloader, or upload it without encryption |
 | Started, then went back to the old firmware | It didn't reach the server in time, or restarted. Try it on your bench, and look under **Issues** |
 | The download was damaged | Nothing. It's downloaded again |
 | Too large for the device | Make the image smaller, or check the hardware name |
-| Not an MCUboot image | Upload `zephyr.signed.bin`. An encrypted image needs `CONFIG_TRACEGALE_OTA_ENCRYPTED=y` in the firmware, from 1.0.0-rc.7 |
+| Not an MCUboot image | Upload the signed image that your build makes, such as `zephyr.signed.bin`. An encrypted image needs `CONFIG_TRACEGALE_OTA_ENCRYPTED=y` in the firmware, from 1.0.0-rc.7 |
 | Refused as older than what it runs | Raise the version, and upload again |
 | The device's storage failed | Check the device's flash |
 

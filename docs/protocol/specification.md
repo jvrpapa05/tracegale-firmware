@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.35 |
+| **Matches release** | Tracegale 1.0.0-rc.36 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -707,6 +707,8 @@ D to S. Answered with `ACK`. Says how an update ended on the device, or declines
 | 7 | `downgrade` | It's older than the running image, and the device refuses older images | No |
 | 8 | `storage` | The device's flash or settings storage failed | Yes |
 | 9 | `unsupported_kind` | The device can't use this `kind` | No |
+| 10 | `wrong_signing_key` | It's signed with a key that the device's bootloader doesn't have | No |
+| 11 | `cannot_decrypt` | It's encrypted, and the device's bootloader can't decrypt it | No |
 
 *Table 5: Update outcomes*
 
@@ -945,7 +947,8 @@ The device asks for bytes with `IMG_GET`, as often and in whatever sizes suit it
 - **Resuming.** The device finds its position from what it has written, and asks from there. A server MUST NOT keep any
   per-download state that a resumed download depends on.
 - **Piece size.** The device chooses, with `len`. Larger pieces cost less overhead (§9.6 has Tracegale's figures) but need
-  more RAM. A server MAY cap what it sends; Tracegale's server sends at most 4,096 bytes of image in one `IMG_DATA`.
+  more RAM. If a large piece never arrives, ask for smaller ones (§5.3.5). A server MAY cap what it sends; Tracegale's server sends at
+  most 4,096 bytes of image in one `IMG_DATA`.
 - **The first piece.** A device examines the image's 32-byte MCUboot header before it writes anything, so it asks for at
   least 32 bytes at offset 0, and a server MUST send at least 32 bytes in reply to such a request.
 - **A changed rollout.** If the server answers `IMG_GET` with `unknown_image`, the device sends `IMG_CHECK` again. If the new
@@ -973,7 +976,9 @@ the protocol allows any `len`.
   sends `damaged` if they differ.
 - sends `installed` once the image has run and been confirmed, from the new image. A device that already runs the offered
   image sends `installed` without downloading.
-- sends `reverted` or `not_started`, from the old image, if the new one was brought back or never started.
+- sends `reverted` or `not_started`, from the old image, if the new one was brought back or never started. A device that
+  can tell why its bootloader wouldn't start the image sends `wrong_signing_key` or `cannot_decrypt` instead, which it MAY do
+  before it asks the bootloader to try.
 - MAY send any outcome without downloading, to decline an offer.
 
 A server MUST NOT offer an image again without limit to a device that keeps failing it. A device MUST NOT rely on the
@@ -1364,6 +1369,9 @@ Tracegale release changed in the protocol, and each revision of this document.
   check-in (§4.3), and may discard uploads that were given up (§5.2). Tracegale's server does both.
 - **Tracegale 1.0.0-rc.34, 26 December 2026.** No change to messages.
 - **Tracegale 1.0.0-rc.35, 26 December 2026.** No change to messages.
+- **Tracegale 1.0.0-rc.36, 27 December 2026.** Two update outcomes, `wrong_signing_key` and `cannot_decrypt` (Table 5), for devices that can tell why
+  their bootloader wouldn't start an image. An older server treats them as it treats any outcome it doesn't know. A server may answer `ENROLL` with
+  `rate_limited` when there's no room for another device, with an hour or so to wait.
 
 ### 14.2 Revisions of this document
 

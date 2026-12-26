@@ -103,7 +103,8 @@ The answer has the credentials, `port` for HTTPS and `mqtt_port` for MQTT. The p
 
 <!-- /tabs -->
 
-A known device that asks again with a new key always waits for approval. Every enrollment, approval and key change is in the audit
+A known device that asks again with a new key waits for approval, unless an administrator lets that one device have new keys for eight hours, on its
+**Settings** tab: for a board on your desk that loses its key with every USB upload. Every enrollment, approval and key change is in the audit
 log. The device's side is in `docs/firmware/README.md`.
 
 ## Accounts and API tokens
@@ -133,6 +134,7 @@ administrator makes it under **Organizations**, **Service tokens**. [Sign up a c
 | It can | It can't |
 |---|---|
 | Add, rename and delete organizations and projects | Delete one that still has devices |
+| Set an organization's limits | |
 | Add members, change their roles and remove them, in every organization | Change or remove a server administrator, or make one |
 | | Use any other call: not devices, updates, crashes, metrics or logs |
 
@@ -141,12 +143,26 @@ It expires after the days chosen. What it does is in the audit log under its nam
 > [!WARNING]
 > It can make an account that can reach a fleet, so guard it like a server administrator's password.
 
+### Limit what an organization may have
+
+A server administrator sets limits under **Organizations**, **Edit**. A customer portal does with a service token, through
+[the API](api.md). Without one, there's no limit.
+
+| Limit | What counts | When it's reached |
+|---|---|---|
+| Devices | All but the revoked ones | Adding one is refused. A device that enrolls is told to ask again in an hour, and gets in once there's room |
+| Members | Accounts with a role in it | No more can be added |
+| Projects | Every one | No more can be added |
+| Storage, in MB | Firmware images and symbol files | Uploads are refused until something is deleted |
+
+Nothing is ever deleted or stopped because of a limit, not even when it's set below what's there. The database itself holds to it, so no way of adding something gets around it.
+
 ### Rename or delete an organization or a project
 
 | What | Where |
 |---|---|
 | A project | Choose its name under **Members**, or under **Organizations** as a server administrator |
-| An organization | **Organizations**, **Rename or delete**, as a server administrator |
+| An organization | **Organizations**, **Edit**, as a server administrator |
 
 A project's short name never changes. Deleting asks you to type the name, and can't be undone. One with devices can't be deleted, revoked
 ones included, so a mistake can't take a fleet with it. An organization keeps at least one project.

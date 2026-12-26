@@ -36,6 +36,8 @@ Each device has a line for the last 24 hours, or for the 7 or 30 days you choose
 With more than 20 devices, a line stands for all the devices on one firmware version, and those in trouble have lines of their own
 below. Point at a line to see the time; choose it to open the device.
 
+**Drag** a line to see earlier times, and **scroll** on it to zoom, as on a map. On a phone, use one finger and two.
+
 | Section | What it's for |
 |---|---|
 | **Overview** | What needs you, and the fleet's day |

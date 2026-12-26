@@ -68,7 +68,7 @@ device doesn't trust its server with everything either.
 | **T4** Someone pretends to be a device | Every device has a certificate of its own. Its identity comes only from there, over HTTPS and MQTT alike, and the broker keeps each device to its own two topics | |
 | **T5** A device's key is taken out of it | It opens only that device's account, and revoking it works from the next message | The key sits in plain flash unless the hardware encrypts it. Turn on the chip's readout protection. A cellular modem that keeps keys never gives them back |
 | **T6** Traffic is read or changed | TLS 1.2 and 1.3 with forward secrecy and authenticated encryption, on every port, tested. The device always checks the server's certificate. There's no way to turn either off, and no build with predictable random numbers | |
-| **T21** An enrollment token leaks | It can only ask for new devices in one project. A known serial with a new key waits for approval, and a key can hold every new device for it. One key adds 10,000 devices a day at most. Keys can be revoked at once | A token inside an image that others can get needs a key that waits for approval |
+| **T21** An enrollment token leaks | It can only ask for new devices in one project. A known serial with a new key waits for approval, unless an administrator lets that one device have new keys, for eight hours. A key can hold every new device for approval too. One key adds 10,000 devices a day at most. Keys can be revoked at once | A token inside an image that others can get needs a key that waits for approval |
 
 ## What devices send
 

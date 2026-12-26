@@ -44,6 +44,15 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.35 to 1.0.0-rc.36
+
+The database moves to version 28, so going back to rc.35 afterwards needs the backup that the upgrade makes. Nothing in the firmware's behaviour changed.
+
+| If you | Then |
+|---|---|
+| Wrote device code of your own | It may report the update outcomes 10, `wrong_signing_key`, and 11, `cannot_decrypt`. An older server shows only the number |
+| Give organizations to customers | Limits are off until you set them |
+
 ## From 1.0.0-rc.34 to 1.0.0-rc.35
 
 Only the server changed. The database moves to version 26, so going back to rc.34 afterwards needs the backup that the upgrade makes.

@@ -66,6 +66,19 @@ To rename or delete a project, choose its name in the same list. One that still 
 
 Server administrators add, rename and delete organizations under **Organizations**.
 
+## Limit what an organization may have
+
+As a server administrator, open **Organizations**, choose **Edit** beside it, and fill in its **Limits**. Left empty, there's none.
+
+| Limit | What counts |
+|---|---|
+| **Devices** | All but the revoked ones |
+| **Members** | Accounts with a role in it |
+| **Projects** | Every one |
+| **Storage, MB** | Firmware images and symbol files together |
+
+What's there already stays and goes on working. More is refused, with the reason. A device that enrolls when there's no room asks again every hour, and gets in once there is.
+
 ## Manage customers from another service
 
 Your own customer portal can add organizations, projects and members by itself, with a **service token**:

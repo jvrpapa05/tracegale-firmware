@@ -129,6 +129,18 @@
           {
            "id": 2,
            "name": "Acme",
+           "limits": {
+            "devices": 100,
+            "members": 5,
+            "projects": null,
+            "storage_mb": 500
+           },
+           "usage": {
+            "devices": 87,
+            "members": 3,
+            "projects": 1,
+            "storage_bytes": 214958080
+           },
            "projects": [
             {
              "id": 4,
@@ -217,6 +229,18 @@
          "organization": {
           "id": 2,
           "name": "Acme",
+          "limits": {
+           "devices": 100,
+           "members": 5,
+           "projects": null,
+           "storage_mb": 500
+          },
+          "usage": {
+           "devices": 87,
+           "members": 3,
+           "projects": 1,
+           "storage_bytes": 214958080
+          },
           "projects": [
            {
             "id": 4,
@@ -304,6 +328,106 @@
      },
      "409": {
       "description": "The name is taken",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/organizations/{id}/limits": {
+   "put": {
+    "tags": [
+     "Organizations"
+    ],
+    "summary": "Set an organization's limits",
+    "operationId": "setAnOrganizationsLimits",
+    "x-role": "server",
+    "x-token": "service",
+    "description": "All of them at once: one that's `null` or left out is no limit. What's there already stays, also when it's more. Whatever would go over a limit is refused with 409: a device, a member, a project, a release or a symbol file. A device that enrolls is told to come back in an hour.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Limits"
+       },
+       "example": {
+        "devices": 100,
+        "members": 5,
+        "projects": null,
+        "storage_mb": 500
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The organization as it is now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "organization": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "integer"
+            },
+            "name": {
+             "type": "string"
+            },
+            "limits": {
+             "$ref": "#/components/schemas/Limits"
+            },
+            "usage": {
+             "$ref": "#/components/schemas/Usage"
+            }
+           }
+          }
+         }
+        },
+        "example": {
+         "organization": {
+          "id": 2,
+          "name": "Acme",
+          "limits": {
+           "devices": 100,
+           "members": 5,
+           "projects": null,
+           "storage_mb": 500
+          },
+          "usage": {
+           "devices": 87,
+           "members": 3,
+           "projects": 1,
+           "storage_bytes": 214958080
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
       "content": {
        "application/json": {
         "schema": {
@@ -1044,6 +1168,7 @@
            "waiting": false,
            "waiting_since": null,
            "approved": true,
+           "new_key_until": null,
            "online": true
           }
          ]
@@ -1324,6 +1449,88 @@
     }
    }
   },
+  "/api/v1/devices/{id}/new-key": {
+   "post": {
+    "tags": [
+     "Devices"
+    ],
+    "summary": "Let a device have a new key",
+    "operationId": "letADeviceHaveANewKey",
+    "x-role": "admin",
+    "description": "For a board on someone's desk that loses its key with every upload over USB. For eight hours it may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/project"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "accept"
+        ],
+        "properties": {
+         "accept": {
+          "type": "boolean"
+         }
+        }
+       },
+       "example": {
+        "accept": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Until when",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "new_key_until": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          }
+         }
+        },
+        "example": {
+         "new_key_until": "2026-12-27T09:12:44Z"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such device that enrolled",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/api/v1/devices/{id}/revoke": {
    "post": {
     "tags": [
@@ -1412,6 +1619,7 @@
          "waiting": false,
          "waiting_since": null,
          "approved": true,
+         "new_key_until": null,
          "online": true
         }
        }
@@ -6461,6 +6669,12 @@
      "name": {
       "type": "string"
      },
+     "limits": {
+      "$ref": "#/components/schemas/Limits"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/Usage"
+     },
      "projects": {
       "type": "array",
       "items": {
@@ -6471,6 +6685,18 @@
     "example": {
      "id": 2,
      "name": "Acme",
+     "limits": {
+      "devices": 100,
+      "members": 5,
+      "projects": null,
+      "storage_mb": 500
+     },
+     "usage": {
+      "devices": 87,
+      "members": 3,
+      "projects": 1,
+      "storage_bytes": 214958080
+     },
      "projects": [
       {
        "id": 4,
@@ -6484,8 +6710,10 @@
     },
     "required": [
      "id",
+     "limits",
      "name",
-     "projects"
+     "projects",
+     "usage"
     ]
    },
    "Project": {
@@ -6677,6 +6905,14 @@
      "approved": {
       "type": "boolean"
      },
+     "new_key_until": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "Until when it may enroll again with a new key without approval"
+     },
      "online": {
       "type": "boolean"
      }
@@ -6697,6 +6933,7 @@
      "waiting": false,
      "waiting_since": null,
      "approved": true,
+     "new_key_until": null,
      "online": true
     },
     "required": [
@@ -6715,6 +6952,7 @@
      "waiting",
      "waiting_since",
      "approved",
+     "new_key_until",
      "online"
     ]
    },
@@ -8653,6 +8891,82 @@
       "description": "When its email was written."
      }
     }
+   },
+   "Limits": {
+    "type": "object",
+    "description": "What an organization may have at most. `null` is no limit.",
+    "properties": {
+     "devices": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Devices, not counting revoked ones"
+     },
+     "members": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Members"
+     },
+     "projects": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Projects"
+     },
+     "storage_mb": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Megabytes of firmware images and symbol files together"
+     }
+    },
+    "example": {
+     "devices": 100,
+     "members": 5,
+     "projects": null,
+     "storage_mb": 500
+    },
+    "required": [
+     "devices",
+     "members",
+     "projects",
+     "storage_mb"
+    ]
+   },
+   "Usage": {
+    "type": "object",
+    "description": "What an organization has, counted as its limits are.",
+    "properties": {
+     "devices": {
+      "type": "integer"
+     },
+     "members": {
+      "type": "integer"
+     },
+     "projects": {
+      "type": "integer"
+     },
+     "storage_bytes": {
+      "type": "integer"
+     }
+    },
+    "example": {
+     "devices": 87,
+     "members": 3,
+     "projects": 1,
+     "storage_bytes": 214958080
+    },
+    "required": [
+     "devices",
+     "members",
+     "projects",
+     "storage_bytes"
+    ]
    }
   }
  }

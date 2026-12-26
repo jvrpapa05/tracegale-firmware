@@ -51,7 +51,7 @@ ERRORS = {
 # IMG_RESULT's outcome: how an update ended on the device.
 OUTCOMES = {
     1: "installed", 2: "not_started", 3: "reverted", 4: "damaged", 5: "too_large", 6: "not_an_image", 7: "downgrade",
-    8: "storage", 9: "unsupported_kind",
+    8: "storage", 9: "unsupported_kind", 10: "wrong_signing_key", 11: "cannot_decrypt",
 }
 
 

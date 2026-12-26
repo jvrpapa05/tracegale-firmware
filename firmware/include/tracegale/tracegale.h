@@ -105,6 +105,10 @@ enum tracegale_update_result {
 	TRACEGALE_UPDATE_STORAGE = 8,
 	/** The offer wasn't for a full image, which is all this firmware can install. */
 	TRACEGALE_UPDATE_UNSUPPORTED_KIND = 9,
+	/** It's signed with a key that the bootloader doesn't have. For a device's own update code: Tracegale's says NOT_STARTED. */
+	TRACEGALE_UPDATE_WRONG_SIGNING_KEY = 10,
+	/** It's encrypted, and the bootloader can't decrypt it. Likewise. */
+	TRACEGALE_UPDATE_CANNOT_DECRYPT = 11,
 };
 
 /** How much each kind of work matters, for tracegale_mute(). Each value is stable. */

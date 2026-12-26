@@ -21,6 +21,8 @@ A dashboard has only what you put on it: your pumps' batteries, their crashes, a
 
 5. Move charts with **Earlier** and **Later**, then click **Done**.
 
+Drag a chart to see earlier times, and hold **Ctrl** and scroll to zoom. All of them move together.
+
 ## Add a chart you already see
 
 Every chart on the **Metrics** pages has a button at its top right that puts it on a dashboard. On a device's page, the chart is about that device.

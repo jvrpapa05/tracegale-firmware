@@ -313,6 +313,8 @@ it writes anything.
 | 7 | `downgrade` | It's older than the running image, and the device refuses older images | No |
 | 8 | `storage` | The device's flash or settings storage failed | Yes |
 | 9 | `unsupported_kind` | The device can't use this `kind` | No |
+| 10 | `wrong_signing_key` | It's signed with a key that the device's bootloader doesn't have | No |
+| 11 | `cannot_decrypt` | It's encrypted, and the device's bootloader can't decrypt it | No |
 
 A server treats a value it doesn't know as a failure that another try won't change. A server must not offer an image
 again without limit to a device that keeps failing it. A device has its own limits as well, and doesn't rely on the

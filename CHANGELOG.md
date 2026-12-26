@@ -4,6 +4,23 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.36 (2026-12-27)
+
+What to do to move from rc.35: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Time lines and charts zoom and move, as a map does.** Drag one to see earlier times. Scroll on a time line to zoom, or hold Ctrl and scroll on a chart, whose page still has to
+  scroll. On a phone, use one finger and two. The address says what's shown, so a link to it shows the same, and the usual periods are a click away.
+- **Limits for each organization:** how many devices, members and projects it may have, and how much storage for its firmware and symbol files. A server administrator sets them under
+  **Organizations**, or your portal through the API. A device over the limit is told to try again later, and those there already go on as before.
+- **A release and its symbol file in one form.** The second is optional. A symbol file of another build is refused there and then, and nothing is uploaded.
+- **A new key without approval, for 8 hours.** For a board on your desk that loses its key with every USB upload: an administrator switches it on in the device's settings, for this
+  one device.
+- **Two more ways for an update to fail,** for devices that can tell: `wrong_signing_key`, an image signed with a key that the device doesn't trust, and `cannot_decrypt`, one that's
+  encrypted for another key. The web app says what to do about each. Tracegale's own firmware still says that the bootloader didn't start it.
+- **An update of the server shows a bar from 0 to 100%,** and what it's doing right now, such as which part it downloads. You see it from the next update on, since the version
+  you update from draws that page.
+- **Charts count by the clock on your wall.** A column is an hour, a day or a week from its beginning, and no longer starts at the minute you looked.
+
 ## 1.0.0-rc.35 (2026-12-26)
 
 What to do to move from rc.34: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

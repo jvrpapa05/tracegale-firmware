@@ -106,6 +106,7 @@ you do with an account's API token.
 | `GET /api/v1/organizations` | [List organizations](#list-organizations) |
 | `POST /api/v1/organizations` | [Add an organization](#add-an-organization) |
 | `POST /api/v1/organizations/{id}/name` | [Rename an organization](#rename-an-organization) |
+| `PUT /api/v1/organizations/{id}/limits` | [Set an organization's limits](#set-an-organizations-limits) |
 | `DELETE /api/v1/organizations/{id}` | [Delete an organization](#delete-an-organization) |
 
 ### List organizations
@@ -129,6 +130,18 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations"
     {
       "id": 2,
       "name": "Acme",
+      "limits": {
+        "devices": 100,
+        "members": 5,
+        "projects": null,
+        "storage_mb": 500
+      },
+      "usage": {
+        "devices": 87,
+        "members": 3,
+        "projects": 1,
+        "storage_bytes": 214958080
+      },
       "projects": [
         {
           "id": 4,
@@ -169,6 +182,18 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations" \
   "organization": {
     "id": 2,
     "name": "Acme",
+    "limits": {
+      "devices": 100,
+      "members": 5,
+      "projects": null,
+      "storage_mb": 500
+    },
+    "usage": {
+      "devices": 87,
+      "members": 3,
+      "projects": 1,
+      "storage_bytes": 214958080
+    },
     "projects": [
       {
         "id": 4,
@@ -208,6 +233,49 @@ The answer is 204, with no body.
 |---|---|
 | 404 | Not found |
 | 409 | The name is taken |
+
+### Set an organization's limits
+
+`PUT /api/v1/organizations/{id}/limits`
+
+All of them at once: one that's `null` or left out is no limit. What's there already stays, also when it's more. Whatever would go over a limit is refused with 409: a device, a member, a project, a release or a symbol file. A device that enrolls is told to come back in an hour.
+
+**Needs:** Server administrator, or a service token.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>/limits" \
+  -d '{"devices": 100, "members": 5, "projects": null, "storage_mb": 500}'
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "organization": {
+    "id": 2,
+    "name": "Acme",
+    "limits": {
+      "devices": 100,
+      "members": 5,
+      "projects": null,
+      "storage_mb": 500
+    },
+    "usage": {
+      "devices": 87,
+      "members": 3,
+      "projects": 1,
+      "storage_bytes": 214958080
+    }
+  }
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | Not found |
 
 ### Delete an organization
 
@@ -529,6 +597,7 @@ The answer is 204, with no body.
 | `POST /api/v1/devices/{id}/cohort` | [Set a device's cohort](#set-a-devices-cohort) |
 | `POST /api/v1/devices/{id}/approve` | [Approve a device](#approve-a-device) |
 | `POST /api/v1/devices/{id}/decline` | [Decline a device](#decline-a-device) |
+| `POST /api/v1/devices/{id}/new-key` | [Let a device have a new key](#let-a-device-have-a-new-key) |
 | `POST /api/v1/devices/{id}/revoke` | [Revoke a device](#revoke-a-device) |
 | `GET /api/v1/devices/{id}` | [Get a device](#get-a-device) |
 | `DELETE /api/v1/devices/{id}` | [Delete a revoked device](#delete-a-revoked-device) |
@@ -574,6 +643,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pump
       "waiting": false,
       "waiting_since": null,
       "approved": true,
+      "new_key_until": null,
       "online": true
     }
   ]
@@ -687,6 +757,36 @@ The answer is 204, with no body.
 |---|---|
 | 404 | Nothing waits for approval |
 
+### Let a device have a new key
+
+`POST /api/v1/devices/{id}/new-key`
+
+For a board on someone's desk that loses its key with every upload over USB. For eight hours it may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.
+
+**Needs:** Administrator.
+
+**Send:** `accept`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/new-key?project=acme-pumps" \
+  -d '{"accept": true}'
+```
+
+<details>
+<summary>The answer, 200</summary>
+
+```json
+{
+  "new_key_until": "2026-12-27T09:12:44Z"
+}
+```
+
+</details>
+
+| Status | When |
+|---|---|
+| 404 | No such device that enrolled |
+
 ### Revoke a device
 
 `POST /api/v1/devices/{id}/revoke`
@@ -737,6 +837,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>?project=acme
   "waiting": false,
   "waiting_since": null,
   "approved": true,
+  "new_key_until": null,
   "online": true
 }
 ```
