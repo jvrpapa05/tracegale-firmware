@@ -44,6 +44,10 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.38 to 1.0.0-rc.39
+
+Only the server's web app changed. There's nothing to do.
+
 ## From 1.0.0-rc.37 to 1.0.0-rc.38
 
 Nothing in the firmware changed, and the database stays the same.

@@ -4,6 +4,16 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.39 (2026-12-27)
+
+What to do to move from rc.38: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **The web app is made for phones too.** What's known of a device, a release or a rollout is one list, with every name at the left and every value on the same line down the page. It
+  was spread over the screen, each row beginning somewhere else.
+- **Tables fold on a phone.** Each row becomes a short list of names and values, where a table went past the right edge before.
+- **Everything fits,** from the narrowest phone to a computer: tabs, filters and the list of devices no longer hide their last part. On a tablet, the menu is behind a button until there's room for it.
+- **The times above a time line no longer run into "now".**
+
 ## 1.0.0-rc.38 (2026-12-27)
 
 What to do to move from rc.37: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
