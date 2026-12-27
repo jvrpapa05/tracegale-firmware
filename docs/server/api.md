@@ -761,7 +761,7 @@ The answer is 204, with no body.
 
 `POST /api/v1/devices/{id}/new-key`
 
-For a board on someone's desk that loses its key with every upload over USB. For eight hours it may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.
+For testing, if a firmware upload erases the device's key. For eight hours the device may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.
 
 **Needs:** Administrator.
 
@@ -1280,7 +1280,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 
 `POST /api/v1/rollouts`
 
-An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.
+An empty `cohort` means every device. Send `replace` as true unless you want the earlier rollouts to go on. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.
 
 **Needs:** Operator, or a deploy token.
 
@@ -1288,7 +1288,7 @@ An empty `cohort` means every device. `replace` ends other rollouts of the same 
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pumps" \
-  -d '{"release_id": 7, "cohort": "beta", "percent": 10, "pause_after_failures": 5, "replace": false}'
+  -d '{"release_id": 7, "cohort": "beta", "percent": 10, "pause_after_failures": 5, "replace": true}'
 ```
 
 <details>
@@ -1296,6 +1296,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 
 | Field | Meaning |
 |---|---|
+| `replace` | Ends the earlier rollouts of the same hardware to the same cohort, once this one has started. Without it they go on beside it, and are listed as overtaken when this one is at 100%. |
 | `pause_after_failures` | Pause the rollout once this many devices have failed its update for good: the bootloader refused the image, or it failed three times. Resuming it allows as many more. 0, the default, never pauses it. |
 
 </details>

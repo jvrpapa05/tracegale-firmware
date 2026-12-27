@@ -104,7 +104,7 @@ The answer has the credentials, `port` for HTTPS and `mqtt_port` for MQTT. The p
 <!-- /tabs -->
 
 A known device that asks again with a new key waits for approval, unless an administrator lets that one device have new keys for eight hours, on its
-**Settings** tab: for a board on your desk that loses its key with every USB upload. Every enrollment, approval and key change is in the audit
+**Settings** tab: for testing, if a firmware upload erases the device's key. Every enrollment, approval and key change is in the audit
 log. The device's side is in `docs/firmware/README.md`.
 
 ## Accounts and API tokens
@@ -447,7 +447,7 @@ Everything on the Updates pages can be done from a program too: see [Releases an
 ### Deploy tokens
 
 For CI that uploads each build and rolls it out to test devices. One starts with `tgd_`, and belongs to a project, not a person.
-[Deploying from CI](../firmware/ci.md) has the GitHub Actions and a workflow to copy.
+[Deploying from CI](../firmware/ci.md) has the GitHub Actions and a workflow to copy. [Uploading from your own tool](../firmware/upload-tool.md) is for an IDE or a script.
 
 | It can | It can't |
 |---|---|

@@ -14,7 +14,12 @@ the repository to its page on GitHub.
 
 docs_enrich.py then turns each page's plain Markdown into the site's components: tabs, notes, figures, checklists, icons.
 
-Usage: docs_site.py <repository> <output folder>
+Every page is also written as plain Markdown into plain/, beside an index of them all, llms.txt (https://llmstxt.org), for coding
+agents and other programs: a page's address with .md at its end instead of a slash.
+
+With --server it's the site a Tracegale server has under /docs/: the link at the top right goes back to the server's own pages.
+
+Usage: docs_site.py <repository> <output folder> [--server]
 """
 import re
 import shutil
@@ -51,7 +56,8 @@ GUIDES = [
 ]
 
 # Guides about the firmware that stand on their own: site page, source.
-EXTRA_GUIDES = {"ci.md": "docs/firmware/ci.md", "without-zephyr.md": "docs/firmware/without-zephyr.md",
+EXTRA_GUIDES = {"ci.md": "docs/firmware/ci.md", "upload-tool.md": "docs/firmware/upload-tool.md",
+                "without-zephyr.md": "docs/firmware/without-zephyr.md",
                 "upgrading.md": "docs/firmware/upgrading.md"}
 
 # Whole files that are reference pages: source, site page.
@@ -66,6 +72,11 @@ REFERENCE = [
     ("docs/server/api.md", "reference/api", "API"),
     ("docs/protocol/README.md", "reference/protocol", "Protocol"),
 ]
+
+
+def help_pages():
+    """Each Help guide's page on the site."""
+    return {name: f"get-started/{name[3:]}.md" for name in GET_STARTED} | {name: f"guides/{name[3:]}.md" for name in GUIDES}
 
 
 def slugify(text):
@@ -119,9 +130,12 @@ class Site:
         # Source file -> site page, for whole files.
         self.pages = {**REFERENCE_PAGES, **{source: page for page, source in EXTRA_GUIDES.items()}}
         self.nav = {}
+        # Site page -> its text before it's made pretty.
+        self.plain = {}
 
     def write(self, page, text, icon=None, after=""):
         """Writes a page made from a guide. `after` is added at its end as it is."""
+        self.plain[page] = meta(text)
         text, _ = enrich(page, text, icon)
         target = self.out / page
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -226,8 +240,7 @@ class Site:
         images.mkdir(parents=True, exist_ok=True)
         for picture in (help_dir / "images").iterdir():
             shutil.copy(picture, images / picture.name)
-        homes = {name: f"get-started/{name[3:]}.md" for name in GET_STARTED}
-        homes |= {name: f"guides/{name[3:]}.md" for name in GUIDES}
+        homes = help_pages()
         for name, page in homes.items():
             self.pages[f"server/internal/admin/help/{name}.md"] = page
         listed = {"get-started": [], "guides": []}
@@ -304,6 +317,46 @@ def includes(site):
         page_path.write_text(re.sub(r"<!-- include: ([^#\s]+)#([\w-]+) -->", fill, text))
 
 
+# What goes wrong for a program written from memory instead of from the pages, first in the index.
+FOR_AGENTS = f"""\
+- To upload firmware from a tool or a script, read [Uploading from your own tool]({SITE}upload-tool.md) first. It has a program that works as it stands.
+- The API's machine-readable description, for every call: [openapi.json](https://raw.githubusercontent.com/jvrpapa05/tracegale-firmware/main/docs/server/openapi.json).
+- To write the device side for a system that isn't Zephyr, read [Tracegale without Zephyr]({SITE}without-zephyr.md) and the [protocol's specification]({SITE}reference/protocol/specification.md).
+- Everyone runs a server of their own, so ask for its address, the project's short name and a token. Examples use `https://fleet.example.com`.
+- These pages describe the newest release. A server has the documentation of its own version under `/docs/`.
+"""
+
+
+def flat(sections):
+    """The navigation with the parts of a part beside it, and each part's pages in order."""
+    for title, entries in sections:
+        entries = [entries] if isinstance(entries, str) else entries
+        yield title, [re.findall(r'"([^"]+\.md)"', e)[-1] for e in entries if not isinstance(e, tuple)]
+        yield from flat((f"{title}: {e[0]}", e[1]) for e in entries if isinstance(e, tuple))
+
+
+def for_agents(site, sections, folder, description):
+    """Writes each page as plain Markdown, and llms.txt, which lists them."""
+    index = ["# Tracegale", "", f"> {description}", "", FOR_AGENTS]
+    for title, pages in flat(sections):
+        # The convention's name for what can be left out.
+        index += [f"## {'Optional' if title == 'Test reports' else title}", ""]
+        for page in pages:
+            if page in site.plain:
+                found, text = site.plain[page]
+            else:
+                # One of the site's own pages, in website/docs. What's between its first dashes is for the site.
+                found, text = {}, re.sub(r"\A---\n.*?\n---\n", "", (site.out / page).read_text(), flags=re.S)
+            target = folder / page
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text.strip() + "\n")
+            summary = f": {found['summary']}" if found.get("summary") else ""
+            name = re.sub(r"\s*\{[^}]*\}$", "", title_of(text))  # Without the classes for the site.
+            index.append(f"- [{name}]({SITE}{page}){summary}")
+        index.append("")
+    (folder / "llms.txt").write_text("\n".join(index))
+
+
 def toml_nav(sections):
     lines = ["nav = ["]
     for title, entries in sections:
@@ -338,15 +391,24 @@ def main():
         if label == "Protocol":
             entries.insert(1, site.specification())
     includes(site)
-    nav = toml_nav([
+    sections = [
         ("Home", '"index.md"'),
         ("Get started", get_started),
         ("How-to guides", guides),
         ("How it works", ['"concepts/how-it-works.md"']),
         ("Reference", ['"reference/index.md"'] + reference + ['"boards.md"', '"errors.md"', '"known-limits.md"']),
         ("Test reports", reports),
-    ])
-    config = (source / "zensical.toml").read_text().replace("\n#@NAV@\n", "\n" + nav + "\n")
+    ]
+    config = (source / "zensical.toml").read_text()
+    for_agents(site, sections, out / "plain", re.search(r'^site_description = "(.*)"$', config, re.M).group(1))
+    config = config.replace("\n#@NAV@\n", "\n" + toml_nav(sections) + "\n")
+    if "--server" in sys.argv[3:]:
+        for before, after in (('repo_url = "https://github.com/jvrpapa05/tracegale-firmware"', 'repo_url = "/"'),
+                              ('repo_name = "tracegale-firmware"', 'repo_name = "Back to Tracegale"'),
+                              ('repo = "fontawesome/brands/github"', 'repo = "lucide/arrow-left"')):
+            if config.count(before) != 1:
+                raise SystemExit(f"zensical.toml no longer has: {before}")
+            config = config.replace(before, after)
     (out / "zensical.toml").write_text(config)
     print(f"Assembled the site's sources in {out}")
 

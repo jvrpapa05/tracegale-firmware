@@ -5,8 +5,8 @@
   "version": "1",
   "summary": "Manage fleets, customers and updates from your own programs.",
   "license": {
-   "name": "AGPL-3.0-or-later",
-   "identifier": "AGPL-3.0-or-later"
+   "name": "PolyForm Noncommercial 1.0.0, or free use for small companies",
+   "identifier": "PolyForm-Noncommercial-1.0.0 OR LicenseRef-Tracegale-Small-Company"
   }
  },
  "servers": [
@@ -1457,7 +1457,7 @@
     "summary": "Let a device have a new key",
     "operationId": "letADeviceHaveANewKey",
     "x-role": "admin",
-    "description": "For a board on someone's desk that loses its key with every upload over USB. For eight hours it may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.",
+    "description": "For testing, if a firmware upload erases the device's key. For eight hours the device may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.",
     "parameters": [
      {
       "name": "id",
@@ -2471,7 +2471,7 @@
     "summary": "Start a rollout",
     "operationId": "startARollout",
     "x-role": "operator",
-    "description": "An empty `cohort` means every device. `replace` ends other rollouts of the same hardware to the same cohort. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.",
+    "description": "An empty `cohort` means every device. Send `replace` as true unless you want the earlier rollouts to go on. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.",
     "x-token": "deploy",
     "parameters": [
      {
@@ -2499,7 +2499,9 @@
           "type": "integer"
          },
          "replace": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false,
+          "description": "Ends the earlier rollouts of the same hardware to the same cohort, once this one has started. Without it they go on beside it, and are listed as overtaken when this one is at 100%."
          },
          "pause_after_failures": {
           "type": "integer",
@@ -2515,7 +2517,7 @@
         "cohort": "beta",
         "percent": 10,
         "pause_after_failures": 5,
-        "replace": false
+        "replace": true
        }
       }
      }

@@ -108,7 +108,9 @@ No device in that cohort has reported the release's hardware. The form lists the
 <details>
 <summary>A rollout says Overtaken?</summary>
 
-A newer rollout of the same hardware to the same cohort is at 100%. A device is always offered the newest rollout that matches it, so the older one can't reach any device. The button above the list ends all of these at once, to tidy it. Nothing changes for the devices.
+A newer rollout of the same hardware to the same cohort is at 100%. A device is always offered the newest rollout that matches it, so the older one can't reach any device. The button above the list ends all of these at once, to tidy it. Nothing changes for the devices. One that every device had installed before stays under **Complete**.
+
+A script avoids them with `"replace": true` when it starts a rollout.
 
 </details>
 
@@ -191,6 +193,6 @@ It expires, so make a new one in time. If it leaks, revoke it at once, and end t
 
 </details>
 
-A ready-made GitHub Actions workflow, and how to fit it to your firmware, are in [Deploying from CI](https://jvrpapa05.github.io/tracegale-firmware/ci/).
+A ready-made GitHub Actions workflow, and how to fit it to your firmware, are in [Deploying from CI](https://jvrpapa05.github.io/tracegale-firmware/ci/). For an IDE or a script of your own, see [Uploading from your own tool](https://jvrpapa05.github.io/tracegale-firmware/upload-tool/).
 
 Next: [Watch your fleet's metrics](08-metrics.md).

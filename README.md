@@ -1,6 +1,6 @@
 # Tracegale firmware
 
-**Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs.**
+**Source-available, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs.**
 
 This is the firmware: a module for [Zephyr RTOS](https://zephyrproject.org/) that sends them to a server you host yourself. One
 line in `prj.conf` turns it on; updates install through MCUboot:
@@ -10,7 +10,7 @@ CONFIG_TRACEGALE=y
 ```
 
 This repository is the Zephyr module that goes into your firmware. The server it reports to runs on your own machine; it
-will be published as open source once it's proven on real hardware. Until then, developers and hobbyists can have early
+will be published, source-available, once it's proven on real hardware. Until then, developers and hobbyists can have early
 access: open an issue titled "Early access". The [docs site](https://jvrpapa05.github.io/tracegale-firmware/) covers both: installing and using the
 server, adding Tracegale to your firmware, and every option.
 
@@ -63,6 +63,12 @@ you add it. The full guide: [docs/firmware/README.md](docs/firmware/README.md). 
 TLS; much less when the application already uses TLS, or on the nRF91 series, whose modem does TLS. Every feature can be
 turned off.
 
+## Write a program that uses it
+
+- **A tool that uploads firmware:** [Uploading from your own tool](docs/firmware/upload-tool.md), with a program that works as it stands.
+- **The server's API:** [every call](https://jvrpapa05.github.io/tracegale-firmware/reference/api/), and its [OpenAPI file](docs/server/openapi.json).
+- **With an AI coding agent:** give it <https://jvrpapa05.github.io/tracegale-firmware/llms.txt>. It lists every page of the documentation as plain text.
+
 ## Build and test
 
 On Ubuntu 24.04, with this repository cloned into a folder named `tracegale` inside an empty workspace folder:
@@ -87,7 +93,8 @@ The supported versions are the manifests in `ci/manifests/`.
 
 ## Licence
 
-Apache-2.0, so it can go into closed products. Copyright 2026 PHITES Embedded Research and Development on Engineering.
+The firmware is open source, under Apache-2.0, so it can go into closed products. The server has terms of its own: free for noncommercial use and for small companies. Its Help texts, in
+`server/`, are under the same terms. Copyright 2026 PHITES Embedded Research and Development on Engineering.
 Author: John Papa. See [AUTHORS](AUTHORS).
 
 Tracegale is an independent project, not affiliated with the Zephyr Project or the Linux Foundation. Zephyr is a trademark of

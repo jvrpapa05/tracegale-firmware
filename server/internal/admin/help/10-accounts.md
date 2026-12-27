@@ -11,7 +11,7 @@ Give everyone their own account, so that nobody shares a password, and the audit
 | **Project** | Devices, and everything about them. Nothing in one can be seen from another. Use one for each product |
 
 The top of the sidebar names the organization and project you're in. With more than one, choose another from the list, and the
-whole view switches to it.
+whole view switches to it. Scripts name a project by its short name, which your account page lists.
 
 ## Roles
 

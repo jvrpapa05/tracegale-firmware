@@ -1,21 +1,36 @@
 /* SPDX-FileCopyrightText: 2026 PHITES Embedded Research and Development on Engineering */
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Tracegale's colours, the same as the web view's (server/internal/admin/static/style.css). */
+@font-face { font-family: Sora; src: url("../assets/fonts/sora.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: Manrope; src: url("../assets/fonts/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --md-text-font: Manrope;
+  --md-code-font: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, "Liberation Mono";
+}
 [data-md-color-scheme="default"] {
-  --md-primary-fg-color: #0a5d79;
-  --md-primary-fg-color--light: #2c7c97;
-  --md-primary-fg-color--dark: #084a61;
-  --md-accent-fg-color: #084a61;
-  --md-typeset-a-color: #0a5d79;
+  --md-primary-fg-color: #14272d;
+  --md-primary-fg-color--light: #1f363d;
+  --md-primary-fg-color--dark: #0a1518;
+  --md-accent-fg-color: #a34403;
+  --md-accent-fg-color--transparent: #e9f0f1;
+  --md-code-bg-color: #f2f4f0;
+  --md-typeset-a-color: #22505f;
+  --md-default-bg-color: #fdfdfb;
 }
 [data-md-color-scheme="slate"] {
-  --md-primary-fg-color: #152027;
-  --md-primary-fg-color--light: #1a272f;
-  --md-primary-fg-color--dark: #0e161b;
-  --md-accent-fg-color: #93d4ea;
-  --md-typeset-a-color: #6cc2e0;
-  --md-default-bg-color: #0e161b;
+  --md-primary-fg-color: #0a1518;
+  --md-primary-fg-color--light: #16282d;
+  --md-primary-fg-color--dark: #0a1518;
+  --md-accent-fg-color: #ffb066;
+  --md-accent-fg-color--transparent: #1b353d;
+  --md-code-bg-color: #0d1b20;
+  --md-typeset-a-color: #7cc4b8;
+  --md-default-bg-color: #122329;
 }
+.md-typeset h1, .md-typeset h2, .md-typeset h3, .md-header__topic:first-child { font-family: Sora, Manrope, sans-serif; letter-spacing: -.01em; }
+.md-typeset h1 { font-weight: 700; color: var(--md-default-fg-color); }
+.md-typeset h2, .md-typeset h3 { font-weight: 600; }
+
 /* Cards. The theme stacks them on a narrow screen; on a wide one they read best two by two, and the figures in a row. */
 .md-typeset .grid.cards > ul > li { border-radius: 8px; transition: border-color .15s, box-shadow .15s; }
 .md-typeset .grid.cards > ul > li:hover { border-color: var(--md-typeset-a-color); }

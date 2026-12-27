@@ -4,6 +4,23 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.38 (unreleased)
+
+What to do to move from rc.37: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **The server has a new licence.** It's free for personal use, for schools, charities and public institutions, and for companies with fewer than 100 people and under
+  1,000,000 US dollars of revenue a year. Bigger companies need a commercial licence from PHITES, and so does anyone who sells Tracegale or hosts it for others as a business. The server has no
+  licence key and never locks anyone out. Earlier versions keep the licence they came with. The firmware and the tools stay open source, under Apache-2.0.
+- **The documentation is in the server,** in the version that runs, with search and a dark mode, and works without internet. **Help** leads there.
+- **A menu in groups:** Fleet, Health, Firmware and Administration. Each can be folded.
+- **A new front page:** the login, and what Tracegale does, told by one device's morning.
+- **Email in one short form.** The port follows the encryption, and an address in `<` and `>` is no longer needed.
+- **An update of the server is in front of the page,** which can't be used until it's done. You see it from the next update on.
+- **Your projects' short names are on your account page** and beside a new token, for every member. A script that names a project its account hasn't got is told so.
+- **A guide to write your own upload tool,** with a program that Tracegale's tests run. For AI coding agents, the documentation site has an index, `llms.txt`, and every page as plain text.
+- **A finished rollout stays under Complete** when the next one starts. It went back to those under way, marked Overtaken, as if two had been started.
+- **A logo.**
+
 ## 1.0.0-rc.37 (2026-12-27)
 
 What to do to move from rc.36: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

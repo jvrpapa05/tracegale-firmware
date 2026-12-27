@@ -80,7 +80,7 @@ Open **Devices**, then **To approve**, and open the device.
 | A known device asking with a new key, after an erase or a reflash | **Approve**, but only if you know why it lost its key. Otherwise **Decline the new key** |
 
 > [!TIP]
-> **A board on your desk loses its key with every USB upload?** As an administrator, open its **Settings** and choose **Accept for 8 hours**. Until then it gets a new key without anyone's approval.
+> **Does a firmware upload erase the device's key?** While you're testing, an administrator can open its **Settings** and choose **Accept for 8 hours**. It then gets new keys without approval. Updates sent through Tracegale don't erase the key. Meanwhile, someone with your enrollment token and the device's serial number could pose as it.
 > Every other device still waits.
 
 ## Add one device by hand

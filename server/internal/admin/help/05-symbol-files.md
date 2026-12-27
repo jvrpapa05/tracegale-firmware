@@ -41,8 +41,10 @@ A CI pipeline that deploys with a deploy token can upload the ELF file in the sa
 ```sh
 curl --cacert server-ca.pem -H "Authorization: Bearer $TRACEGALE_TOKEN" \
   --data-binary @build/zephyr/zephyr.elf \
-  "https://tracegale.example.com/api/v1/symbols?name=zephyr.elf"
+  "https://tracegale.example.com/api/v1/symbols?project=default&name=zephyr.elf"
 ```
+
+`project` is the project's short name. Your account page lists yours, under **Your projects**. With only one project, you can leave it out.
 
 > Behind a proxy with a public certificate, such as Pangolin? Leave out `--cacert server-ca.pem`.
 

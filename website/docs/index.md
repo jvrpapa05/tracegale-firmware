@@ -1,17 +1,17 @@
 ---
 icon: lucide/house
-description: "Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs."
+description: "Source-available, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs."
 hide:
   - navigation
   - toc
 ---
 
-# Know what your devices are doing in the field { .hero-title }
+# From a crash in the field to a fix on the device { .hero-title }
 
 <div class="hero" markdown>
 <div markdown>
 
-<p class="hero-lead">Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs.</p>
+<p class="hero-lead">Source-available, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs.</p>
 
 Firmware and server. One line of Kconfig turns it on; updates install through MCUboot.
 
@@ -89,5 +89,6 @@ CONFIG_TRACEGALE=y
 
 ??? info "Licences"
 
-    The firmware module is Apache-2.0, so it can go into closed products. The server is AGPL-3.0-or-later. Copyright 2026
+    The firmware module is open source, under Apache-2.0, so it can go into closed products. The server is source-available: free for
+    noncommercial use and for small companies (fewer than 100 people and less than 1,000,000 US dollars of revenue a year). Bigger companies, and anyone who wants to resell it, buy a licence: vince@innotech.ph. Copyright 2026
     PHITES Embedded Research and Development on Engineering.

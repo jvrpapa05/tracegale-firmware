@@ -11,4 +11,17 @@ SPDX-License-Identifier = "Apache-2.0"
 path = "server/internal/admin/help/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 PHITES Embedded Research and Development on Engineering"
-SPDX-License-Identifier = "AGPL-3.0-or-later"
+SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0 OR LicenseRef-Tracegale-Small-Company"
+
+# Sora and Manrope, the documentation's fonts, as variable latin woff2 from fontsource 5.3.0.
+[[annotations]]
+path = "website/docs/assets/fonts/sora.woff2"
+precedence = "override"
+SPDX-FileCopyrightText = "2019 The Sora Project Authors"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = "website/docs/assets/fonts/manrope.woff2"
+precedence = "override"
+SPDX-FileCopyrightText = "2018 The Manrope Project Authors"
+SPDX-License-Identifier = "OFL-1.1"

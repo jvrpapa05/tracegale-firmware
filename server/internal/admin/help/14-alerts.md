@@ -68,7 +68,8 @@ Emails wait, and are tried again for three days. **Alerts** says so meanwhile.
 
 A server administrator does this once.
 
-1. Open **Server**, then **Set up email**, and fill in your SMTP server.
+1. Open **Administration**, **Server**, then **Set up email**. Fill in your mail provider's SMTP server, and the username and password of the mailbox that sends.
+   The port follows the encryption: 465 for TLS, 587 for STARTTLS.
 
    ![The form for the SMTP server: its name, port, encryption, login and the sender.](images/email-set-up.png)
 

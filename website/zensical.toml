@@ -6,7 +6,7 @@
 
 [project]
 site_name = "Tracegale"
-site_description = "Open-source, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs."
+site_description = "Source-available, self-hosted fleet management for Zephyr devices: crash reports, over-the-air updates, metrics and logs."
 site_url = "https://jvrpapa05.github.io/tracegale-firmware/"
 copyright = "Copyright 2026 PHITES Embedded Research and Development on Engineering"
 docs_dir = "docs"
@@ -19,7 +19,9 @@ extra_css = ["stylesheets/extra.css"]
 [project.theme]
 language = "en"
 logo = "assets/logo.svg"
-favicon = "assets/logo.svg"
+favicon = "assets/favicon.svg"
+# No fonts from Google: extra.css has the web view's own.
+font = false
 features = [
   "content.code.annotate",
   "content.code.copy",

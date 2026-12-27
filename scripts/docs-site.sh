@@ -6,7 +6,10 @@
 # guides, the firmware, server and protocol guides, the board list and the test reports; Zensical turns them into a static
 # site, and scripts/protocol-pdf.sh prints the protocol's specification beside it. Zensical and its dependencies are
 # installed from website/requirements.txt, pinned by hash.
-# Usage: scripts/docs-site.sh [--serve]   --serve also serves it at http://127.0.0.1:8000 while you edit
+# scripts/docs_finish.py then makes the site load nothing from anywhere else.
+# Usage: scripts/docs-site.sh [--serve|--server]
+#   --serve    serves it at http://127.0.0.1:8000 while you edit
+#   --server   builds it into out/site-server instead, for the server's image, which has it under /docs/
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -22,7 +25,11 @@ fi
 
 python3 "$repo/scripts/api_docs.py" --check
 work="$repo/out/site-src"
-python3 "$repo/scripts/docs_site.py" "$repo" "$work"
+out="$repo/out/site" kind=()
+if [ "${1:-}" = "--server" ]; then
+  out="$repo/out/site-server" kind=(--server)
+fi
+python3 "$repo/scripts/docs_site.py" "$repo" "$work" "${kind[@]}"
 PYTHON="$venv/bin/python" "$repo/scripts/protocol-pdf.sh" "$work/docs/reference/protocol/tracegale-device-protocol-1.pdf"
 cd "$work"
 if [ "${1:-}" = "--serve" ]; then
@@ -30,6 +37,7 @@ if [ "${1:-}" = "--serve" ]; then
 fi
 # Strict: a broken link or a page missing from the navigation fails the build.
 "$venv/bin/zensical" build --clean --strict
-rm -rf "$repo/out/site"
-mv "$work/site" "$repo/out/site"
-echo "The docs site is in $repo/out/site: $(find "$repo/out/site" -name '*.html' | wc -l) pages."
+python3 "$repo/scripts/docs_finish.py" "$work/site" "$tools/npm" "${kind[@]}"
+rm -rf "$out"
+mv "$work/site" "$out"
+echo "The docs site is in $out: $(find "$out" -name '*.html' | wc -l) pages."

@@ -23,7 +23,7 @@ You need one Linux machine with [Docker and Docker Compose](https://docs.docker.
 
     !!! info "Early access"
 
-        The server will be open source once it's proven on real hardware. Until then, developers and hobbyists can ask for
+        The server will be published, source-available, once it's proven on real hardware. Until then, developers and hobbyists can ask for
         it: open an issue titled "Early access" in the
         [firmware repository](https://github.com/jvrpapa05/tracegale-firmware/issues).
 

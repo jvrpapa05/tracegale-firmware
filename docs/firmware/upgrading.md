@@ -44,6 +44,16 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.37 to 1.0.0-rc.38
+
+Nothing in the firmware changed, and the database stays the same.
+
+| If you | Then |
+|---|---|
+| Work for a company with 100 people or more, or with 1,000,000 US dollars of revenue a year or more | You need a commercial licence for the server from this version on. Write to vince@innotech.ph. Nothing stops working meanwhile |
+| Sell Tracegale, or host it for others as a business | You need a commercial licence too, whatever your size |
+| Have bookmarks to the server's Help pages | They lead to the documentation in the server |
+
 ## From 1.0.0-rc.36 to 1.0.0-rc.37
 
 Only the server's web app changed. There's nothing to do.
