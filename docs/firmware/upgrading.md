@@ -44,6 +44,10 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.36 to 1.0.0-rc.37
+
+Only the server's web app changed. There's nothing to do.
+
 ## From 1.0.0-rc.35 to 1.0.0-rc.36
 
 The database moves to version 28, so going back to rc.35 afterwards needs the backup that the upgrade makes. Nothing in the firmware's behaviour changed.

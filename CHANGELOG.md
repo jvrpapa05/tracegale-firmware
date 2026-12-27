@@ -4,6 +4,14 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.37 (2026-12-27)
+
+What to do to move from rc.36: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **"What's new" on the Server page is easy to read.** It showed the raw text, with asterisks.
+- **A tidier Version section.** What's running and what's available are side by side. An update that went well pops up once, and no longer leaves a green box.
+- **A server that has never looked for updates says so.** It called its version the newest.
+
 ## 1.0.0-rc.36 (2026-12-27)
 
 What to do to move from rc.35: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
