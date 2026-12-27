@@ -4,7 +4,7 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
-## 1.0.0-rc.38 (unreleased)
+## 1.0.0-rc.38 (2026-12-27)
 
 What to do to move from rc.37: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
 
