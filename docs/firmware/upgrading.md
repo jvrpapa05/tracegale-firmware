@@ -44,6 +44,13 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.39 to 1.0.0-rc.40
+
+Nothing in the firmware changed. The database gets a new version by itself, in seconds.
+
+API tokens you already have keep their full access. To limit one, make a new token on your account page with only the access it needs, put it where the old one is used, and
+revoke the old one.
+
 ## From 1.0.0-rc.38 to 1.0.0-rc.39
 
 Only the server's web app changed. There's nothing to do.

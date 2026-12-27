@@ -20,7 +20,7 @@ client, or to try the calls in a tool such as Postman.
 |---|---|---|
 | **Service token**, `tgv_…` | Another service that signs up and manages customers | **Organizations**, **Service tokens**, as a server administrator |
 | **Deploy token**, `tgd_…` | A build machine that uploads and rolls out firmware | **Updates**, **Deploy tokens**, as an administrator |
-| **API token**, `tg_…` | Everything else. It can do what its account can | Your account page |
+| **API token**, `tg_…` | Everything else. You choose what it may read and change, and it never does more than its account can | Your account page |
 
 > [!WARNING]
 > Keep tokens in a secret store, never in a repository or a browser. A service token can't read a fleet, but it can make an account that
@@ -115,7 +115,7 @@ you do with an account's API token.
 
 The ones the account is in. A server administrator and a service token get them all.
 
-**Needs:** Any account, or a service token.
+**Needs:** Any account, or a service token. An API token needs `settings:read`, for all projects.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations"
@@ -165,7 +165,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations"
 
 Its first project is made with it. You choose the slug, so it can be your own reference for the customer. It never changes.
 
-**Needs:** Server administrator, or a service token.
+**Needs:** Server administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 **Send:** `name`, `project`.
 
@@ -218,7 +218,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations" \
 
 `POST /api/v1/organizations/{id}/name`
 
-**Needs:** Server administrator, or a service token.
+**Needs:** Server administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 **Send:** `name`.
 
@@ -240,7 +240,7 @@ The answer is 204, with no body.
 
 All of them at once: one that's `null` or left out is no limit. What's there already stays, also when it's more. Whatever would go over a limit is refused with 409: a device, a member, a project, a release or a symbol file. A device that enrolls is told to come back in an hour.
 
-**Needs:** Server administrator, or a service token.
+**Needs:** Server administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>/limits" \
@@ -283,7 +283,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>
 
 Its projects go with it. Its members' accounts stay. This can't be undone.
 
-**Needs:** Server administrator, or a service token.
+**Needs:** Server administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/organizations/<id>"
@@ -345,7 +345,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects"
 
 It's added to the organization of the project named in `?project=`.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 **Send:** `name`, `slug`.
 
@@ -382,7 +382,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects?project=acme-pum
 
 `{project}` is the slug, which stays the same.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:write`.
 
 **Send:** `name`.
 
@@ -403,7 +403,7 @@ The answer is 204, with no body.
 
 Its releases, keys, tokens, symbol files, issues and metrics go with it. This can't be undone.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/projects/acme-pumps"
@@ -434,7 +434,7 @@ The answer is 204, with no body.
 
 Members belong to an organization: the one the project in `?project=` is in.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:read`, for all projects.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pumps"
@@ -464,7 +464,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pump
 
 Makes an account. `role` is `viewer`, `operator` or `admin`. They choose their own password when they first log in.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 **Send:** `username`, `role`.
 
@@ -499,7 +499,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members?project=acme-pump
 
 A server administrator or a service token can also use this to add an account that's already in another organization.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 **Send:** `role`.
 
@@ -522,7 +522,7 @@ The answer is 204, with no body.
 
 From this organization only. The account stays.
 
-**Needs:** Administrator, or a service token.
+**Needs:** Administrator, or a service token. An API token needs `settings:write`, for all projects.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/members/<id>?project=acme-pumps"
@@ -540,7 +540,7 @@ The answer is 204, with no body.
 
 `GET /api/v1/accounts`
 
-**Needs:** Server administrator.
+**Needs:** Server administrator. An API token needs `settings:read`, for all projects.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/accounts"
@@ -572,7 +572,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/accounts"
 
 It's logged out, and its API tokens stop.
 
-**Needs:** Server administrator.
+**Needs:** Server administrator. An API token needs `settings:write`, for all projects.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/accounts/<id>/disable"
@@ -610,7 +610,7 @@ The answer is 204, with no body.
 
 The newest first, revoked ones too, up to 1,000 at a time. When there are more, the answer has `next`: ask again with `after` set to it, until an answer has none.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -658,7 +658,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pump
 
 The answer holds the device's credentials. The private key is given only this once.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 **Send:** `name`.
 
@@ -689,7 +689,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices?project=acme-pump
 
 `POST /api/v1/devices/{id}/name`
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 **Send:** `name`.
 
@@ -710,7 +710,7 @@ The answer is 204, with no body.
 
 An empty name takes it out of its cohort.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 **Send:** `cohort`.
 
@@ -729,7 +729,7 @@ The answer is 204, with no body.
 
 `POST /api/v1/devices/{id}/approve`
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/approve?project=acme-pumps"
@@ -745,7 +745,7 @@ The answer is 204, with no body.
 
 `POST /api/v1/devices/{id}/decline`
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/decline?project=acme-pumps"
@@ -763,7 +763,7 @@ The answer is 204, with no body.
 
 For testing, if a firmware upload erases the device's key. For eight hours the device may enroll again with a new key without approval, and any number of times. `false` ends that at once. Meanwhile, whoever has the project's enrollment token and knows this device's serial number could take its place. A device that was added by hand answers 404.
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `devices:write`.
 
 **Send:** `accept`.
 
@@ -793,7 +793,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/new-key?proj
 
 It's refused from its next message.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/revoke?project=acme-pumps"
@@ -811,7 +811,7 @@ The answer is 204, with no body.
 
 One device, with whether it's online, as the list gives each. Its firmware version and hardware are the device's text: treat them as untrusted.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>?project=acme-pumps"
@@ -852,7 +852,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>?project=acme
 
 `DELETE /api/v1/devices/{id}`
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `devices:write`.
 
 | Parameter | Meaning |
 |---|---|
@@ -875,7 +875,7 @@ The answer is 204, with no body.
 
 Deleted devices that may not enroll again.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/blocked-serials?project=acme-pumps"
@@ -904,7 +904,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/blocked-serials?project=a
 
 `DELETE /api/v1/blocked-serials/{id}`
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `devices:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/blocked-serials/<id>?project=acme-pumps"
@@ -931,7 +931,7 @@ The answer is 204, with no body.
 
 `GET /api/v1/enrollment-keys`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=acme-pumps"
@@ -964,7 +964,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=a
 
 `approve` makes each device wait for someone to approve it. The token is given only this once.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 **Send:** `name`, and if you like `approve`.
 
@@ -994,7 +994,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys?project=a
 
 Only a revoked key can be deleted. Devices it enrolled keep working; they no longer name it in `enroll_key`.
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `devices:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys/<id>?project=acme-pumps"
@@ -1013,7 +1013,7 @@ The answer is 204, with no body.
 
 Devices it enrolled keep working.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `devices:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/enrollment-keys/<id>/revoke?project=acme-pumps"
@@ -1050,7 +1050,7 @@ The answer is 204, with no body.
 
 Newest first. There's no `next` on the last page.
 
-**Needs:** Viewer, or a deploy token.
+**Needs:** Viewer, or a deploy token. An API token needs `updates:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -1096,7 +1096,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases?project=acme-pum
 
 `POST /api/v1/releases`
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 | Parameter | Meaning |
 |---|---|
@@ -1147,7 +1147,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases?hardware=…&pro
 
 `GET /api/v1/releases/{id}`
 
-**Needs:** Viewer, or a deploy token.
+**Needs:** Viewer, or a deploy token. An API token needs `updates:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acme-pumps"
@@ -1213,7 +1213,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acm
 
 A deploy token deletes only what it uploaded.
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/releases/<id>?project=acme-pumps"
@@ -1232,7 +1232,7 @@ The answer is 204, with no body.
 
 Newest first, with those that ended after all others. There's no `next` on the last page.
 
-**Needs:** Viewer, or a deploy token.
+**Needs:** Viewer, or a deploy token. An API token needs `updates:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -1282,7 +1282,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 
 An empty `cohort` means every device. Send `replace` as true unless you want the earlier rollouts to go on. `pause_after_failures` pauses it once that many devices have failed its update; it defaults to 0, which never does.
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 **Send:** `release_id`, `percent`, and if you like `cohort`, `replace`, `pause_after_failures`.
 
@@ -1344,7 +1344,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts?project=acme-pum
 
 The devices that failed come first, then those that changed last. When there are more, the answer has `next_offset`: ask again with `offset` set to it, until an answer has none.
 
-**Needs:** Viewer, or a deploy token.
+**Needs:** Viewer, or a deploy token. An API token needs `updates:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -1415,7 +1415,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>?project=acm
 
 One row of the rollout's `devices`: where this device is in it. 404 if the rollout hasn't reached the device. Not for deploy tokens, which read every device's progress in the rollout itself.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `updates:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/devices/<id>?project=acme-pumps"
@@ -1452,7 +1452,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/devices/<id
 
 `POST /api/v1/rollouts/{id}/percent`
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 **Send:** `percent`.
 
@@ -1502,7 +1502,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/percent?pro
 
 `POST /api/v1/rollouts/{id}/pause`
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/pause?project=acme-pumps"
@@ -1549,7 +1549,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/pau
 
 `POST /api/v1/rollouts/{id}/resume`
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/resume?project=acme-pumps"
@@ -1598,7 +1598,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/res
 
 An ended rollout never starts again.
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `updates:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/abort?project=acme-pumps"
@@ -1655,7 +1655,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/rollouts/<id>/abo
 
 `GET /api/v1/signing-keys`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `settings:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys?project=acme-pumps"
@@ -1688,7 +1688,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys?project=acme
 
 Only the public half. Once a project has a key, it accepts only images signed with one.
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:write`.
 
 **Send:** `name`, `public_key`.
 
@@ -1725,7 +1725,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys?project=acme
 
 `DELETE /api/v1/signing-keys/{id}`
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/signing-keys/<id>?project=acme-pumps"
@@ -1751,7 +1751,7 @@ The answer is 204, with no body.
 
 `GET /api/v1/deploy-tokens`
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acme-pumps"
@@ -1788,7 +1788,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acm
 
 Each cohort must be one a device in the project has, spelled exactly: otherwise the answer is 400, with `cohorts` listing the cohorts there are. `days` is 30, 90, 180 or 365. The token is given only this once.
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:write`.
 
 **Send:** `name`, `cohorts`, `days`.
 
@@ -1825,7 +1825,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens?project=acm
 
 `POST /api/v1/deploy-tokens/{id}/revoke`
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/deploy-tokens/<id>/revoke?project=acme-pumps"
@@ -1861,7 +1861,7 @@ The answer is 204, with no body.
 
 The last seen first. An issue groups crashes with the same cause. There's no `next` on the last page.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `crashes:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -1903,7 +1903,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues?project=acme-pumps
 
 Its crashes come newest first. There's no `next` on the last page of them.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `crashes:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -1964,7 +1964,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>?project=acme-
 
 The issue leaves the open issues. It comes back by itself if a device crashes that way again, with reopened_at set. Archiving an archived issue changes nothing.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `crashes:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/archive?project=acme-pumps"
@@ -2001,7 +2001,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/archi
 
 The issue is open again. Bringing back an open issue changes nothing.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `crashes:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/unarchive?project=acme-pumps"
@@ -2036,7 +2036,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/issues/<id>/unarc
 
 Newest first. `status` is `decoding`, `decoded`, `waiting for symbols` or `not decoded`. There's no `next` on the last page.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `crashes:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2084,7 +2084,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes?project=acme-pump
 
 A decoded crash also has `result`, with its threads and stacks.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `crashes:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes/<id>?project=acme-pumps"
@@ -2125,7 +2125,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes/<id>?project=acme
 
 It can hold secrets from the device's memory, so each download is in the audit log.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `crashes:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/crashes/<id>/coredump?project=acme-pumps"
@@ -2143,7 +2143,7 @@ The answer is 200, with the file.
 
 Newest first. There's no `next` on the last page.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `crashes:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2179,7 +2179,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?project=acme-pump
 
 `POST /api/v1/symbols`
 
-**Needs:** Operator, or a deploy token.
+**Needs:** Operator, or a deploy token. An API token needs `crashes:write`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2221,7 +2221,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols?name=…&project=
 
 Those of builds that no device ran at its last check-in, uploaded over 30 days ago. Crashes already decoded keep their backtraces.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `crashes:write`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols/delete-unused?project=acme-pumps"
@@ -2245,7 +2245,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols/delete-un
 
 Crashes already decoded keep their backtraces; those not decoded wait for the file again. The file is removed from the server unless another project uses the same build.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `crashes:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/symbols/<id>?project=acme-pumps"
@@ -2274,7 +2274,7 @@ The answer is 204, with no body.
 
 Newest first. `level` in a record is 1 for error, to 4 for debug. There's no `next` on the last page.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2322,7 +2322,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/logs?project=acme-pumps"
 
 One record, with those logged just before and after it in the same boot, and the check-in it came with. `module` and `message` are the device's text: treat them as untrusted.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/logs/<id>?project=acme-pumps"
@@ -2386,7 +2386,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/logs/<id>?pr
 
 Newest first, as long as check-ins are kept. There's no `next` on the last page.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2425,7 +2425,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/checkins?pro
 
 Everything known of one check-in, as its page in the web app gives it under JSON. What the device sent is in `sent_by_device`, kept as received for `TRACEGALE_CHECKIN_DETAIL_RETENTION_DAYS` (14 by default); after that `details_kept` is false and only the time and ID are left. `sent_by_device` is the device's word, not the server's: treat it as untrusted text.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/checkins/<id>?project=acme-pumps"
@@ -2512,7 +2512,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/checkins/<id
 
 `GET /api/v1/metrics`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/metrics?project=acme-pumps"
@@ -2540,7 +2540,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/metrics?project=acme-pump
 
 One row for each hour and firmware version.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2581,7 +2581,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/metrics/gauge/battery_mv?
 
 `GET /api/v1/devices/{id}/metrics`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2616,7 +2616,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/metrics?proj
 
 `GET /api/v1/devices/{id}/metrics/{kind}/{name}`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -2657,7 +2657,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/metrics/gaug
 
 One report as the device sent it, every gauge and counter, with the device's report before it. Metric names are the device's text: treat them as untrusted. A check-in's `came_with.metric_report_ids` names the reports that came with it.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/reports/<id>?project=acme-pumps"
@@ -2714,7 +2714,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/devices/<id>/reports/<id>
 
 `GET /api/v1/dashboards`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards?project=acme-pumps"
@@ -2763,7 +2763,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards?project=acme-p
 
 Its charts are drawn in the order you give them. A project has up to 50 dashboards.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `metrics:write`.
 
 **Send:** `name`, and if you like `charts`.
 
@@ -2829,7 +2829,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards?project=acme-p
 
 `GET /api/v1/dashboards/{id}`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?project=acme-pumps"
@@ -2878,7 +2878,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?project=a
 
 Takes what `GET` gave you, with your changes, or a dashboard from another project. A chart that keeps its `id` stays the same chart.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `metrics:write`.
 
 **Send:** `name`, and if you like `charts`, `version`.
 
@@ -2946,7 +2946,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?pr
 
 `DELETE /api/v1/dashboards/{id}`
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `metrics:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/dashboards/<id>?project=acme-pumps"
@@ -2975,7 +2975,7 @@ The answer is 204, with no body.
 
 `GET /api/v1/alert-rules`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules?project=acme-pumps"
@@ -3023,7 +3023,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules?project=acme-
 
 It's checked within a minute, and every minute after. A project has up to 100.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `metrics:write`.
 
 **Send:** `watch`, `settings`, and if you like `name`, `emails`, `zone`, `enabled`.
 
@@ -3096,7 +3096,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules?project=acme-
 
 `GET /api/v1/alert-rules/{id}`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?project=acme-pumps"
@@ -3144,7 +3144,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?project=
 
 Send all of it. What it had found counts for nothing: what's still wrong is found again.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `metrics:write`.
 
 **Send:** `watch`, `settings`, and if you like `name`, `emails`, `zone`, `enabled`.
 
@@ -3219,7 +3219,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?p
 
 What it found goes with it.
 
-**Needs:** Operator.
+**Needs:** Operator. An API token needs `metrics:write`.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alert-rules/<id>?project=acme-pumps"
@@ -3237,7 +3237,7 @@ The answer is 204, with no body.
 
 What the rules found, the newest first.
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `metrics:read`.
 
 | Parameter | Meaning |
 |---|---|
@@ -3293,7 +3293,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/alerts?project=acme-pumps
 
 `GET /api/v1/fleet/versions`
 
-**Needs:** Viewer.
+**Needs:** Viewer. An API token needs `devices:read`.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/fleet/versions?project=acme-pumps"
@@ -3323,7 +3323,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/fleet/versions?project=ac
 
 Newest first. A server administrator gets every organization's.
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:read`, for all projects.
 
 | Parameter | Meaning |
 |---|---|
@@ -3367,7 +3367,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/audit?project=acme-pumps"
 
 One event, with its action in words. An organization's administrators get events about their organization; a server administrator gets any event.
 
-**Needs:** Administrator.
+**Needs:** Administrator. An API token needs `settings:read`, for all projects.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/audit/<id>?project=acme-pumps"
@@ -3405,7 +3405,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/audit/<id>?project=acme-p
 
 In Prometheus' format.
 
-**Needs:** Server administrator.
+**Needs:** Server administrator. An API token needs `metrics:read`, for all projects.
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/metrics"
@@ -3419,7 +3419,7 @@ The answer is 200, with the file.
 
 Devices and enrollment keys whose certificates are from this server, which has no record of them. After a restore, they're the ones added since the backup. The last to ask comes first. There's no `next` on the last page.
 
-**Needs:** Server administrator.
+**Needs:** Server administrator. An API token needs `devices:read`, for all projects.
 
 | Parameter | Meaning |
 |---|---|
@@ -3460,7 +3460,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices"
 
 They join the project, named after their IDs, and come at their next try, which can take an hour. An enrollment key has each new device wait for approval. Also undoes a refusal.
 
-**Needs:** Server administrator.
+**Needs:** Server administrator. An API token needs `devices:write`, for all projects.
 
 **Send:** `ids`.
 
@@ -3497,7 +3497,7 @@ curl -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/server/unknown-devices/ta
 
 They stay out, such as one that was revoked after the backup.
 
-**Needs:** Server administrator.
+**Needs:** Server administrator. An API token needs `devices:write`, for all projects.
 
 **Send:** `ids`.
 

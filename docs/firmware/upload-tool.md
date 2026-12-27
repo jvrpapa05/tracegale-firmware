@@ -17,7 +17,7 @@ flowchart LR
 | | Where it comes from |
 |---|---|
 | **Server** | The address of the web app, such as `https://fleet.example.com:8444` |
-| **Token** | An API token, `tg_…`, from your account page. Its account must be an operator or an administrator of the project |
+| **Token** | An API token, `tg_…`, from your account page, with **Crashes** and **Updates** at **Read and write**. Its account must be an operator or an administrator of the project |
 | **Project** | Its short name, on the same page |
 | **Hardware** | The name that the devices report, on each device's page |
 | **Cohort** | Which devices get it. Empty means **every device** with that hardware |

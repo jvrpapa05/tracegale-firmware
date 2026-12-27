@@ -28,15 +28,19 @@ Uploading the same file twice does no harm.
 
 A CI pipeline that deploys with a deploy token can upload the ELF file in the same step: see [From CI](07-updates.md#from-ci). Under **Uploaded**, the list shows `CI` and the token's name for those, `Web` for the web app and `API` for an API token.
 
-1. Choose your name at the foot of the sidebar, then **Your account**. Under **API tokens**, name the token after the machine, and choose **Create**.
+1. Choose your name at the foot of the sidebar, then **Your account**. Beside **API tokens**, choose **New token**.
 
-![Your account page. New tokens are made in the outlined box.](images/account-tokens.png)
+![Your account page. New token is at the right of API tokens.](images/account-tokens.png)
 
-2. Copy the token into your build system's secret store. It's shown only this once.
+2. Name it after the machine. Beside **Crashes**, choose **Read and write**, and leave the rest at **None**. Choose **Create token**.
+
+![A token for one job: it can upload symbol files, and nothing else.](images/token-form.png)
+
+3. Copy the token into your build system's secret store. It's shown only this once.
 
 ![A new token, shown once.](images/token-created.png)
 
-3. After each build, upload the ELF file. **Symbols**, **From a script or CI** shows this command with your server's address, and how to get `server-ca.pem`:
+4. After each build, upload the ELF file. **Symbols**, **From a script or CI** shows this command with your server's address, and how to get `server-ca.pem`:
 
 ```sh
 curl --cacert server-ca.pem -H "Authorization: Bearer $TRACEGALE_TOKEN" \
@@ -49,7 +53,7 @@ curl --cacert server-ca.pem -H "Authorization: Bearer $TRACEGALE_TOKEN" \
 > Behind a proxy with a public certificate, such as Pangolin? Leave out `--cacert server-ca.pem`.
 
 > [!WARNING]
-> **The token acts as you.** Keep it out of repositories, and revoke it on your account page when the machine is retired.
+> Keep the token out of repositories, and revoke it on your account page when the machine is retired. It ends by itself on the day you chose, so make the next one in time.
 
 ## Delete old ones
 

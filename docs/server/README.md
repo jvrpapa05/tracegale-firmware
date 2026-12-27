@@ -116,13 +116,36 @@ The guide "Manage members and projects" covers the web app. What else there is:
 | Task | How |
 |---|---|
 | Choose the project in the API | Add `?project=<short name>`, unless the token's account can see only one. A call that needs it and lacks it gets 400, with the account's projects listed |
-| Make an API token | Your account page. Or on the server: `docker compose exec server /tracegale create-api-token <username> <name>` |
+| Make an API token | Your account page. Or on the server, with full access: `docker compose exec server /tracegale create-api-token <username> <name>` |
 | Replace a forgotten password | `docker compose exec server /tracegale reset-password <username>` |
 | See which firmware the fleet runs | **Overview**, or `GET /api/v1/fleet/versions` |
 | Read the audit log | **Audit log**, or `GET /api/v1/audit` with an administrator's token, filtered by `user` and `action`, paged with `before` |
 | Let CI deploy firmware | A [deploy token](#deploy-tokens), which can do nothing else |
 
-An API token acts as its account, with the role it has at the time. A build machine needs an operator's.
+### What an API token may do
+
+You choose it when you make the token. It never does more than its account may at the time: to change something, the account has to be an operator or an administrator.
+
+| Area | What's in it | In the API |
+|---|---|---|
+| Devices | Devices, check-ins, cohorts and enrollment keys | `devices` |
+| Crashes | Issues, crashes, coredumps and symbol files | `crashes` |
+| Metrics | Metrics, logs, dashboards and alerts | `metrics` |
+| Updates | Releases and rollouts | `updates` |
+| Settings | Members, projects, signing keys, deploy tokens and the audit log | `settings` |
+
+- **Each area** is nothing, read, or read and write.
+- **Projects:** all of yours, or only some. Members, organizations, the audit log and the server's measurements belong to more than one project, so they need a token for all.
+- **It ends** after 30 days, 90 days or a year, or when you revoke it.
+- **Every token can list its projects,** with `GET /api/v1/projects`.
+
+A call that the token can't make gets 403, and says what's missing:
+
+```json
+{"error": "this token has no write access to updates. It has: Read: Devices, Updates. Create another on your account page", "needs": "updates:write"}
+```
+
+Tokens made before 1.0.0-rc.40 keep their full access. Your account page shows which they are.
 
 Every call is in the [API reference](api.md).
 
@@ -818,8 +841,8 @@ docker compose exec server /tracegale after-restore 2026-12-17T03:15:00Z
 <!-- icon: lucide/activity -->
 <!-- summary: Prometheus measurements, and the alerts worth having. -->
 
-The server's own measurements are at `/api/v1/server/metrics` on the admin port, in Prometheus' text format, for a server
-administrator's API token:
+The server's own measurements are at `/api/v1/server/metrics` on the admin port, in Prometheus' text format. They need an API token of a
+server administrator, with **Metrics** at **Read** and for all projects:
 
 ```yaml
 scrape_configs:

@@ -35,7 +35,7 @@ client, or to try the calls in a tool such as Postman.
 |---|---|---|
 | **Service token**, `tgv_…` | Another service that signs up and manages customers | **Organizations**, **Service tokens**, as a server administrator |
 | **Deploy token**, `tgd_…` | A build machine that uploads and rolls out firmware | **Updates**, **Deploy tokens**, as an administrator |
-| **API token**, `tg_…` | Everything else. It can do what its account can | Your account page |
+| **API token**, `tg_…` | Everything else. You choose what it may read and change, and it never does more than its account can | Your account page |
 
 > [!WARNING]
 > Keep tokens in a secret store, never in a repository or a browser. A service token can't read a fleet, but it can make an account that
@@ -155,6 +155,9 @@ def call(path, method, op, common, schemas):
     if "description" in op:
         out += [op["description"], ""]
     out += [f"**Needs:** {ROLES[op['x-role']]}{TOKENS.get(op.get('x-token'), '')}.", ""]
+    if op["x-access"] != "any":
+        everywhere = ", for all projects" if op.get("x-projects") == "all" else ""
+        out[-2] += f" An API token needs `{op['x-access']}`{everywhere}."
     parameters = [common[p["$ref"].split("/")[-1]] if "$ref" in p else p for p in op.get("parameters", [])]
     own = [p for p in parameters if p["in"] == "query" and p["name"] != "project"]
     if own:

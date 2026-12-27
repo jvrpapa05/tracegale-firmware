@@ -23,7 +23,7 @@ whole view switches to it. Scripts name a project by its short name, which your 
 | **Server administrator** | Work in every project, add organizations, make service tokens, and disable accounts. It's for the whole install, not one organization |
 
 > [!TIP]
-> Give each person the least they need. An API token can do what its account can, so a build machine's token belongs to an operator.
+> Give each person the least they need, and each API token too: you choose what it may read and change, in which projects, and for how long. It never does more than its account can.
 
 ## Add someone
 

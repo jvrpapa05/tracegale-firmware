@@ -60,15 +60,13 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
   ([server sizes](../server/README.md#what-machine-it-needs)).
 - **The MQTT broker uses one processor core,** so a fleet of more than about 50,000 devices is back from an outage sooner over HTTPS. Day to day it
   has plenty of room: [how far one server goes](../server/scale.md).
-- **One-click updates wait for published images.** Until then, upgrade with `upgrade.sh`, which backs up first.
-- **Alerts:** the overview marks a full disk or a missed backup, and every measurement is there for Prometheus, but Tracegale
-  sends no email or message itself.
+- **Alerts go by email only.** For anything else, such as a chat, let Prometheus read the server's measurements.
 - **Backups stay on the server's own disk.** Copy them somewhere else; [Back up](../server/README.md#back-up) says how.
 - **A device added by hand before 1.0.0-rc.18 isn't on the MQTT broker's revocation list** when it's revoked: its certificate
   wasn't kept. The server still refuses everything it sends. Devices added since, enrolled devices and enrollment keys are.
 - **Device certificates can't be rotated remotely.** If a device's key leaks, revoke the device and provision it again.
 - **Symbol files have no total limit.** Delete those of builds no device runs any more.
-- **An account's API tokens have no end date.** Revoke those you don't use. Deploy and service tokens do end.
+- **An API token can be made without an end,** and those from before 1.0.0-rc.40 have none. Revoke those you don't use.
 - **Metrics:** a counter can be counted twice when a reply is lost, and fleet figures go in the hour a report arrived.
 - **Secrets are files on Docker volumes,** protected by permissions. Someone with root on the host can read them; backups hold
   them encrypted.

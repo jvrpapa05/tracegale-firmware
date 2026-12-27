@@ -4,6 +4,17 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.40 (2026-12-27)
+
+What to do to move from rc.39: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Pages change without loading again.** A link, a filter or a form changes only what's different on the page. Back and Forward work as always.
+- **The address stays the same** while you move or zoom a time line. Loading the page again keeps the time you were looking at.
+- **Logs are in two columns on a phone:** time and module, then device and message.
+- **API tokens that do only what they're for.** For each one you choose what it may read and change, in which projects, and when it ends. Tokens you already have keep working, with full access; your
+  account page shows which they are.
+- **The API reference says which access each call needs,** and a refused call says what's missing.
+
 ## 1.0.0-rc.39 (2026-12-27)
 
 What to do to move from rc.38: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
