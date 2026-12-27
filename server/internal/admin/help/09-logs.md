@@ -22,6 +22,19 @@ That's all. Info, warnings and errors are kept in 2 KB of RAM, and sent with eac
 | A whole module | Name it in `CONFIG_TRACEGALE_LOGS_EXCLUDE` |
 | Everything but warnings and errors | `CONFIG_TRACEGALE_LOGS_LEVEL=2` |
 
+## Name your modules
+
+Each record shows which part of the firmware logged it. Register a part's name in one of its files, and declare it in the others:
+
+```c
+LOG_MODULE_REGISTER(pump);  /* in one file, such as pump.c */
+LOG_MODULE_DECLARE(pump);   /* in every other file of the same part, such as pump_uart.c */
+```
+
+Both take a level too, such as `LOG_MODULE_DECLARE(pump, LOG_LEVEL_WRN)` for warnings and errors only. Give the same level in every file of a part. Without one, it's `CONFIG_LOG_DEFAULT_LEVEL`.
+
+If two files register the same name, the build ends with "multiple definition".
+
 ## Search
 
 Open **Logs**. Search for any part of a message, and choose a level, a device and a period.
@@ -31,11 +44,11 @@ Open **Logs**. Search for any part of a message, and choose a level, a device an
 | Column | Meaning |
 |---|---|
 | **Time** | When the device logged it. **(arrived)** means that the device couldn't say, so it's when the server got it |
-| **Module** | The part of the firmware, from its `LOG_MODULE_REGISTER()` |
+| **Module** | The part of the firmware, by the name it registered |
 
 ## One device
 
-A device's page lists what it logged, by day, with its check-ins, crashes and updates between, so you can see which records came in with which check-in. Check-ins with nothing between them are one row.
+A device's page lists what it logged, by day, with its check-ins, crashes and updates between, so you can see which records came in with which check-in. Check-ins with nothing between them are one row. **Show more** at its end goes further back.
 
 | Row | Time from |
 |---|---|

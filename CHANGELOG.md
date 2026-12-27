@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.41 (2026-12-27)
+
+What to do to move from rc.40: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **The menu no longer covers the page.** In a window that's half a screen wide, or on a tablet, opening it moves the page aside, and it stays open until you close it. On a phone it slides over the
+  page, which is dimmed meanwhile.
+- **A little movement.** The menu and side panels slide, another page fades in, a button gives way when it's pressed, and what has just arrived is tinted for a moment. It's short, and there's none for
+  someone whose system asks for less.
+- **Show more on a device's page.** The list of what happened goes on in place, 100 rows at a time.
+- **Check-ins no longer push logs out of that list.** For a device that checks in every few seconds, it showed a few minutes and hardly any logs.
+- **Time lines of long periods are faster** for devices that check in often.
+- **The guide to logs shows how to name the parts of your firmware,** also when a part has several files.
+
 ## 1.0.0-rc.40 (2026-12-27)
 
 What to do to move from rc.39: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

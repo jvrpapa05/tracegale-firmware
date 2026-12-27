@@ -4,7 +4,7 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.0-rc.40 |
+| **Matches release** | Tracegale 1.0.0-rc.41 |
 | **Date** | 20 December 2026 |
 | **Status** | Draft, until Tracegale 1.0.0 is released |
 | **Author** | John Papa |
@@ -1376,6 +1376,7 @@ Tracegale release changed in the protocol, and each revision of this document.
 - **Tracegale 1.0.0-rc.38, 27 December 2026.** No change to messages.
 - **Tracegale 1.0.0-rc.39, 27 December 2026.** No change to messages.
 - **Tracegale 1.0.0-rc.40, 27 December 2026.** No change to messages.
+- **Tracegale 1.0.0-rc.41, 27 December 2026.** No change to messages.
 
 ### 14.2 Revisions of this document
 

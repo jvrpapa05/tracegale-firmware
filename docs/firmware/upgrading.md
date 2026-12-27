@@ -44,6 +44,10 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.40 to 1.0.0-rc.41
+
+Nothing in the firmware or the database changed, and there's nothing to do.
+
 ## From 1.0.0-rc.39 to 1.0.0-rc.40
 
 Nothing in the firmware changed. The database gets a new version by itself, in seconds.
