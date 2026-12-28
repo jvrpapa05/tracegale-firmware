@@ -132,6 +132,8 @@ if [ ! -f "$ZEPHYR_BASE/drivers/ethernet/Kconfig.native_tap" ]; then
 fi
 west build -p always --no-sysbuild -b native_sim -d "$out/e2e" "$repo/firmware/samples/connect" -- \
   -DEXTRA_CONF_FILE="$sim_overlay"
+# Tracegale's options together with those of every board this Zephyr has: a dependency loop would stop the build on some of them.
+python3 "$repo/scripts/ci/kconfig_loops.py" "$out/e2e"
 python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e/zephyr/zephyr.exe"
 # In CI mode, the MQTT simulator builds and the QEMU run are left to the local check.
 if [ "$ci" = no ]; then

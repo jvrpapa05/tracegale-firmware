@@ -4,7 +4,7 @@
 """Turns a board survey (scripts/board-survey.sh) into docs/firmware/boards.md and the report's raw data.
 
 Usage: survey_report.py <survey out folder> <zephyr folder> <boards.md to write> <data folder to write>
-         [--hello-base <earlier twister.json>] [--connect-base <earlier twister.json>]
+         [--hello-base <earlier twister.json>] [--connect-base <earlier twister.json>] [--base-commit <what those were built from>]
 
 A --*-base report is a full run that a --retry-errors run only partly redid: entries in the newer report replace the
 same board's entries in it.
@@ -68,14 +68,25 @@ def cause(log, reason, board=""):
     return "Not yet explained: " + (reason or "no log")[:80], "unknown"
 
 
-def sizes(log):
+def application(log, app):
+    """The part of a build's log from the application's own link on. A build can make other images too, and prints the size of
+    each: MCUboot, or Arm's TF-M, whose sizes the first survey took for the application's on some boards (found 2026-12-28)."""
+    start = log.find(f"Performing build step for '{app}'")
+    linked = re.compile(r"Linking CX*X? executable zephyr/zephyr\.elf").search(log, max(start, 0))
+    return log[linked.end():] if linked else log
+
+
+def sizes(log, app):
     """The linker's flash and RAM use. Boards name their regions differently: FLASH, ROM, or an XIP region. Espressif's chips
     put data and code that runs from RAM in two regions of the same SRAM, dram0_0_seg and iram0_0_seg, so their RAM is both."""
+    log = application(log, app)
+
     def region(names):
         for name in names:
-            m = re.search(rf"^\s*{name}:\s+(\d+) B", log, re.M | re.I)
+            # The linker writes a round figure as KB or MB, such as "192 KB".
+            m = re.search(rf"^\s*{name}:\s+(\d+) (B|KB|MB) ", log, re.M | re.I)
             if m:
-                return int(m.group(1))
+                return int(m.group(1)) * {"b": 1, "kb": 1024, "mb": 1024 * 1024}[m.group(2).lower()]
         return None
     ram = region(["RAM", "SRAM", "DRAM", "IRAM"])
     if ram is None and region(["dram0_0_seg"]) is not None:
@@ -151,6 +162,7 @@ def main():
     p.add_argument("data", type=Path)
     p.add_argument("--hello-base")
     p.add_argument("--connect-base")
+    p.add_argument("--base-commit", help="what the earlier reports were built from")
     a = p.parse_args()
 
     out = a.out
@@ -167,6 +179,8 @@ def main():
         built_from = f"Tracegale commits `{stage_commits['hello']}` (the one line) and `{stage_commits['connect']}` (the whole stack)"
     else:
         built_from = f"Tracegale commit `{commit[:7]}`"
+    if a.base_commit:
+        built_from = f"Tracegale commit `{a.base_commit[:7]}`, and those that failed once more from `{commit[:7]}`"
     meta = json.loads((out / "twister-connect" / "twister.json").read_text())["environment"]
 
     a.data.mkdir(parents=True, exist_ok=True)
@@ -182,7 +196,7 @@ def main():
             else:
                 result = "error"
                 why, whose = cause(log, t.get("reason"), t["platform"])
-            flash, ram = sizes(log) if result == "built" else (None, None)
+            flash, ram = sizes(log, stage) if result == "built" else (None, None)
             rows.append({"stage": stage, "board": t["platform"], "vendor": vendor_of.get(t["platform"].split("/")[0].split("@")[0], "?"),
                          "arch": t.get("arch", ""), "scenario": t["name"], "result": result, "cause": why, "whose": whose,
                          "flash": flash, "ram": ram})
@@ -218,7 +232,7 @@ def main():
         f"Tracegale was built for every board Zephyr {meta.get('zephyr_version', '')} supports, with "
         f"`scripts/board-survey.sh`, from {built_from}, on {meta.get('run_date', '')[:10]}. Building isn't",
         "running: a board listed as built compiles and links with Tracegale, and real hardware is tested separately (see",
-        "[README.md](README.md)). Report: [the board survey](../reports/2026-11-15-board-survey.md).",
+        "[README.md](README.md)). Report: [the second board survey](../reports/2026-12-28-board-survey.md).",
         "",
         "Building misses what only shows when the firmware runs. On an ESP32-S2, which built, `tracegale status` faulted reading",
         "the build ID, until 1.0.0-rc.3 moved it to where Espressif's chips can read flash; see",
@@ -286,7 +300,7 @@ def main():
     for r in sorted((r for r in board_rows if r["stage"] == "hello" and r["result"] != "built"),
                     key=lambda r: (r["vendor"], r["board"])):
         lines.append(f"| {r['vendor']} | `{r['board']}` | {r['cause']} |")
-    lines += ["", f"Every board, with its result, is in [boards.csv](../reports/data/2026-11-15-board-survey/boards.csv).", ""]
+    lines += ["", f"Every board, with its result, is in [boards.csv](../reports/data/2026-12-28-board-survey/boards.csv).", ""]
     a.doc.write_text("\n".join(lines))
     print(f"hello: {h_built} built, {h_skip} skipped, {h_err} errors of {h_total}; "
           f"connect: {c_built} built, {c_skip} skipped, {c_err} errors of {c_total}")

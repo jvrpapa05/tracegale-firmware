@@ -110,6 +110,9 @@ config TRACEGALE_CRED_NRF_MODEM
 
 config TRACEGALE_CORE
 	def_bool TRACEGALE_TRANSPORT_HTTPS || TRACEGALE_TRANSPORT_MQTT || TRACEGALE_TRANSPORT_CUSTOM
+	# The hardware's ID, as the serial a device enrolls with. TRACEGALE_ENROLL itself can't ask for it: that depends on SETTINGS,
+	# and through a board's EEPROM and its flash back on HWINFO, a dependency loop that stops the build in Zephyr v4.5.
+	imply HWINFO if TRACEGALE_ENROLL_CERT != ""
 	help
 	  Set when the device has some way to reach the server.
 
@@ -323,7 +326,6 @@ config TRACEGALE_ENROLL
 	bool "Enroll with the server on first boot"
 	depends on TRACEGALE_CORE && SETTINGS
 	select BASE64
-	imply HWINFO
 	# PSA Crypto: in the nRF Connect SDK from v3.0 on Nordic's chips that brings its security library too, and before that
 	# NRF_SECURITY does. Elsewhere, including the SDK's simulator builds and Zephyr v3.7, which has no PSA_CRYPTO, Mbed TLS's
 	# own elliptic curves. ZEPHYR_NRF_MODULE is set in the SDK.

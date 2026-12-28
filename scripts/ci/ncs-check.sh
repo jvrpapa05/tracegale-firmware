@@ -108,6 +108,8 @@ if [ ! -f "$workspace/zephyr/drivers/ethernet/Kconfig.native_tap" ]; then
   sim_overlay=overlay-sim-v3.conf
 fi
 west build -p always --no-sysbuild -b native_sim -d "$out/e2e" "$sample" -- -DEXTRA_CONF_FILE="$sim_overlay"
+# Tracegale's options together with those of every board, Zephyr's and Nordic's: no dependency loop on any of them.
+python3 "$repo/scripts/ci/kconfig_loops.py" "$out/e2e"
 python3 "$repo/firmware/tests/e2e/run_e2e.py" "$out/e2e/zephyr/zephyr.exe"
 
 # A custom transport that enrolls, on an nRF52840 with the SDK's sysbuild and security library: an application whose own modem

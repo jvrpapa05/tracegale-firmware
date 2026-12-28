@@ -4,6 +4,16 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.42 (2026-12-28)
+
+What to do to move from rc.41: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **Tracegale builds again on 13 boards** with Microchip SAM and PIC32CX chips, on Zephyr v4.5. The build stopped with "Dependency loop", since rc.2. Building Tracegale for every board Zephyr
+  supports found it, and a new check now reads the options of all boards at once, on every supported version, before each release.
+- **A device that checks in every 5 to 10 seconds** no longer has some of its metrics reports put off. Nothing was lost, but its values came later than they should.
+- **The server's log says once an hour that a device sends too often,** and how many messages it refused, instead of a line for each message.
+- **The list of boards is new,** built with Zephyr v4.5.1, and some image sizes in it are corrected.
+
 ## 1.0.0-rc.41 (2026-12-27)
 
 What to do to move from rc.40: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

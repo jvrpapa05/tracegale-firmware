@@ -117,6 +117,8 @@ EOF
 # Its network: Zephyr turns a board's Ethernet driver on by itself, but a Wi-Fi board needs CONFIG_WIFI=y and a board whose
 # network is a cellular modem needs the modem driver and PPP (overlay-cellular.conf), so those are built a second time with
 # their link, which is what docs/firmware/boards.md reports for them. Thread and serial links aren't v1 links.
+# The size of Mbed TLS's heap is Tracegale's default, set here because Zephyr's own wins when Tracegale is an extra module, as
+# it is here. It only matters on boards where Mbed TLS has a heap of its own, such as those with a memory management unit.
 cat >"$out/apps/connect/sample.yaml" <<'EOF'
 common:
   build_only: true
@@ -127,10 +129,12 @@ tests:
     extra_configs:
       # Vendors' radio binaries aren't downloaded; boards that need them build without them.
       - CONFIG_BUILD_ONLY_NO_BLOBS=y
+      - CONFIG_MBEDTLS_HEAP_SIZE=16384
   survey.tracegale.connect.no_settings:
     filter: not dt_nodelabel_enabled("storage_partition")
     extra_configs:
       - CONFIG_BUILD_ONLY_NO_BLOBS=y
+      - CONFIG_MBEDTLS_HEAP_SIZE=16384
       - CONFIG_SETTINGS=n
       - CONFIG_SETTINGS_NVS=n
       - CONFIG_NVS=n
@@ -139,12 +143,14 @@ tests:
     filter: dt_nodelabel_enabled("storage_partition")
     extra_configs:
       - CONFIG_BUILD_ONLY_NO_BLOBS=y
+      - CONFIG_MBEDTLS_HEAP_SIZE=16384
       - CONFIG_WIFI=y
   survey.tracegale.connect.wifi.no_settings:
     depends_on: netif:wifi
     filter: not dt_nodelabel_enabled("storage_partition")
     extra_configs:
       - CONFIG_BUILD_ONLY_NO_BLOBS=y
+      - CONFIG_MBEDTLS_HEAP_SIZE=16384
       - CONFIG_WIFI=y
       - CONFIG_SETTINGS=n
       - CONFIG_SETTINGS_NVS=n
@@ -155,12 +161,14 @@ tests:
     extra_args: EXTRA_CONF_FILE=overlay-cellular.conf
     extra_configs:
       - CONFIG_BUILD_ONLY_NO_BLOBS=y
+      - CONFIG_MBEDTLS_HEAP_SIZE=16384
   survey.tracegale.connect.cellular.no_settings:
     depends_on: netif:modem
     filter: not dt_nodelabel_enabled("storage_partition")
     extra_args: EXTRA_CONF_FILE=overlay-cellular.conf
     extra_configs:
       - CONFIG_BUILD_ONLY_NO_BLOBS=y
+      - CONFIG_MBEDTLS_HEAP_SIZE=16384
       - CONFIG_SETTINGS=n
       - CONFIG_SETTINGS_NVS=n
       - CONFIG_NVS=n

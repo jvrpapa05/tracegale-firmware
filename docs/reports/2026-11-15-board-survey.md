@@ -8,6 +8,9 @@ chips have no random number driver turned on in upstream Zephyr, so TLS would ha
 boards' only network is Thread, IEEE 802.15.4 or a serial link, which v1 doesn't use.
 The survey also found, and fixed the same day, one security gap and two build problems in Tracegale.
 
+**Done again on 2026-12-28:** see [the second survey](2026-12-28-board-survey.md). It also found that about 80 image sizes in this one's raw data are those of a
+bootloader or of Arm's TF-M, not of the application.
+
 ## What was tested
 
 Zephyr supports over a thousand boards from dozens of vendors. A fleet product that works only on the boards its makers
