@@ -1,63 +1,134 @@
 ---
 icon: lucide/server
-description: One Linux machine with Docker, and about ten minutes.
+description: One command on Linux or Windows, and about five minutes.
 ---
 
 # Install the server
 
-You need one Linux machine with [Docker and Docker Compose](https://docs.docker.com/engine/install/), and about ten minutes.
+=== ":simple-linux: Linux"
 
-| | Recommended, for up to 100,000 devices[^size] |
-|---|---|
-| **CPU** | 2 cores, x86-64 |
-| **Memory** | 2 GB |
-| **Disk** | 20 GB SSD for a small fleet; 100 GB for 100,000 devices |
-| **Address** | A name or IP address that your devices can reach, such as `fleet.example.com` |
-
-[^size]: Measured: a 2-core, 2 GB machine answered 100,000 devices checking in over 2 minutes, and 1 core and 1 GB is
-    enough for 10,000. See [sizes for other fleets](../reference/server/what-machine-it-needs.md).
-
-## Start it
-
-1. Get Tracegale's server, and go into its `server` folder.
-
-    !!! info "Early access"
-
-        The server will be published, source-available, once it's proven on real hardware. Until then, developers and hobbyists can ask for
-        it: open an issue titled "Early access" in the
-        [firmware repository](https://github.com/jvrpapa05/tracegale-firmware/issues).
-
-2. Start it, with the address your devices will use:
+    Run this on the machine that will be the server:
 
     ``` sh
-    docker compose config --services | xargs -r -n 1 docker compose build # (1)!
-    TRACEGALE_SERVER_NAMES=fleet.example.com docker compose up -d --wait # (2)!
+    curl -fsSL https://jvrpapa05.github.io/tracegale-firmware/install.sh | sudo bash
     ```
 
-    1.  Builds the server's images one at a time, which takes a few minutes the first time. All at once, as
-        `docker compose up` alone would, they need more than 1 GB of memory.
-    2.  Several names are separated by commas. New devices are told to use the first.
+=== ":fontawesome-brands-windows: Windows"
 
-3. Get the one-time setup code:
+    1. Right-click **Start** and choose **Terminal (Admin)** or **PowerShell (Admin)**.
+    2. Run this:
 
-    ``` sh
-    docker compose exec server /tracegale setup-code
-    ```
+        ``` powershell
+        irm https://jvrpapa05.github.io/tracegale-firmware/install.ps1 | iex
+        ```
 
-4. On the same machine, open `https://localhost:8444`, enter the code, and create your account.
+    3. If it asks you to restart your PC, do that and run it once more.
+
+It asks one or two questions, installs everything, and ends with a web address and a one-time code. Open the address, enter the code, and create your
+account.
 
 !!! success "It worked if"
 
     You see the **Overview**, with no devices yet.
 
+!!! tip "On a rented server?"
+
+    [Set it up on a VPS](vps.md) has every step, from an empty machine to a web address with HTTPS.
+
+## What you need
+
+| | Linux | Windows |
+|---|---|---|
+| **System** | Ubuntu 22.04 or Debian 12, or newer | Windows 11, or Windows 10 version 2004 or newer |
+| **Processor** | x86-64, 2 cores | x86-64, 2 cores |
+| **Memory** | 2 GB[^size] | 8 GB |
+| **Free disk** | 20 GB; 100 GB for 100,000 devices | 20 GB |
+| **Good for** | Real fleets of any size | Trying it out, and a few devices on your desk |
+
+[^size]: Measured: a 2-core, 2 GB machine answered 100,000 devices checking in over 2 minutes, and 1 core and 1 GB is
+    enough for 10,000. See [sizes for other fleets](../reference/server/what-machine-it-needs.md).
+
+## Early access
+
+The server's packages are private until it's proven on real hardware, so for now the installer asks for a GitHub login.
+
+1. Ask for access: open an issue titled "Early access" in the [firmware repository](https://github.com/jvrpapa05/tracegale-firmware/issues).
+2. On GitHub, make a **token (classic)** with only `read:packages` and an end date.
+3. Give the installer your GitHub name and that token.
+
+!!! warning "Never use a token that can write packages"
+
+    It's kept in a file on the server, where anyone who breaks in can read it.
+
+## Keep the backup key safe
+
+The installer makes a key for your backups, and shows how to see it. Copy it into your password manager, then delete it from the server.
+
+!!! danger "Without this key, no backup can be restored"
+
+    Anyone who has both the key and a backup can read everything in it.
+
+## Questions
+
+??? question "What does it change on my machine?"
+
+    === "Linux"
+
+        | What | Where |
+        |---|---|
+        | Docker, if it's missing | From your system's packages, or Docker's own installer |
+        | Tracegale | `/opt/tracegale` |
+        | A backup every night at 3:15 | `/var/backups/tracegale` |
+        | Caddy, only if you open the web app on the internet | `/etc/caddy/Caddyfile` |
+
+    === "Windows"
+
+        | What | Where |
+        |---|---|
+        | Windows' own Linux (WSL), if it's off | Windows |
+        | A Linux just for Tracegale; others you have stay as they are | `Tracegale`, in `wsl --list` |
+        | A task that starts it with Windows | `Tracegale`, in Task Scheduler |
+        | Ports 8443 and 8883, only if your devices may connect | Windows' firewall |
+
+    You can read the whole [Linux script](https://jvrpapa05.github.io/tracegale-firmware/install.sh) and
+    [Windows script](https://jvrpapa05.github.io/tracegale-firmware/install.ps1) first.
+
+??? question "It stopped halfway"
+
+    It says why. Once that's solved, run the same command again: it goes on from there.
+
+??? question "Did the code run out?"
+
+    It works once, for an hour. Run the same command again for a new one.
+
 ??? question "Why does the browser warn about the certificate?"
 
     The server makes its own. Continue to the site. A [reverse proxy](../guides/remote-access.md) can give it a public one.
 
-??? question "How do I open it from another computer?"
+??? question "How do I remove it?"
 
-    It answers only on the server itself until you choose otherwise. Set `TRACEGALE_ADMIN_BIND` to the server's address, and
-    run `docker compose up -d`. From outside your network, use a [reverse proxy](../guides/remote-access.md).
+    === "Linux"
+
+        This deletes Tracegale with all its data:
+
+        ``` sh
+        cd /opt/tracegale && sudo docker compose down -v
+        sudo rm -r /opt/tracegale /etc/cron.d/tracegale
+        ```
+
+        Your backups stay in `/var/backups/tracegale`.
+
+    === "Windows"
+
+        This deletes Tracegale with all its data and backups. In PowerShell, opened as administrator:
+
+        ``` powershell
+        powershell -ExecutionPolicy Bypass -File "$env:ProgramFiles\Tracegale\uninstall.ps1"
+        ```
+
+??? question "Can I install it by hand?"
+
+    Yes, on any Linux with Docker: [install from a release's bundle](../reference/server/upgrade.md#with-one-click).
 
 ## The ports
 
@@ -65,11 +136,6 @@ You need one Linux machine with [Docker and Docker Compose](https://docs.docker.
 |---|---|---|
 | **8443** | Devices, over HTTPS | The network |
 | **8883** | Devices, over MQTT | The network |
-| **8444** | The web view and the API | This machine only |
-
-## Before you add real devices
-
-- [ ] [Back it up](../reference/server/back-up.md): the server holds the keys that every device trusts
-- [ ] Know how to [upgrade](../reference/server/upgrade.md) it
+| **8444** | The web app and the API | What you chose in the installer |
 
 [Next: Getting started](getting-started.md){ .md-button .md-button--primary }

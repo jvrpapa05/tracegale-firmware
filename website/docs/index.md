@@ -90,5 +90,5 @@ CONFIG_TRACEGALE=y
 ??? info "Licences"
 
     The firmware module is open source, under Apache-2.0, so it can go into closed products. The server is source-available: free for
-    noncommercial use and for small companies (fewer than 100 people and less than 1,000,000 US dollars of revenue a year). Bigger companies, and anyone who wants to resell it, buy a licence: vince@innotech.ph. Copyright 2026
+    noncommercial use and for small companies (fewer than 10 people and less than 3,000,000 Philippine pesos of revenue a year). Bigger companies can try it for a month. After that they buy a licence, and so does anyone who wants to resell it: vince@innotech.ph. Copyright 2026
     PHITES Embedded Research and Development on Engineering.

@@ -1,0 +1,81 @@
+Windows version: 10.0.26100.34034
+Default Version: 2
+
+    Tracegale installer
+
+      ..  Making a Linux for Tracegale. This downloads about 400 MB.
+      ok
+    Linux for Tracegale is ready
+
+      ok  Installing Docker
+      !!  Getting the newest release
+    System.Management.Automation.RemoteException
+    Tracegale's packages are still private, so this needs a login:
+        docker --config /opt/tracegale/.docker login ghcr.io
+    Then run the same command again.
+
+    Tracegale is not installed yet. The reason is above.
+PASS the first run makes a Linux for Tracegale, installs Docker in it, and says that the private packages need a login
+
+    Tracegale installer
+
+      ok
+    Linux for Tracegale is ready
+
+      ok  Getting the newest release
+      ok  Installing Tracegale
+      ok  Making the first backup
+      ok
+    Starts with Windows
+
+    Tracegale is running.
+
+      Web app   https://localhost:8444
+      Code      cc8m-eu7y-qpwf-k7z6-bahm   for your first account; it works once, for an hour
+      Devices   10.1.1.113, ports 8443 (HTTPS) and 8883 (MQTT)
+
+    Your browser will warn about the certificate, since the server makes its own. Continue to the site.
+    Devices remember 10.1.1.113. Give this PC a fixed address in your router, so that they find it again.
+
+    One thing left: the backup key.
+    Without it, no backup can be restored.
+    Copy what the first line shows into your password manager, then run the second:
+        wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
+        wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
+PASS the second run goes on from there and finishes in 107 s, with a code for the first account
+PASS the web app opens in Windows at https://localhost:8444
+PASS devices reach ports 8443 and 8883 at this PC's own address, and the web app isn't open there
+PASS it keeps running with no window open
+PASS after its Linux was shut down, the task alone starts everything again, for devices too, in 13 s
+PASS after wsl --shutdown it comes back by itself, in 7 s
+
+    Tracegale installer
+
+      ok
+    Linux for Tracegale is ready
+
+    Tracegale is already installed in /opt/tracegale, for 10.1.1.113,localhost. Making sure that it runs.
+      ok  Starting Tracegale
+      ok  Making the first backup
+      ok
+    Starts with Windows
+
+    Tracegale is running.
+
+      Web app   https://localhost:8444
+      Code      3ph9-2ck6-asvz-79hm-gg7x   for your first account; it works once, for an hour
+      Devices   10.1.1.113, ports 8443 (HTTPS) and 8883 (MQTT)
+
+    Your browser will warn about the certificate, since the server makes its own. Continue to the site.
+    Devices remember 10.1.1.113. Give this PC a fixed address in your router, so that they find it again.
+
+    One thing left: the backup key.
+    Without it, no backup can be restored.
+    Copy what the first line shows into your password manager, then run the second:
+        wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
+        wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
+PASS run again, the installer changes nothing and shows a new code
+The operation completed successfully.
+Tracegale is gone from this PC.
+PASS uninstall.ps1 removes the Linux, the task, the firewall rule and the ports
+Windows works: 9 checks passed.

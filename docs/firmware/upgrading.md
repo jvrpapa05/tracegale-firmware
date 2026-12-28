@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0-rc.42 to 1.0.0-rc.43
+
+Nothing in the firmware changed, and the database stays the same.
+
+| If you | Then |
+|---|---|
+| Work for a company with 10 people or more, or with 3,000,000 Philippine pesos of revenue a year or more | You need a commercial licence for the server from this version on, after a free trial of less than 32 days. Write to vince@innotech.ph. Nothing stops working meanwhile |
+
 ## From 1.0.0-rc.41 to 1.0.0-rc.42
 
 Nothing to change. If your build stopped with "Dependency loop" and named `HWINFO`, it works again.

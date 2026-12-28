@@ -2,7 +2,7 @@
 
 PHITES Embedded Research and Development on Engineering ("PHITES") lets a small company use Tracegale's server for free, under the PolyForm Internal Use License 1.0.0, whose unchanged text is below.
 
-**A small company** had fewer than 100 people working for it, as employees and as independent contractors, and less than 1,000,000 US dollars of revenue in its last tax year. "Your company", as that text defines it, is counted as one,
+**A small company** had fewer than 10 people working for it, as employees and as independent contractors, and less than 3,000,000 Philippine pesos of revenue in its last tax year, or the same amount in another currency at that year's average rate. "Your company", as that text defines it, is counted as one,
 with the companies that control it and those it controls.
 
 **Internal business operations** include looking after the devices your company makes or sells, also when they're at your customers'.
@@ -10,6 +10,8 @@ with the companies that control it and those it controls.
 **They don't include** selling, renting or passing on the server, or running it as a service for others.
 
 **If your company outgrows this limit,** it has 90 days from the end of that tax year to buy a licence or stop using the server.
+
+**A company that isn't small may try the server** for free under the same text, to find out whether it suits the company, for less than 32 days in a row, once.
 
 For any other use, buy a licence from PHITES: vince@innotech.ph
 

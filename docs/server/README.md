@@ -35,6 +35,24 @@ untested.
 <!-- icon: lucide/play -->
 <!-- summary: Start the stack, create the first account, and choose who can reach each port. -->
 
+One command installs a release on Linux, with finished images, a daily backup and one-click updates:
+
+```sh
+curl -fsSL https://jvrpapa05.github.io/tracegale-firmware/install.sh | sudo bash
+```
+
+On Windows, in PowerShell opened as administrator:
+
+```powershell
+irm https://jvrpapa05.github.io/tracegale-firmware/install.ps1 | iex
+```
+
+Both ask one or two questions, and end with the web app's address and a one-time code for the first account.
+
+### From source
+
+For working on the server itself. It builds the images on your machine:
+
 ```sh
 cd server
 docker compose config --services | xargs -r -n 1 docker compose build
@@ -46,6 +64,8 @@ The second line builds the images one at a time. `docker compose up` would build
 1 GB of memory: on a 1 GB machine without swap, the kernel then stops Docker itself.
 
 Then open `https://localhost:8444` and create the first account with that code. It works once, for an hour.
+
+### Names and ports
 
 `TRACEGALE_SERVER_NAMES` lists the names or IP addresses that devices connect to, separated by commas. New devices are told to use
 the first. You can change it later: existing devices trust the CA, not this certificate.

@@ -4,6 +4,17 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.43 (2026-12-28)
+
+What to do to move from rc.42: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+- **One command installs the server,** on Linux or Windows. It asks one or two questions, installs what's missing, and ends with a web address and a code for the first account.
+- **A guide for a VPS:** every step from an empty rented server to a web address with HTTPS.
+- **Fewer companies use the server for free.** The limit is now fewer than 10 people and under 3,000,000 Philippine pesos of revenue a year, down from 100 people and
+  1,000,000 US dollars. Bigger companies can try it for a month. Personal use, schools, charities and public institutions stay free, and versions you already have keep their terms.
+- **Commands pasted after `./install.sh`, `./backup.sh` or `./upgrade.sh` are no longer swallowed** by the script before them.
+- **The server's log no longer shows an error when someone leaves a page before it has loaded.** It looked like a database in trouble.
+
 ## 1.0.0-rc.42 (2026-12-28)
 
 What to do to move from rc.41: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).

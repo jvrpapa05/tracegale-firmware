@@ -260,12 +260,14 @@ class Site:
             text = (self.repo / source).read_text()
             listed["guides"].append(self.card(source, title_of(text), f"../{page}", text))
         install = (self.out / "get-started/install.md").read_text()
-        listed["get-started"].insert(0, (title_of(install), "install.md", "lucide/server", "One Linux machine with Docker, and about ten minutes."))
+        listed["get-started"].insert(0, (title_of(install), "install.md", "lucide/server", "One command on Linux or Windows, and about five minutes."))
+        vps = (self.out / "get-started/vps.md").read_text()
+        listed["get-started"].insert(1, (title_of(vps), "vps.md", "lucide/cloud", "From an empty rented server to a web address with HTTPS."))
         # The first pages of the two sections are in website/docs; the cards go where they say.
         for folder, entries in listed.items():
             index = self.out / folder / "index.md"
             index.write_text(index.read_text().replace("<!-- cards -->", cards(entries)))
-        return (['"get-started/index.md"', '"get-started/install.md"'] + [f'"{homes[n]}"' for n in GET_STARTED],
+        return (['"get-started/index.md"', '"get-started/install.md"', '"get-started/vps.md"'] + [f'"{homes[n]}"' for n in GET_STARTED],
                 ['"guides/index.md"'] + [f'"{homes[n]}"' for n in GUIDES] + [f'"{page}"' for page in EXTRA_GUIDES])
 
     def boards_and_reports(self):
@@ -409,6 +411,9 @@ def main():
             if config.count(before) != 1:
                 raise SystemExit(f"zensical.toml no longer has: {before}")
             config = config.replace(before, after)
+        # They install a server, so the public site gives them, always the newest.
+        for installer in (out / "docs").glob("install.*"):
+            installer.unlink()
     (out / "zensical.toml").write_text(config)
     print(f"Assembled the site's sources in {out}")
 
