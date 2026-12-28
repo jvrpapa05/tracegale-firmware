@@ -1,20 +1,29 @@
-[20:30:14] a registry with Tracegale 1.0.0-rc.42
-[20:30:20] vps.md on ubuntu-24.04
-[20:34:22] install.md on ubuntu-24.04
-[20:37:04] install.md on ubuntu-22.04
-[20:40:30] install.md on debian-12
-[20:42:59] install.md on debian-13
-[20:45:37] install.md on debian-12, with the web app on the internet
+[00:05:20] a registry with Tracegale 1.0.0-rc.43
+[00:05:27] vps.md on ubuntu-24.04
+[00:09:03] vps.md on ubuntu-24.04, with no domain
+[00:12:47] vps.md on ubuntu-24.04, with the web app through SSH
+[00:16:23] install.md on ubuntu-24.04
+[00:19:01] install.md on ubuntu-26.04
+[00:21:50] install.md on ubuntu-22.04
+[00:24:45] install.md on debian-12
+[00:27:17] install.md on debian-13
+[00:29:46] install.md on debian-12, with the web app on the internet
 PASS a bad name, a port in use and no one to ask each stop the installer with a reason, before it changes anything
-PASS vps.md: one command and four answers set up a server on an empty Ubuntu 24.04 with 2 cores and 2 GB, in 118 s, and a wrong token is told
+PASS vps.md: one command and four answers set up a server on an empty Ubuntu 24.04 with 2 cores and 2 GB, in 83 s, and a wrong token is told
 PASS the first account was created at https://fleet.example.com with the code it printed, and the audit log has the person's own address
 PASS from outside, the page's ports answer and 8444 doesn't, and devices see the server under its name
 PASS a backup was made at once and another as cron makes it, and the page's two commands show the backup key and delete it
 PASS after a restart of the machine everything came back by itself, in 33 s
 PASS run again on a finished server, the same command changes nothing
-PASS install.md on ubuntu-24.04: the command and Enter twice, 110 s, and the first account was created at the machine's own address; it came back after a restart
-PASS install.md on ubuntu-22.04: the command and Enter twice, 109 s, and the first account was created at the machine's own address; it came back after a restart
-PASS install.md on debian-12: the command and Enter twice, 76 s, and the first account was created at the machine's own address; it came back after a restart
-PASS install.md on debian-13: the command and Enter twice, 83 s, and the first account was created at the machine's own address; it came back after a restart
+PASS vps.md: a key put on the VPS as from Windows, password logins turned off and refused, updates installed and automatic, and the key still works after a restart
+PASS vps.md with no domain: in 102 s the web app is at https://203.0.113.5, with a certificate that a browser trusts, and the first account was created there
+PASS the page's one command adds a domain later: https://fleet.example.com opens, the IP address still does, the account is still there, and devices are answered under both
+PASS with the answer N, only the devices' ports are open, and the page's SSH connection leads to the web app
+PASS run again with --web yes, the installer opens it
+PASS install.md on ubuntu-24.04: the command and Enter twice, 104 s, and the first account was created at the machine's own address; it came back after a restart
+PASS install.md on ubuntu-26.04: the command and Enter twice, 87 s, and the first account was created at the machine's own address; it came back after a restart
+PASS install.md on ubuntu-22.04: the command and Enter twice, 98 s, and the first account was created at the machine's own address; it came back after a restart
+PASS install.md on debian-12: the command and Enter twice, 82 s, and the first account was created at the machine's own address; it came back after a restart
+PASS install.md on debian-13: the command and Enter twice, 78 s, and the first account was created at the machine's own address; it came back after a restart
 PASS install.md on debian-12, with the web app on the internet: it works at https://fleet.example.com, and the web site that Caddy had before still does
-Both pages work: 12 checks passed.
+Both pages work: 18 checks passed.

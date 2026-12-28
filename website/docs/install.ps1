@@ -10,7 +10,7 @@
 # 8443 and 8883 in Windows' firewall. Stopped halfway? Run the same command again.
 # To remove all of it, with its data: & "$env:ProgramFiles\Tracegale\uninstall.ps1"
 #
-# To answer beforehand, set $env:TRACEGALE_DEVICES to yes or no first.
+# To answer beforehand, set $env:TRACEGALE_DEVICES to yes or no first. To change the answer later, run the same command again.
 # Plain ASCII, and nothing newer than PowerShell 5.1, which every Windows has. No "exit": in iex, that closes the person's window.
 
 function Install-Tracegale {
@@ -80,15 +80,20 @@ function Install-Tracegale {
     Write-Step 'Linux for Tracegale is ready'
     Write-Host ''
 
-    # Only this PC, or devices on the network too?
+    # Only this PC, or devices on the network too? Asked each time, with the present answer on Enter, so that it can be changed.
     $config = Join-Path $folder 'devices.txt'
-    if (Test-Path $config) {
-        $devices = (Get-Content $config -TotalCount 1) -eq 'yes'
-    } else {
-        $answer = $env:TRACEGALE_DEVICES
-        if (-not $answer) { $answer = Read-Host 'Will real devices on your network connect to this PC? [Y/n]' }
-        $devices = $answer -notmatch '^[Nn]'
+    $devices = -not (Test-Path $config) -or (Get-Content $config -TotalCount 1) -eq 'yes'
+    $answer = $env:TRACEGALE_DEVICES
+    if (-not $answer) {
+        Write-Host 'Open this PC to other devices on your network?'
+        Write-Host '  Y' -ForegroundColor White -NoNewline
+        Write-Host '  Boards on your network can connect to it. Opens ports 8443 and 8883, for your network only.'
+        Write-Host '  N' -ForegroundColor White -NoNewline
+        Write-Host '  Only this PC can use it. Nothing is opened.'
+        $answer = Read-Host "Y or N [$(if ($devices) { 'Y' } else { 'N' })]"
+        Write-Host ''
     }
+    if ($answer) { $devices = $answer -notmatch '^[Nn]' }
     $name = 'localhost'
     if ($devices) {
         $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
@@ -98,8 +103,12 @@ function Install-Tracegale {
         $name = "$address,localhost"
     }
 
+    # A server closed to the network keeps the address it had, for when it's opened again.
+    $named = "--name $name"
+    if (-not $devices -and (Test-Path $config)) { $named = '' }
+
     # The same installer as on any Linux. It has this window, so it can ask for what it needs.
-    $command = "curl -fsSL $site/install.sh -o /root/install.sh && bash /root/install.sh --name $name --web no --no-summary"
+    $command = "curl -fsSL $site/install.sh -o /root/install.sh && bash /root/install.sh $named --web no --no-summary"
     # What it writes to its error output is for the person, not a failure of this script, which PowerShell 5.1 makes of it once that is captured.
     $ErrorActionPreference = 'Continue'
     & wsl.exe -d $linux -u root -- bash -c $command
@@ -115,19 +124,39 @@ function Install-Tracegale {
 # If devices may connect, it also leads their ports to that Linux, whose address changes with each start.
 $env:WSL_UTF8 = '1'
 $devices = (Get-Content (Join-Path $PSScriptRoot 'devices.txt') -TotalCount 1) -eq 'yes'
+$log = Join-Path $PSScriptRoot 'start.log'
+function Write-Log([string]$text) { Add-Content -Path $log -Encoding ASCII -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $text" }
+# What a command in Linux answers, or nothing: a Linux that is just starting or stopping can fail, or not answer at all.
+function Get-FromLinux([string[]]$command) {
+    $out = Join-Path $PSScriptRoot 'answer.txt'
+    $asked = Start-Process wsl.exe -ArgumentList (@('-d', 'Tracegale', '-u', 'root', '--exec') + $command) -NoNewWindow -PassThru -RedirectStandardOutput $out
+    $null = $asked.Handle
+    if (-not $asked.WaitForExit(30000)) { $asked.Kill(); return '' }
+    if ($asked.ExitCode -ne 0) { return '' }
+    "$(Get-Content $out -TotalCount 1)".Trim()
+}
+Set-Content -Path $log -Encoding ASCII -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') started"
+$keeper = $null
+$known = $false
 while ($true) {
-    if ($devices) {
-        $mode = (& wsl.exe -d Tracegale -u root -- wslinfo --networking-mode | Select-Object -First 1)
-        $address = ((& wsl.exe -d Tracegale -u root -- hostname -I | Select-Object -First 1) -split ' ')[0]
-        foreach ($port in 8443, 8883) {
-            if ($mode -eq 'nat' -and $address) {
-                $null = & netsh.exe interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=$port connectaddress=$address connectport=$port
-            } else {
-                $null = & netsh.exe interface portproxy delete v4tov4 listenaddress=0.0.0.0 listenport=$port
-            }
-        }
+    if (-not $keeper -or $keeper.HasExited) {
+        if ($keeper) { Write-Log 'Linux stopped' }
+        $keeper = Start-Process wsl.exe -ArgumentList '-d', 'Tracegale', '-u', 'root', '--exec', 'sleep', 'infinity' -NoNewWindow -PassThru
+        $known = $false
     }
-    & wsl.exe -d Tracegale -u root --exec sleep infinity
+    if ($devices -and -not $known) {
+        # Asked until it has both. Right after a start, the network may not be there yet.
+        $mode = Get-FromLinux 'wslinfo', '--networking-mode'
+        $address = (Get-FromLinux 'hostname', '-I').Split(' ')[0]
+        if ($mode -eq 'nat' -and $address -match '^[0-9.]+$') {
+            foreach ($port in 8443, 8883) { $null = & netsh.exe interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=$port connectaddress=$address connectport=$port }
+            $known = $true
+        } elseif ($mode -and $mode -ne 'nat') {
+            foreach ($port in 8443, 8883) { $null = & netsh.exe interface portproxy delete v4tov4 listenaddress=0.0.0.0 listenport=$port }
+            $known = $true
+        }
+        Write-Log "network '$mode', address '$address'"
+    }
     Start-Sleep -Seconds 5
 }
 '@
@@ -152,6 +181,10 @@ Write-Host 'Tracegale is gone from this PC.'
             Remove-NetFirewallHyperVRule -Name Tracegale -ErrorAction SilentlyContinue
             $null = New-NetFirewallHyperVRule -Name Tracegale -DisplayName 'Tracegale devices' -Direction Inbound -Action Allow -Protocol TCP -LocalPorts 8443, 8883 -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -ErrorAction SilentlyContinue
         }
+    } else {
+        Remove-NetFirewallRule -Name Tracegale -ErrorAction SilentlyContinue
+        if (Get-Command Remove-NetFirewallHyperVRule -ErrorAction SilentlyContinue) { Remove-NetFirewallHyperVRule -Name Tracegale -ErrorAction SilentlyContinue }
+        foreach ($port in 8443, 8883) { $null = Invoke-Quiet 'netsh.exe' @('interface', 'portproxy', 'delete', 'v4tov4', 'listenaddress=0.0.0.0', "listenport=$port") }
     }
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$(Join-Path $folder 'start.ps1')`""
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name

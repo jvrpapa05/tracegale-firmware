@@ -24,50 +24,50 @@ PASS the first run makes a Linux for Tracegale, installs Docker in it, and says 
 
       ok  Getting the newest release
       ok  Installing Tracegale
-      ok  Making the first backup
+      ok  Making a backup
       ok
     Starts with Windows
 
     Tracegale is running.
 
       Web app   https://localhost:8444
-      Code      cc8m-eu7y-qpwf-k7z6-bahm   for your first account; it works once, for an hour
-      Devices   10.1.1.113, ports 8443 (HTTPS) and 8883 (MQTT)
+      Code      66bj-ynpg-d5qr-k64w-bd62   for your first account; it works once, for an hour
+      Devices   10.1.0.113, ports 8443 (HTTPS) and 8883 (MQTT)
 
     Your browser will warn about the certificate, since the server makes its own. Continue to the site.
-    Devices remember 10.1.1.113. Give this PC a fixed address in your router, so that they find it again.
+    Devices remember 10.1.0.113. Give this PC a fixed address in your router, so that they find it again.
 
     One thing left: the backup key.
     Without it, no backup can be restored.
     Copy what the first line shows into your password manager, then run the second:
         wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
         wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
-PASS the second run goes on from there and finishes in 107 s, with a code for the first account
+PASS the second run goes on from there and finishes in 100 s, with a code for the first account
 PASS the web app opens in Windows at https://localhost:8444
 PASS devices reach ports 8443 and 8883 at this PC's own address, and the web app isn't open there
 PASS it keeps running with no window open
 PASS after its Linux was shut down, the task alone starts everything again, for devices too, in 13 s
-PASS after wsl --shutdown it comes back by itself, in 7 s
+PASS after wsl --shutdown it comes back by itself, five times out of five, in 11, 9, 13, 13, 14 s
 
     Tracegale installer
 
       ok
     Linux for Tracegale is ready
 
-    Tracegale is already installed in /opt/tracegale, for 10.1.1.113,localhost. Making sure that it runs.
+    Tracegale is already installed in /opt/tracegale, for 10.1.0.113,localhost. Making sure that it runs.
       ok  Starting Tracegale
-      ok  Making the first backup
+      ok  Making a backup
       ok
     Starts with Windows
 
     Tracegale is running.
 
       Web app   https://localhost:8444
-      Code      3ph9-2ck6-asvz-79hm-gg7x   for your first account; it works once, for an hour
-      Devices   10.1.1.113, ports 8443 (HTTPS) and 8883 (MQTT)
+      Code      2k3h-pkag-5b4a-pye6-qfw6   for your first account; it works once, for an hour
+      Devices   10.1.0.113, ports 8443 (HTTPS) and 8883 (MQTT)
 
     Your browser will warn about the certificate, since the server makes its own. Continue to the site.
-    Devices remember 10.1.1.113. Give this PC a fixed address in your router, so that they find it again.
+    Devices remember 10.1.0.113. Give this PC a fixed address in your router, so that they find it again.
 
     One thing left: the backup key.
     Without it, no backup can be restored.
@@ -75,7 +75,100 @@ PASS after wsl --shutdown it comes back by itself, in 7 s
         wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
         wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
 PASS run again, the installer changes nothing and shows a new code
+
+    Tracegale installer
+
+      ok
+    Linux for Tracegale is ready
+
+    Open this PC to other devices on your network?
+      Y
+      Boards on your network can connect to it. Opens ports 8443 and 8883, for your network only.
+      N
+      Only this PC can use it. Nothing is opened.
+
+    Tracegale is already installed in /opt/tracegale, for 10.1.0.113,localhost. Making sure that it runs.
+      ok  Starting Tracegale
+      ok  Making a backup
+      ok
+    Starts with Windows
+
+    Tracegale is running.
+
+      Web app   https://localhost:8444
+      Code      zxjd-gmku-2a6t-3wwq-ut8f   for your first account; it works once, for an hour
+
+    Your browser will warn about the certificate, since the server makes its own. Continue to the site.
+
+    One thing left: the backup key.
+    Without it, no backup can be restored.
+    Copy what the first line shows into your password manager, then run the second:
+        wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
+        wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
+
+    Tracegale installer
+
+      ok
+    Linux for Tracegale is ready
+
+    Open this PC to other devices on your network?
+      Y
+      Boards on your network can connect to it. Opens ports 8443 and 8883, for your network only.
+      N
+      Only this PC can use it. Nothing is opened.
+
+    Tracegale is already installed in /opt/tracegale, for 10.1.0.113,localhost. Making sure that it runs.
+      ok  Starting Tracegale
+      ok  Making a backup
+      ok
+    Starts with Windows
+
+    Tracegale is running.
+
+      Web app   https://localhost:8444
+      Code      gcnb-m3js-dyab-nw8u-zpxb   for your first account; it works once, for an hour
+
+    Your browser will warn about the certificate, since the server makes its own. Continue to the site.
+
+    One thing left: the backup key.
+    Without it, no backup can be restored.
+    Copy what the first line shows into your password manager, then run the second:
+        wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
+        wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
+
+    Tracegale installer
+
+      ok
+    Linux for Tracegale is ready
+
+    Open this PC to other devices on your network?
+      Y
+      Boards on your network can connect to it. Opens ports 8443 and 8883, for your network only.
+      N
+      Only this PC can use it. Nothing is opened.
+
+    Tracegale is already installed in /opt/tracegale, for 10.1.0.113,localhost. Making sure that it runs.
+      ok  Starting Tracegale
+      ok  Making a backup
+      ok
+    Starts with Windows
+
+    Tracegale is running.
+
+      Web app   https://localhost:8444
+      Code      f6ar-a3mm-8yq2-aa2q-8r5s   for your first account; it works once, for an hour
+      Devices   10.1.0.113, ports 8443 (HTTPS) and 8883 (MQTT)
+
+    Your browser will warn about the certificate, since the server makes its own. Continue to the site.
+    Devices remember 10.1.0.113. Give this PC a fixed address in your router, so that they find it again.
+
+    One thing left: the backup key.
+    Without it, no backup can be restored.
+    Copy what the first line shows into your password manager, then run the second:
+        wsl -d Tracegale -u root cat /opt/tracegale/tracegale-backup.key
+        wsl -d Tracegale -u root rm /opt/tracegale/tracegale-backup.key
+PASS run again, it closes this PC to the network with N, keeps that on Enter, and opens it again with Y
 The operation completed successfully.
 Tracegale is gone from this PC.
 PASS uninstall.ps1 removes the Linux, the task, the firewall rule and the ports
-Windows works: 9 checks passed.
+Windows works: 10 checks passed.

@@ -33,13 +33,13 @@ account.
 
 !!! tip "On a rented server?"
 
-    [Set it up on a VPS](vps.md) has every step, from an empty machine to a web address with HTTPS.
+    [Set it up on a VPS](vps.md) has every step, with or without a domain name.
 
 ## What you need
 
 | | Linux | Windows |
 |---|---|---|
-| **System** | Ubuntu 22.04 or Debian 12, or newer | Windows 11, or Windows 10 version 2004 or newer |
+| **System** | Ubuntu 22.04 to 26.04, Debian 12 or 13 | Windows 11, or Windows 10 version 2004 or newer |
 | **Processor** | x86-64, 2 cores | x86-64, 2 cores |
 | **Memory** | 2 GB[^size] | 8 GB |
 | **Free disk** | 20 GB; 100 GB for 100,000 devices | 20 GB |
@@ -92,6 +92,21 @@ The installer makes a key for your backups, and shows how to see it. Copy it int
 
     You can read the whole [Linux script](https://jvrpapa05.github.io/tracegale-firmware/install.sh) and
     [Windows script](https://jvrpapa05.github.io/tracegale-firmware/install.ps1) first.
+
+??? question "What do its questions mean?"
+
+    === "Linux"
+
+        | It asks | What your answer does |
+        |---|---|
+        | Name or IP address | Your devices connect to it. No name yet? Use the IP address; you can [add a name later](vps.md#when-you-get-a-domain) |
+        | Open the web app on the internet, or to your network? | **Y:** you open it from any computer there. **N:** on the server only, and from elsewhere through SSH |
+
+    === "Windows"
+
+        | It asks | What your answer does |
+        |---|---|
+        | Open this PC to other devices on your network? | **Y:** boards on your network can connect to it. **N:** only this PC can use it. To change it, run the same command again |
 
 ??? question "It stopped halfway"
 

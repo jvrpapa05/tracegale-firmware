@@ -4,6 +4,13 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.0-rc.44 (unreleased)
+
+- **No domain name yet? The VPS's IP address will do.** The web app opens at `https://<your-ip>`, with a certificate that browsers trust. One command adds a name later, and devices you have go on with the IP address.
+- **The VPS guide starts with securing the server:** updates, a key in place of a password, and what you see at each step.
+- **The nightly backup runs on small systems too,** such as Ubuntu 26.04's, which come without `cron`. The installer adds it.
+- **The installers say what each answer does,** and on Windows you can change it by running the same command again.
+
 ## 1.0.0-rc.43 (2026-12-28)
 
 What to do to move from rc.42: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
