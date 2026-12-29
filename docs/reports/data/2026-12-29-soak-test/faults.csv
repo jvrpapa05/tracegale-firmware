@@ -1,0 +1,113 @@
+time,fault,seconds
+2026-12-26 21:15:44,network down,273
+2026-12-26 22:01:31,interrupted,
+2026-12-26 23:04:32,network down,91
+2026-12-27 00:17:15,server fault: server kill,20
+2026-12-27 01:03:41,network down,101
+2026-12-27 01:22:04,server fault: server pause,111
+2026-12-27 02:54:12,network down,45
+2026-12-27 02:57:32,server fault: broker kill,33
+2026-12-27 03:31:33,network down,637
+2026-12-27 04:16:27,server fault: decoder restart,67
+2026-12-27 04:25:24,network down,341
+2026-12-27 05:19:45,network down,42
+2026-12-27 05:23:52,server fault: decoder kill,108
+2026-12-27 06:29:21,network down,213
+2026-12-27 06:56:05,server fault: broker restart,23
+2026-12-27 06:58:58,network down,307
+2026-12-27 08:25:48,network down,506
+2026-12-27 08:55:02,server fault: decoder kill,18
+2026-12-27 10:09:11,network down,273
+2026-12-27 10:11:36,server fault: server kill,185
+2026-12-27 11:06:45,server fault: server restart,20
+2026-12-27 11:16:34,network down,491
+2026-12-27 12:01:29,server fault: nginx restart,57
+2026-12-27 12:05:59,network down,46
+2026-12-27 13:27:17,network down,352
+2026-12-27 13:53:44,server fault: server restart,15
+2026-12-27 14:15:46,network down,123
+2026-12-27 14:40:01,server fault: nginx pause,93
+2026-12-27 15:49:00,network down,145
+2026-12-27 16:23:32,network down,322
+2026-12-27 16:45:36,server fault: broker restart,134
+2026-12-27 17:16:30,network down,477
+2026-12-27 17:27:57,server fault: decoder pause,234
+2026-12-27 17:56:22,network down,681
+2026-12-27 19:22:00,network down,188
+2026-12-27 19:41:44,server fault: server kill,158
+2026-12-27 21:23:33,network down,29
+2026-12-27 22:55:53,network down,685
+2026-12-27 23:40:26,server fault: nginx kill,226
+2026-12-28 00:41:54,network down,36
+2026-12-28 01:18:53,network down,50
+2026-12-28 01:48:02,network down,127
+2026-12-28 02:02:53,server fault: nginx kill,29
+2026-12-28 02:32:35,network down,180
+2026-12-28 04:25:47,network down,149
+2026-12-28 05:09:19,server fault: decoder pause,34
+2026-12-28 06:17:38,network down,69
+2026-12-28 06:17:55,server fault: broker kill,22
+2026-12-28 07:17:58,server fault: db kill,10
+2026-12-28 07:42:48,network down,662
+2026-12-28 09:04:01,network down,137
+2026-12-28 09:25:08,server fault: nginx pause,20
+2026-12-28 10:20:17,server fault: broker kill,38
+2026-12-28 10:23:42,network down,100
+2026-12-28 11:28:04,network down,164
+2026-12-28 11:34:20,server fault: db restart,53
+2026-12-28 11:53:14,network down,90
+2026-12-28 12:16:30,network down,151
+2026-12-28 12:55:27,network down,64
+2026-12-28 13:58:30,network down,40
+2026-12-28 14:17:48,server fault: db restart,192
+2026-12-28 14:45:18,network down,153
+2026-12-28 16:12:35,network down,724
+2026-12-28 17:05:21,server fault: server restart,29
+2026-12-28 17:13:29,network down,870
+2026-12-28 17:47:19,server fault: server kill,42
+2026-12-28 19:08:43,network down,93
+2026-12-28 19:35:41,server fault: db kill,30
+2026-12-28 20:28:02,network down,140
+2026-12-28 20:31:26,server fault: db pause,13
+2026-12-28 21:24:24,network down,188
+2026-12-28 21:50:14,network down,884
+2026-12-28 22:29:25,network down,439
+2026-12-28 22:55:21,server fault: db restart,57
+2026-12-28 22:57:40,network down,326
+2026-12-28 23:36:29,network down,227
+2026-12-29 00:11:54,network down,126
+2026-12-29 00:33:08,server fault: broker pause,27
+2026-12-29 01:10:45,network down,540
+2026-12-29 01:55:30,server fault: server restart,24
+2026-12-29 02:12:33,network down,22
+2026-12-29 02:34:54,network down,318
+2026-12-29 03:00:44,network down,316
+2026-12-29 03:36:46,server fault: db restart,75
+2026-12-29 04:12:58,network down,39
+2026-12-29 04:48:32,server fault: broker pause,22
+2026-12-29 05:13:53,network down,84
+2026-12-29 05:45:03,network down,515
+2026-12-29 06:19:23,network down,52
+2026-12-29 07:32:42,network down,40
+2026-12-29 07:49:48,server fault: db restart,12
+2026-12-29 07:54:54,network down,100
+2026-12-29 08:29:47,network down,98
+2026-12-29 09:03:25,network down,156
+2026-12-29 09:36:08,server fault: server restart,23
+2026-12-29 10:50:43,network down,39
+2026-12-29 10:54:00,server fault: nginx restart,23
+2026-12-29 11:13:07,network down,35
+2026-12-29 11:52:40,server fault: nginx pause,48
+2026-12-29 12:17:09,network down,24
+2026-12-29 12:40:41,network down,629
+2026-12-29 13:16:33,network down,25
+2026-12-29 13:39:56,network down,158
+2026-12-29 14:12:55,network down,548
+2026-12-29 14:44:20,network down,108
+2026-12-29 15:37:11,network down,288
+2026-12-29 15:50:18,server fault: decoder restart,198
+2026-12-29 16:23:05,network down,346
+2026-12-29 17:37:37,network down,181
+2026-12-29 18:34:51,server fault: nginx restart,18
+2026-12-29 19:03:30,network down,267
+2026-12-29 19:32:52,server fault: server restart,16

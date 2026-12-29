@@ -10,9 +10,8 @@ every release; the [release notes](../../CHANGELOG.md) say what changed.
 The automated tests run on Zephyr's simulator and on emulated Arm and RISC-V boards, with the real MCUboot. Outside teams
 have run Tracegale on their own products, over Wi-Fi and cellular links, with updates. Not yet tried on real hardware:
 
-- An update that's rolled back, a power cut during an update, or an image signed with the wrong key. All three pass on an
-  emulated board.
-- Enrollment.
+- An update that's rolled back, a power cut while an update is being installed, or an image signed with the wrong key. All
+  three pass on an emulated board. A power cut during the download has been tried: it went on where it had stopped.
 - Crash capture surviving a reset with MCUboot on a real chip, and a power cut while a crash is being saved.
 - Zephyr's own cellular driver with PPP. In every release's check it runs through a [simulated modem](../reports/2026-12-25-bad-networks.md);
   real cellular links have been used only with a modem that does TLS itself.

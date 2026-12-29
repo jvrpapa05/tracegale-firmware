@@ -8,7 +8,7 @@ app, and each change is in the audit log.
 client, or to try the calls in a tool such as Postman.
 
 > [!NOTE]
-> The API can still change until 1.0.0. After that, every 1.x release only adds to it.
+> Every 1.x release only adds to the API: a call or a field that's here stays until 2.0.
 
 ## Start here
 <!-- icon: lucide/play -->

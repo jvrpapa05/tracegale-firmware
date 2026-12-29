@@ -14,6 +14,7 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2026-12-29 | [Three days of everything going wrong](2026-12-29-soak-test.md) | 98 simulated devices ran for 72 hours through 17,651 power cuts, a failing network and a failing server: 394,501 check-ins and 1,752 updates, with no wrong result, no silent device and no lost board |
 | 2026-12-28 | [One command installs the server, on Linux and on Windows](2026-12-28-one-command-install.md) | One command and two answers set up a server on an empty machine in about a minute and a half, on five Linux systems, also at a plain IP address with a certificate that browsers trust; on a real Windows it came back 15 times out of 15 after its Linux was shut down |
 | 2026-12-28 | [Tracegale on every board Zephyr supports, again](2026-12-28-board-survey.md) | 1,642 of 1,662 board configurations build the one line, as in November, after 13 that a release had broken were mended; a new check reads every board's options in two seconds |
 | 2026-12-26 | [Alerts by email, and single sign-on](2026-12-26-alerts-and-sign-on.md) | An email reaches people a minute after a device counts as silent, once, also when the mail server had been down; whoever follows its link signs in at the company's own provider and lands on the device's page; the server that holds the fleet's keys has no way out itself |

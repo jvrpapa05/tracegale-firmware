@@ -1,0 +1,127 @@
+{
+ "hours": 72,
+ "sims": 90,
+ "boards": 8,
+ "silent_at_the_end": 0,
+ "crashes_missing": 0,
+ "interruptions": [
+  {
+   "after_hours": 1.66,
+   "from": "2026-12-26 21:58:29",
+   "until": "2026-12-26 22:01:31"
+  }
+ ],
+ "at_the_start": {
+  "check_ins": 5775,
+  "log_records": 37650,
+  "metric_reports": 5766,
+  "crashes": 6,
+  "updates_installed": 29,
+  "updates_with_failures": 0,
+  "database_mb": 30,
+  "log_records_dropped": 28,
+  "containers_mb": {
+   "nginx": 93,
+   "broker": 16,
+   "server": 42,
+   "db": 75,
+   "outside": 8,
+   "decoder": 12
+  },
+  "device_rss_kb": {
+   "mean": 5478,
+   "max": 49280
+  },
+  "power_cuts": 238,
+  "crashes_provoked": 6,
+  "crashes_perhaps_lost_with_the_power": 1,
+  "connections": {
+   "27743": {
+    "slow": 157,
+    "none": 3641,
+    "refuse": 82,
+    "stall": 129,
+    "cut": 239,
+    "hang": 90,
+    "corrupt": 37,
+    "down": 465
+   },
+   "28183": {
+    "none": 1593,
+    "corrupt": 23,
+    "hang": 32,
+    "stall": 52,
+    "cut": 95,
+    "slow": 79,
+    "refuse": 30,
+    "down": 202
+   }
+  },
+  "events": {
+   "update": 4,
+   "power cut": 238,
+   "crash": 6,
+   "network down": 1,
+   "figures": 1
+  },
+  "wrong": 0
+ },
+ "at_the_end": {
+  "check_ins": 394501,
+  "log_records": 639873,
+  "metric_reports": 393457,
+  "crashes": 565,
+  "updates_installed": 1752,
+  "updates_with_failures": 10,
+  "database_mb": 671,
+  "log_records_dropped": 3698,
+  "containers_mb": {
+   "nginx": 92,
+   "broker": 13,
+   "server": 30,
+   "db": 167,
+   "outside": 9,
+   "decoder": 7
+  },
+  "device_rss_kb": {
+   "mean": 5290,
+   "max": 47352
+  },
+  "power_cuts": 17651,
+  "crashes_provoked": 569,
+  "crashes_perhaps_lost_with_the_power": 132,
+  "connections": {
+   "27743": {
+    "slow": 11533,
+    "none": 246115,
+    "refuse": 5814,
+    "stall": 8586,
+    "cut": 14470,
+    "hang": 5788,
+    "corrupt": 2826,
+    "down": 31240
+   },
+   "28183": {
+    "none": 107565,
+    "corrupt": 1279,
+    "hang": 2584,
+    "stall": 3809,
+    "cut": 6247,
+    "slow": 5072,
+    "refuse": 2471,
+    "down": 12438
+   }
+  },
+  "events": {
+   "update": 219,
+   "power cut": 17553,
+   "crash": 570,
+   "network down": 71,
+   "figures": 68,
+   "interrupted": 1,
+   "server fault": 40
+  },
+  "wrong": 0
+ },
+ "wrong": []
+}

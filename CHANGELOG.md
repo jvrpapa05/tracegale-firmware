@@ -4,12 +4,39 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
-## 1.0.0-rc.44 (unreleased)
+## 1.0.0 (2026-12-30)
+
+The first stable release: a self-hosted fleet platform for Zephyr firmware. From now on, every 1.x version works with what you build on this one: the device protocol, the firmware's functions and options, the server's API, upgrades and backups.
+
+What to do to move from rc.43: [docs/firmware/upgrading.md](docs/firmware/upgrading.md).
+
+### What's in it
+
+- **One line to turn on:** `CONFIG_TRACEGALE=y`, over the network your application already has: Ethernet, Wi-Fi or cellular, with HTTPS or MQTT.
+- **Crash reports** with the function, file and line, on Arm Cortex-M, RISC-V and Xtensa, grouped into issues. A crash is kept until the device can send it.
+- **Over-the-air updates** through MCUboot: downloads that go on where they stopped, staged rollouts, and a new version that has to prove itself or the old one comes back.
+- **Metrics and logs,** the ones that Zephyr has and your own, kept while a device is offline, with dashboards.
+- **Alerts by email,** for silent devices, crashes and failing updates.
+- **Enrollment:** devices make their own keys and get their own certificates on first boot.
+- **Organizations, projects and roles,** an audit log, limited API tokens and single sign-on.
+- **A server that looks after itself:** one command installs it, one click updates it, and it backs itself up every night, encrypted.
+- **Supported:** Zephyr v3.7 and v4.1 to v4.5, and the nRF Connect SDK v2.9 to v3.4.
+
+The firmware and the tools are open source, under Apache-2.0. The server is source-available: free for personal use, schools, charities, public institutions and small companies, and paid for bigger ones.
+
+### Tested
+
+- [Three days of everything going wrong](docs/reports/2026-12-29-soak-test.md): 98 simulated devices through 17,651 power cuts, a failing network and a failing server, with no wrong result.
+- The other results, with their data, are in [docs/reports/](docs/reports/). What hasn't been tried on real hardware yet, such as a bad update that goes back by itself, is in the [known limits](docs/firmware/known-limits.md).
+
+### New since rc.43
 
 - **No domain name yet? The VPS's IP address will do.** The web app opens at `https://<your-ip>`, with a certificate that browsers trust. One command adds a name later, and devices you have go on with the IP address.
 - **The VPS guide starts with securing the server:** updates, a key in place of a password, and what you see at each step.
 - **The nightly backup runs on small systems too,** such as Ubuntu 26.04's, which come without `cron`. The installer adds it.
+- **The foot of each page just says "Live".** Pages change as soon as something arrives, so the clock there is gone. When the connection is lost, it says since when and why.
 - **The installers say what each answer does,** and on Windows you can change it by running the same command again.
+- **The installer's questions work with Ubuntu 26.04's new `sudo`.** The first one used to hang there.
 
 ## 1.0.0-rc.43 (2026-12-28)
 
