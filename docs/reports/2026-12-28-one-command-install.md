@@ -68,6 +68,17 @@ changed to something that doesn't work, the test fails.
 
 The raw output is in [data/2026-12-28-one-command-install/](data/2026-12-28-one-command-install/).
 
+### What a real server found
+
+On 2026-12-29, someone ran the page's command on a rented server with Ubuntu 26.04, and **the first question never took their answer**. That
+system has a new `sudo`, written in Rust. With a script piped into it, it pauses a program that reads the keyboard, and wakes up only the
+script itself. The installer read each answer in a child of the script, which stayed paused.
+
+The test had missed it: that `sudo` can't run in a container on the test machine, so a stand-in had taken its place, which this report should
+have said. The installer now reads its answers in the script itself. The test has the real `sudo` and a login shell, and fails with the
+installer as it was. On that server, the rest of the installation then went through: the web app opened at its IP address with a trusted
+certificate, and only the ports on the page were open.
+
 ### What the test found first
 
 - **A backup that would never have run.** Ubuntu 26.04 can come without `cron`, though the folder for its jobs is there. The nightly backup
@@ -88,8 +99,9 @@ The raw output is in [data/2026-12-28-one-command-install/](data/2026-12-28-one-
   in the middle of a test. The task was started by hand there, where a PC starts it with Windows.
 - **Windows 10 and 11 themselves.** Windows Server 2025 shares its core with Windows 11, but it isn't the same.
 - **A device on the network reaching a Windows PC through its firewall.** The test connected from the PC itself.
-- **A certificate from the real Let's Encrypt.** These machines can't be reached from the internet, so it can't check them.
-- **A real rented server.** Providers differ in their firewalls and first settings.
+- **A renewal by the real Let's Encrypt.** A rented server got its first certificate for a plain IP address on 2026-12-29, trusted from
+  outside. It lasts six days, so the first renewal is still to come.
+- **Every provider.** One real rented server has run it, with Ubuntu 26.04. Providers differ in their firewalls and first settings.
 
 ## How to repeat it
 

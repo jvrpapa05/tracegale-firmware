@@ -63,19 +63,21 @@ failed() {
   fail "$1" "The last lines of $log:" "$(tail -n 12 "$log" | sed 's/^/    /')" "" "Once that's solved, run the same command again."
 }
 
-# Questions go to the person's terminal, since the script itself may come through standard input.
+# Questions go to the person's terminal, since the script itself may come through standard input. The answer is left in $answer, and ask is
+# never called in $(...): behind a pipe, Ubuntu 26.04's sudo stops the process that reads the terminal and wakes only the script's own.
+answer=""
 ask() {
-  local answer=""
+  answer=""
   printf '%s' "$1" >/dev/tty
   IFS= read -r answer </dev/tty || true
-  printf '%s' "$answer"
 }
 # With what each answer does, so that the person can choose.
 yes_or_no() {
   say "$1"
   say "  ${bold}Y${plain}  $2"
   say "  ${bold}N${plain}  $3"
-  case "$(ask "Y or N [Y]: ")" in [Nn]*) return 1 ;; *) return 0 ;; esac
+  ask "Y or N [Y]: "
+  case "$answer" in [Nn]*) return 1 ;; *) return 0 ;; esac
 }
 
 is_address() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
@@ -142,7 +144,8 @@ log_in() {
   say
   say "  Tracegale's packages are still private, so this needs your GitHub account, once it has access:"
   say "  $site/get-started/install/#early-access"
-  user=$(ask "  GitHub name: ")
+  ask "  GitHub name: "
+  user=$answer
   printf '  Token with only read:packages (it stays hidden): ' >/dev/tty
   IFS= read -rs token </dev/tty || true
   printf '\n' >/dev/tty
@@ -253,8 +256,8 @@ main() {
       say "Which address will your devices use to reach this machine?"
       say "${dim}A name such as fleet.example.com is best, since you can move it to another machine later."
       say "No name yet? Use the IP address (on a rented server, the public one your provider shows). You can add a name later.${plain}"
-      name=$(ask "Name or IP address${guess:+ [$guess]}: ")
-      name=${name:-$guess}
+      ask "Name or IP address${guess:+ [$guess]}: "
+      name=${answer:-$guess}
       say
     fi
   fi

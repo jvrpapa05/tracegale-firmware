@@ -186,21 +186,36 @@ curl -fsSL https://jvrpapa05.github.io/tracegale-firmware/install.sh | sudo bash
 
 === "With a domain"
 
-    | It asks | Answer |
+    | You see | Do this |
     |---|---|
-    | Name or IP address | `<your-domain>` |
-    | Open the web app on the internet? | **Y** |
-    | GitHub name and token | Only during [early access](install.md#early-access) |
+    | `Name or IP address [...]:` | Type `<your-domain>` and press Enter |
+    | `Open the web app on the internet` | Type `y` and press Enter |
 
 === "No domain yet"
 
-    | It asks | Answer |
+    | You see | Do this |
     |---|---|
-    | Name or IP address | `<your-ip>` |
-    | Open the web app on the internet? | **Y** |
-    | GitHub name and token | Only during [early access](install.md#early-access) |
+    | `Name or IP address [...]:` | If your VPS's public IP address is in the brackets, press Enter. If not, type it |
+    | `Open the web app on the internet` | Type `y` and press Enter |
 
-It takes a few minutes, and ends with a web address and a one-time code.
+| Then you see | What it means |
+|---|---|
+| `Installing Docker` | The longest wait. The seconds count up while it works |
+| `!! Getting the newest release`, in red | Only during [early access](install.md#early-access): it asks for your GitHub name and token next. The token stays hidden while you paste it |
+| `ok` in front of a line | That step is done |
+| `Tracegale is running.` | It's finished. Below it are the web address and a one-time code |
+
+!!! warning "Keep the code and the token to yourself"
+
+    Leave them out when you show this output to anyone.
+
+??? question "Does nothing happen when you press Enter?"
+
+    Press **Ctrl+C** and run the same command again. If it happens again, download the installer first:
+
+    ``` sh
+    curl -fsSL https://jvrpapa05.github.io/tracegale-firmware/install.sh -o tracegale.sh && sudo bash tracegale.sh
+    ```
 
 ## 5. Create your account
 
