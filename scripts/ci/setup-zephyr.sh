@@ -122,7 +122,13 @@ pip install --quiet --upgrade pip
 pip install --quiet "west==1.5.0"
 
 [ -d .west ] || west init -l --mf "$manifest" tracegale
-west update --narrow -o=--depth=1
+# Dozens of repositories, so a server that stumbles once shouldn't cost a whole run. What has arrived is kept.
+for try in 1 2 3; do
+  if west update --narrow -o=--depth=1; then break; fi
+  if [ "$try" -eq 3 ]; then exit 1; fi
+  echo "west update failed; trying again in $((try * 20)) seconds" >&2
+  sleep $((try * 20))
+done
 # Only what builds and tests need: the full requirements.txt adds compliance tools with heavy build needs.
 pip install --quiet \
   -r zephyr/scripts/requirements-base.txt \

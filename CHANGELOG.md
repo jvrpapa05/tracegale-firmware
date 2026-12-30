@@ -4,6 +4,19 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.1 (2026-12-30)
+
+A release of the server's web app. Nothing changes for firmware, or in the API's form.
+
+- **A download shows its real percentage,** such as 47%, on the rollout's page, the device's and in the side panel, with a small bar. It used to go in steps of ten. The database still gets only the tenths, so [a whole fleet updates as fast as before](docs/reports/2026-12-30-watching-a-fleet-update.md). `downloaded` in the API is now exact too.
+- **The side panel updates itself,** like the page beside it. A list of the newest check-ins goes on while it's open: the new ones appear at the top. A form that's being filled in is left alone.
+- **The front page's story stays in place while it plays,** and each part of it appears when its turn comes.
+- **The server has an inbox,** a tab on the Server page for what its administrators should know: a setting to change, a backup that's late, a full disk, an email that didn't go, unknown devices or a new version. Each is one line, which opens in the side panel with what to do, also straight from the overview, and goes away by itself once it's put right. The menu shows how many wait. Until now such a warning was cut off on the overview, and led to a page that didn't mention it.
+- **"2 more" on the overview opens the rest** of what needs you. It used to be only a number.
+- **A server installed on a VPS no longer warns about its own installer's setting,** `TRACEGALE_TRUSTED_PROXY`. It was harmless there: the web app is only reachable through the HTTPS in front of it.
+- **"Developed by PHITES Embedded Research and Development on Engineering" is a link** to https://innotech.ph, on the front page and at the foot of the others.
+- **The recovery of the project itself was tried** on an empty machine: [the report](docs/reports/2026-12-29-recovery-drill.md).
+
 ## 1.0.0 (2026-12-30)
 
 The first stable release: a self-hosted fleet platform for Zephyr firmware. From now on, every 1.x version works with what you build on this one: the device protocol, the firmware's functions and options, the server's API, upgrades and backups.

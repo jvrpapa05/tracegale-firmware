@@ -1,0 +1,18 @@
+The second round, on 2026-12-29 at 11:54 PM (Manila). Each line is a command of the guide, with its result and how long it took.
+
+exit 0, 62 s: sudo apt-get install -y -qq python3-venv shellcheck clang
+exit 0, 17 s: curl -fsSL https://get.docker.com | sudo sh
+exit 0, 21 s: the quick checks
+exit 125, 10 s: scripts/docs-site.sh
+exit 0, 82 s: cd server && docker compose up -d --build --wait
+
+scripts/docs-site.sh again, the same machine: exit 0
+The same with the download of its image blocked: tried three times in 40 s, then exit 1 with the reason
+
+tracegale-broker-1 Up 30 seconds (healthy)
+tracegale-db-1 Up 41 seconds (healthy)
+tracegale-decoder-1 Up 41 seconds (healthy)
+tracegale-nginx-1 Up 30 seconds (healthy)
+tracegale-outside-1 Up 41 seconds (healthy)
+tracegale-server-1 Up 36 seconds (healthy)
+login page 200 https://localhost:8444/setup

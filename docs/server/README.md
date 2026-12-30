@@ -903,8 +903,9 @@ scrape_configs:
 - [ ] The MQTT broker is over 0.9 busy for more than an hour. A fleet that large does better on HTTPS
 - [ ] From outside, the device port doesn't answer
 
-The **Overview** also shows server administrators settings to fix: a name only this machine has, no backups, a proxy setting that trusts
-too much, or a nearly full disk. The log says them at each start.
+The **Server** page has an **Inbox** for server administrators: settings to change (a name only this machine has, no backups, a proxy setting
+that trusts too much), a disk nearly full, a late backup, an email that didn't go, unknown devices or a new version. Each says what to do, and goes
+away once it's put right. The **Overview** lists them too, and the log says the settings at each start.
 
 **Without Prometheus,** say on the **Server** page who gets an [email](#email) when this server needs someone. Server administrators also see the essentials there: disk, memory, CPU, the MQTT broker, the messages being
 answered, the last backup, the database's size, and devices online in every project. What needs someone is also under **Needs

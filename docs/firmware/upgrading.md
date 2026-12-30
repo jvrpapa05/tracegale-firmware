@@ -44,6 +44,10 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.0 to 1.0.1
+
+Nothing in the firmware changed, the database stays the same, and there's nothing to do. Only the server's web app is new, so devices can stay on 1.0.0.
+
 ## From 1.0.0-rc.43 to 1.0.0
 
 Nothing in the firmware changed, the database stays the same, and there's nothing to do. Devices with a release candidate go on as they are, and can be updated whenever it suits you.

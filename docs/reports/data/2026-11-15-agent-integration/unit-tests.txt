@@ -17,4 +17,4 @@
 === RUN   TestConfigurationIsChecked
 --- PASS: TestConfigurationIsChecked (0.00s)
 PASS
-ok  	github.com/jvrpapa05/open-source-fleet-firmware-management/tools/mcp	1.140s
+ok  	github.com/jvrpapa05/tracegale-server/tools/mcp	1.140s

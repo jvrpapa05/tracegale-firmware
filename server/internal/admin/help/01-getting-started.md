@@ -56,7 +56,7 @@ The menu is in groups, which you can fold. It stays as you leave it.
 
 **Get started** connects your first device, with commands to copy.
 
-For server administrators, **Needs you** also lists what the server itself needs, such as a disk nearly full or no backup in two days.
+For server administrators, **Needs you** also lists what the server itself needs, such as a disk nearly full or no backup in two days. It opens with what to do, and the **Inbox** tab of the **Server** page has all of it.
 
 ### Everything about one row
 
