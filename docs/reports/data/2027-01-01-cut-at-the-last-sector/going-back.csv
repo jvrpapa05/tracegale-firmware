@@ -1,0 +1,9 @@
+mcuboot,update,cut,ran_before,ran_after,after_another_start,old_image_whole
+as released,first encrypted update,no cut,1.2,1.3,1.2,yes
+as released,first encrypted update,cut after step 140,1.2,never starts,never starts,no
+as released,later encrypted update,no cut,1.3,1.4,1.3,yes
+as released,later encrypted update,cut after step 140,1.3,1.4,1.4,no
+corrected,first encrypted update,no cut,1.2,1.3,1.2,yes
+corrected,first encrypted update,cut after step 140,1.2,1.3,1.2,yes
+corrected,later encrypted update,no cut,1.3,1.4,1.3,yes
+corrected,later encrypted update,cut after step 140,1.3,1.4,1.3,yes

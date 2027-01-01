@@ -1,0 +1,21 @@
+A power cut while MCUboot swaps the last sector can leave a device that doesn't start.
+
+With "swap using offset", a swap that was cut goes on from where it was. While the last sector is swapped, MCUboot then reads the
+header of the new image in place of the old one's, because bs->idx counts from 1 and last_idx from 0. If the new image is encrypted
+and the old one isn't, such as one that was programmed over a cable, the swap fails at this start and at every other.
+
+In MCUboot up to 2.5.2. Reported at https://github.com/mcu-tools/mcuboot/issues/2991, and this is the change that's proposed in
+https://github.com/mcu-tools/mcuboot/pull/3030. From your workspace's folder:
+
+    git -C bootloader/mcuboot apply <tracegale>/firmware/patches/mcuboot-swap-offset-last-sector.patch
+
+diff --git a/boot/bootutil/src/swap_offset.c b/boot/bootutil/src/swap_offset.c
+--- a/boot/bootutil/src/swap_offset.c
++++ b/boot/bootutil/src/swap_offset.c
+@@ -172,5 +172,5 @@ int boot_read_image_header(struct boot_loader_state *state, int slot,
+                     if ((bs->idx > BOOT_STATUS_IDX_0 ||
+                          (bs->idx == BOOT_STATUS_IDX_0 && bs->state == BOOT_STATUS_STATE_1)) &&
+-                        bs->idx <= last_idx) {
++                        (bs->idx - BOOT_STATUS_IDX_0) <= last_idx) {
+                         slot = 1;
+                         off = 0;

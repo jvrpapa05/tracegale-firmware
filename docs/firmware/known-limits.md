@@ -46,6 +46,8 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
 
 ## Updates
 
+- **A first encrypted update can be fatal if the power goes in its last moment.** MCUboot up to 2.5.2, with swap using offset, then never starts
+  the device again. The [correction](README.md#encrypted-images) is one line, and has to be in the bootloader before the device leaves.
 - **A bad release is fixed with a newer one.** Devices refuse older versions, and ending a rollout brings nothing back.
 - **A failing rollout pauses itself, but isn't ended or undone.** It pauses after as many failed devices as you set when you
   started it, 5 unless you change it; the API and the CI action never pause by themselves unless asked. Each device protects

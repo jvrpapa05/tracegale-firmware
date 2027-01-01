@@ -1,0 +1,7 @@
+seed,swap,encrypted,rounds,cuts,did_not_start
+1,offset,yes,420,840,0
+2,offset,yes,418,836,0
+3,offset,yes,418,836,0
+4,offset,yes,419,839,0
+6,move,no,275,551,0
+5,offset,no,499,998,0

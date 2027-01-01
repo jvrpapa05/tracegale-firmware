@@ -9,6 +9,9 @@ image a device goes back to. It's fixed in 1.0.0-rc.30.
 A value in flash that crashes the firmware at start would end a device: it would crash at every start, with nobody near to help. So
 whatever a fault leaves there, the device has to come up.
 
+> **Corrected on 1 January 2027:** cuts at random missed one moment that matters. With encrypted images, a cut at the swap's last sector can leave a board that
+> [doesn't start](2027-01-01-cut-at-the-last-sector.md), and there's a correction for it.
+
 ## What was tested
 
 | Test | How | Rounds | Result |

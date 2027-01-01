@@ -32,7 +32,7 @@ All 10,000 devices had the update in every run.
 
 **People wait behind the devices.** With either version, some pages said "The database isn't answering" while 10,000 devices downloaded over HTTPS at once: between 1% and 14% of
 them in a run. They came back by themselves, and the devices weren't affected. Pages and devices share the server's connections to the database, and most of
-its work in those two minutes is noting how far each device has come. That is still open.
+its work in those two minutes is noting how far each device has come. [1.0.2 mends it](2026-12-30-people-first.md).
 
 ## The setup
 

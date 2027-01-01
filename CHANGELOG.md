@@ -4,6 +4,16 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.0.2 (2027-01-02)
+
+A release of the server. Tracegale's firmware stays as it is, and so does the API's form. There's a warning for encrypted updates.
+
+- **The web app answers while a whole fleet updates.** With 10,000 devices downloading at once over HTTPS, 6% of the pages said "The database isn't answering". People now have connections to the database of their own, which no device can take, and the server writes how far the downloads are once a second instead of once for each device. [Measured](docs/reports/2026-12-30-people-first.md): none of 3,148 pages failed, the devices were as fast as before, and the database worked a fifth less.
+- **The front page says which versions are supported,** of Zephyr and of the nRF Connect SDK, and links to the first steps, the supported boards, the firmware and tools, and the server's licence.
+- **If you encrypt your updates, correct MCUboot before you build it for a product.** With swap using offset, a power cut at the last sector of a device's first
+  encrypted update leaves it dead until someone connects a cable. The fault is in MCUboot up to 2.5.2. [The guide](docs/firmware/README.md#encrypted-images)
+  has the correction, one line, as a patch, and [the report](docs/reports/2027-01-01-cut-at-the-last-sector.md) has the details.
+
 ## 1.0.1 (2026-12-30)
 
 A release of the server's web app. Nothing changes for firmware, or in the API's form.

@@ -14,6 +14,8 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2027-01-01 | [A power cut at the swap's last sector can leave a board dead](2027-01-01-cut-at-the-last-sector.md) | With MCUboot 2.5.2 as released and encrypted images, one moment of the swap is fatal; with a correction of one line, no cut does harm |
+| 2026-12-30 | [People get their pages while ten thousand devices update](2026-12-30-people-first.md) | With 10,000 devices downloading at once over HTTPS, none of 3,148 pages failed, against 6% with 1.0.1, and the slowest took 1.2 seconds instead of 16; the devices were as fast, and the database worked a fifth less |
 | 2026-12-30 | [Watching ten thousand devices update costs the devices nothing](2026-12-30-watching-a-fleet-update.md) | With the real percentage on 20 open pages, 10,000 devices updated as fast as before, in 2.0 minutes over HTTPS and 5.7 over MQTT; the database wrote no more, and used 18% more processor time over MQTT |
 | 2026-12-29 | [The project comes back on an empty machine](2026-12-29-recovery-drill.md) | From its second copy alone, with about four minutes of commands: the history, the notes, the checks, the documentation and a running server; four things that the guide or its scripts lacked are mended |
 | 2026-12-29 | [Three days of everything going wrong](2026-12-29-soak-test.md) | 98 simulated devices ran for 72 hours through 17,651 power cuts, a failing network and a failing server: 394,501 check-ins and 1,752 updates, with no wrong result, no silent device and no lost board |

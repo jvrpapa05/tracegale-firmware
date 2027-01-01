@@ -44,6 +44,13 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.1 to 1.0.2
+
+Nothing in Tracegale's firmware changed, and the database stays the same. Only the server is new, so devices can stay on 1.0.0.
+
+**If you encrypt your updates,** correct MCUboot before you program more boards: [one line](README.md#encrypted-images). MCUboot can't be updated over the air, so boards
+that are out keep theirs. There, avoid cutting the power during their first encrypted update.
+
 ## From 1.0.0 to 1.0.1
 
 Nothing in the firmware changed, the database stays the same, and there's nothing to do. Only the server's web app is new, so devices can stay on 1.0.0.

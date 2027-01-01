@@ -30,6 +30,7 @@ Usage: run_ota.py --mcuboot BIN --base BIN --next BIN --bad BIN --wrong-key BIN 
 """
 
 import argparse
+import mmap
 import os
 import random
 import subprocess
@@ -86,6 +87,46 @@ def cut_in_swap(folder, flash, seconds, images):
     time.sleep(seconds)
     board.stop()
     return not any(first_slot(flash, len(image)) == image for image in images)
+
+
+def steps_done(view, first):
+    """How far a swap using offset is: MCUboot marks each step at the end of the first slot, two for each sector, 4 bytes apart."""
+    return sum(1 for at in range(first, SLOT0 + SLOT_SIZE - 64, 4) if view[at] != 0xFF and at < first + 2048)
+
+
+def cut_at_steps(folder, whole, image, start):
+    """Cuts the power right after each of the swap's last steps, one cut for each new board, which then has to start. MCUboot up to 2.5.2
+    picks the wrong image header in the last sector, and with a first encrypted update the board never starts again: see
+    firmware/patches/mcuboot-swap-offset-last-sector.patch."""
+    flash = folder / "steps.bin"
+
+    def board(until):
+        flash.write_bytes(whole)
+        other_updater_installs(flash, image, start)
+        return Rig(folder, flash, until=until)
+
+    board("uart:~$").stop()
+    end = flash.read_bytes()[SLOT0 + SLOT_SIZE - 4096:SLOT0 + SLOT_SIZE]
+    first = SLOT0 + SLOT_SIZE - 4096 + next(i for i, byte in enumerate(end) if byte != 0xFF)
+    steps = steps_done(flash.read_bytes(), first)
+    reached = set()
+    for step in range(steps - 3, steps + 1):
+        for _ in range(5):
+            rig = board("Swap type: ")
+            with open(flash, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as view:
+                limit = time.time() + 30
+                while view[first + 4 * (step - 1)] == 0xFF:
+                    assert time.time() < limit, rig.output[-1500:]
+                rig.proc.kill()
+                rig.proc.wait()
+                at = steps_done(view, first)
+            reached.add(at)
+            Rig(folder, flash).stop()
+            if at == step:
+                break
+    # The one that matters: the last sector of the old image wasn't yet put aside.
+    assert steps - 2 in reached, f"cut only after {sorted(reached)} of {steps} steps"
+    return steps, sorted(reached)
 
 
 def wait_device(device, check, seconds, kick=False):
@@ -326,6 +367,11 @@ def run(args):
             device = Rig(folder, flash)
             wait_device(device, lambda s: s.get("successes", "0") != "0", 90, kick=True)
             print(f"ok: {cuts} power cuts in the middle of MCUboot's swap, and the device always started, and checks in")
+
+            # 9. The same at chosen steps, on a board that was programmed over a cable and gets its first update.
+            if args.image_start:
+                steps, reached = cut_at_steps(folder, bytes(data), newer, args.image_start)
+                print(f"ok: a cut after each of the swap's last steps, {reached} of {steps}, and the board always started")
         finally:
             device.stop()
             server.stop()

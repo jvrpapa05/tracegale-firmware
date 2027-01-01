@@ -936,6 +936,19 @@ SB_CONFIG_BOOT_ENCRYPTION_KEY_FILE="/path/outside/the/repository/encryption-key.
 > **Upload `zephyr.signed.encrypted.bin`.** The `zephyr.signed.bin` beside it is **not** encrypted: never upload that one. The release's
 > page on the server says **Encrypted** for the right one.
 
+> [!CAUTION]
+> **Correct MCUboot before you build it for a product.** With swap using offset, the default on most chips since Zephyr v4.3, a power cut while
+> it swaps the last sector does harm. In a device's **first** encrypted update, the device never starts again without a cable. In a later one it
+> starts, but can't go back to the old image. It's [known](https://github.com/mcu-tools/mcuboot/issues/2991), not yet corrected in MCUboot 2.5.2,
+> and [measured here](../reports/2027-01-01-cut-at-the-last-sector.md). In your workspace's folder:
+>
+> ```sh
+> git -C bootloader/mcuboot apply <tracegale>/firmware/patches/mcuboot-swap-offset-last-sector.patch
+> ```
+>
+> `<tracegale>` is where this repository is on your machine. Swap using move doesn't have the fault:
+> `SB_CONFIG_MCUBOOT_MODE_SWAP_USING_MOVE=y`. Devices that are out already have the MCUboot they were made with.
+
 > [!WARNING]
 > **Turn on your chip's readout protection.** Every device with the same bootloader holds the same decryption key in its flash.
 
@@ -1007,7 +1020,7 @@ flowchart TD
 | The connection drops | Continues from the same byte at its next check-in |
 | The power goes off during the download | Finds its place from what's in flash, and sends for at most one page and one message again |
 | The firmware crashes during the download | Continues from the same byte after the restart. More: [a way out of a crash loop](#a-way-out-of-a-crash-loop) |
-| The power goes off during MCUboot's swap | MCUboot finishes the swap at the next start |
+| The power goes off during MCUboot's swap | MCUboot finishes the swap at the next start. With [encrypted images](#encrypted-images), correct MCUboot first |
 | The download is damaged | Never asks MCUboot to try it. Reported as `damaged` |
 | The image is signed with another key | MCUboot refuses it, and the running image stays. Reported as `not_started` |
 | The new image crashes, hangs or can't reach the server | The previous image comes back. Reported as `reverted` |

@@ -408,6 +408,10 @@ if [ "$ci" = no ] && [ "$newest" = "$repo/ci/manifests/west-$tag.yml" ]; then
       signed=zephyr.signed.encrypted.bin
       encrypt=(--encrypt "$out/ota/encryption-key.pem")
       mode_args=(-DSB_CONFIG_BOOT_ENCRYPTION=y "-DSB_CONFIG_BOOT_ENCRYPTION_KEY_FILE=\"$out/ota/encryption-key.pem\"")
+      # As the guide says for encrypted images: without this, a power cut at the swap's last sector can leave a board that never starts.
+      git -C bootloader/mcuboot checkout --quiet -- boot/bootutil/src/swap_offset.c
+      git -C bootloader/mcuboot apply "$repo/firmware/patches/mcuboot-swap-offset-last-sector.patch"
+      trap 'git -C bootloader/mcuboot checkout --quiet -- boot/bootutil/src/swap_offset.c' EXIT
     fi
     mode_args+=("-DSB_CONFIG_MCUBOOT_MODE_SWAP_USING_${swap^^}=y")
     build_ota_image "base-$mode" 2 "${mode_args[@]}"
