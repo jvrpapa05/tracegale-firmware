@@ -78,7 +78,7 @@ The installer makes a key for your backups, and shows how to see it. Copy it int
         |---|---|
         | Docker, if it's missing | From your system's packages, or Docker's own installer |
         | Tracegale | `/opt/tracegale` |
-        | A backup every night at 3:15 | `/var/backups/tracegale` |
+        | A backup every night | `/var/backups/tracegale` |
         | Caddy, only if you open the web app on the internet | `/etc/caddy/Caddyfile` |
 
     === "Windows"
@@ -128,7 +128,7 @@ The installer makes a key for your backups, and shows how to see it. Copy it int
 
         ``` sh
         cd /opt/tracegale && sudo docker compose down -v
-        sudo rm -r /opt/tracegale /etc/cron.d/tracegale
+        sudo rm -rf /opt/tracegale /etc/cron.d/tracegale
         ```
 
         Your backups stay in `/var/backups/tracegale`.

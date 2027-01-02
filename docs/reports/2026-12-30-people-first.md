@@ -43,6 +43,19 @@ Over HTTPS, a usual page took longer than before: a quarter of a second. With 1.
 - **Devices:** `server/cmd/tgload`, each with its own key, certificate and encrypted connection.
 - **People:** a script that does what the page's own script does: it waits on `/live`, fetches the page, and waits a second.
 
+## On a machine that's too busy
+
+Added on 2027-01-02. For one night, others on the same host took about half of the test machine's processor. The test of everything at once (1,200 devices and 12 people for three minutes, on a server that Go's race detector slows down) ran there with both
+versions in turns, three times each:
+
+| | 1.0.1 | 1.0.2 |
+|---|---|---|
+| Runs in which something failed | 3 of 3 | 1 of 3 |
+| Runs in which a person's page or request failed | 3 | None |
+| Runs in which devices were told that the server is busy, and to send again later | 2 | 1 |
+
+Three runs each are few, so this shows a direction and no rate.
+
 ## What it doesn't show
 
 - **Real browsers.** They wait longer when a page takes long to draw, so they ask for less than this script did.

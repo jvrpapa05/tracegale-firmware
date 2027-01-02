@@ -14,6 +14,8 @@ Every report has the same parts:
 
 | Date | Report | Headline |
 |---|---|---|
+| 2027-01-02 | [Devices are answered as soon as the database is back](2027-01-02-database-comes-back.md) | Up to 1.0.2, a connection that hangs could keep every device out after an outage of the database was over; 1.1.0 gives up on one after two seconds, and two tests hold that |
+| 2027-01-02 | [A lost server comes back from the copy in a storage and the backup key](2027-01-02-lost-server.md) | With the installation, its settings and every local backup deleted, two files from a storage and the backup key brought back every device, account and setting; the test found two faults, both mended, and 2,200 hostile files of settings planted nothing |
 | 2027-01-01 | [A power cut at the swap's last sector can leave a board dead](2027-01-01-cut-at-the-last-sector.md) | With MCUboot 2.5.2 as released and encrypted images, one moment of the swap is fatal; with a correction of one line, no cut does harm |
 | 2026-12-30 | [People get their pages while ten thousand devices update](2026-12-30-people-first.md) | With 10,000 devices downloading at once over HTTPS, none of 3,148 pages failed, against 6% with 1.0.1, and the slowest took 1.2 seconds instead of 16; the devices were as fast, and the database worked a fifth less |
 | 2026-12-30 | [Watching ten thousand devices update costs the devices nothing](2026-12-30-watching-a-fleet-update.md) | With the real percentage on 20 open pages, 10,000 devices updated as fast as before, in 2.0 minutes over HTTPS and 5.7 over MQTT; the database wrote no more, and used 18% more processor time over MQTT |

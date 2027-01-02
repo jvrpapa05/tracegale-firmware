@@ -1,0 +1,41 @@
+# First run: the test expected one backup and found two, since a new server now makes one of its own. Its log wasn't kept.
+
+# Second run
+[23:39:10] publishing 9.0.0-rc.1
+[23:51:30] installing from the bundle
+[23:52:28] publishing 9.0.0-rc.2
+[00:07:48] publishing 9.0.0-rc.3 (broken)
+[00:24:25] publishing 9.0.0-rc.4
+Traceback (most recent call last):
+  File "server/test/e2e_update.py", line 543, in <module>
+    main()
+  File "server/test/e2e_update.py", line 454, in main
+    assert done.returncode == 0 and "Restored from the backup of" in done.stderr and "The settings come from" in done.stderr, done.stdout[-1500:] + done.stderr[-3000:]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError:  Network tgupdate-e2e_internal  Creating
+ Network tgupdate-e2e_internal  Created
+ Volume tgupdate-e2e_secrets-server  Creating
+ Volume tgupdate-e2e_secrets-server  Created
+ Volume tgupdate-e2e_secrets-tls  Creating
+ Volume tgupdate-e2e_secrets-tls  Created
+ Volume tgupdate-e2e_secrets-db  Creating
+ Volume tgupdate-e2e_secrets-db  Created
+ Volume tgupdate-e2e_secrets-offline  Creating
+ Volume tgupdate-e2e_secrets-offline  Created
+ Volume tgupdate-e2e_symbols  Creating
+ Volume tgupdate-e2e_symbols  Created
+tracegale-backup: usage: backup | restore-files | restore-db | backup-key
+
+The settings in <work>/fetched/tracegale-20270101T163954Z.env.age can't be opened with this key.
+
+
+# Third run
+[01:15:17] publishing 9.0.0-rc.1
+[01:31:29] installing from the bundle
+[01:32:36] publishing 9.0.0-rc.2
+Traceback (most recent call last):
+  File "server/test/e2e_update.py", line 391, in main
+    assert [b for b in backups.glob("*.tgbackup") if b not in made], "the server made no backup of its own"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: the server made no backup of its own
+Kept for a look, as TG_KEEP asks: <work>/home/tracegale; remove with docker compose -p tgupdate-e2e110 down -v there

@@ -4,6 +4,18 @@ Tracegale's releases. Versions follow Semantic Versioning, and the firmware and 
 every 1.x release the device protocol, the firmware's public API and Kconfig options, the admin API, upgrades and backups stay
 compatible.
 
+## 1.1.0 (2027-01-02)
+
+A release of the server. Tracegale's firmware stays as it is.
+
+- **Backups are in the web app.** The Server page has a Backups tab: how often, from every hour to once a day, at which hour and for how long they're kept, with the next one, the ones that are there, and a button for one right now. A choice that the disk has no room for is refused.
+- **Each backup can be copied elsewhere by itself:** to AWS S3, Google Cloud Storage, Backblaze B2 or any other storage that speaks S3. The bucket and its key are typed in the web app and tried before they're saved. The copies are encrypted, and the key only has to be able to write, so whoever breaks into the server can neither read nor delete them. Storage in your own network has to be allowed on the machine first. [The guide](server/internal/admin/help/15-backups.md) has the steps for each, and for storage that doesn't speak S3.
+- **A restore brings the server's settings back too,** from the copy beside the backup. Those that decide what runs on the machine aren't taken from a storage, where
+  someone else could have put them: you're shown them instead.
+- **An email when a new version is out,** if you tick the box on the Server page. Nothing installs itself.
+- **You choose how full the disk may be** before the server's email comes: 70, 80, 90 or 95%. A second one comes when it's nearly full.
+- **Devices are answered as soon as the database is back,** after a full disk for example. Until now they could be told to come back later for up to two minutes more, while the web app already worked. They lost nothing. [The report](docs/reports/2027-01-02-database-comes-back.md).
+
 ## 1.0.2 (2027-01-02)
 
 A release of the server. Tracegale's firmware stays as it is, and so does the API's form. There's a warning for encrypted updates.

@@ -1,0 +1,19 @@
+[02:07:35] publishing 9.0.0-rc.1
+[02:21:10] installing from the bundle
+[02:22:04] publishing 9.0.0-rc.2
+[02:31:04] publishing 9.0.0-rc.3 (broken)
+[02:40:59] publishing 9.0.0-rc.4
+[02:55:17] starting a server from a copy of the repository
+[02:58:17] publishing 9.0.0-rc.1
+[03:05:20] moving it to the bundle
+[03:07:06] publishing 9.0.0-rc.2
+PASS install.sh installs 9.0.0-rc.1 from its bundle, with images by digest and nothing built, and makes a backup key, for someone who isn't root, from a registry with a login
+PASS to a registry that asks for a login, the Server page says how to give the updater one
+PASS one click on the Server page moved 9.0.0-rc.1 to 9.0.0-rc.2 in 71 s: a backup first, every device kept, .env untouched, the updater replaced by the new one, and 9.0.0-rc.2's documentation in it, though whoever installed it isn't root, and what it wrote is theirs
+PASS a release whose server doesn't start went back to 9.0.0-rc.2 by itself in 86 s, with nothing lost
+PASS a release signed by an unknown key is refused when checked, never offered, and can't be started by asking for it
+PASS the web app set up copies at a storage service, with a key that can only write: a wrong key was told at once, and a backup made with one click was in the bucket right after
+PASS on a new host, 9.0.0-rc.2's bundle restored the server from the copy and the backup key alone, its settings too: every device kept, the updater works in the new folder, and the copies waited until someone let them go on
+PASS install.sh --move took over a server run from a copy of the repository, as 9.0.0-rc.1 by digest, after a backup: its devices, accounts and settings kept, and a second move refused
+PASS the moved server then went from 9.0.0-rc.1 to 9.0.0-rc.2 with one click in 77 s
+All 9 one-click update checks passed.

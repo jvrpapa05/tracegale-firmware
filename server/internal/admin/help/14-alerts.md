@@ -74,7 +74,12 @@ A server administrator does this once.
    ![The form for the SMTP server: its name, port, encryption, login and the sender.](images/email-set-up.png)
 
 2. Click **Save**, then **Send a test**. If it doesn't arrive, the page says what the SMTP server answered.
-3. Under **When this server needs someone**, say who hears when its disk fills up, a backup is missing, or it's short of memory.
+3. At **Email server problems to**, say who hears when its disk fills up, a backup is missing, or it's short of memory.
+
+   | Choice | What it does |
+   |---|---|
+   | **Disk limit** | 80% full at first. A second email comes when it's nearly full |
+   | **Also when a new version is out** | One email for each new version. Nothing installs itself |
 
    ![Email on the Server page, once it's set up.](images/server-email.png)
 

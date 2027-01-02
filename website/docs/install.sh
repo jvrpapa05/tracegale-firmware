@@ -334,16 +334,8 @@ main() {
     work "Starting Tracegale" start "$renamed" || failed "Tracegale didn't start."
   fi
 
-  # Small systems, such as Ubuntu 26.04's, have the folder but not the program that reads it.
-  if ! command -v cron >/dev/null && ! command -v crond >/dev/null && command -v apt-get >/dev/null; then
-    work "Installing cron, for a backup every night" apt_install cron || true
-  fi
-  if [ -d /etc/cron.d ] && { command -v cron || command -v crond; } >/dev/null; then
-    if [ ! -f /etc/cron.d/tracegale ]; then echo "15 3 * * * root $dir/backup.sh $backups" >/etc/cron.d/tracegale; fi
-    work "Making a backup" ./backup.sh "$backups" || failed "The backup didn't work."
-  else
-    note="This machine has no cron, so make a backup every day yourself: sudo $dir/backup.sh $backups"
-  fi
+  # From here on the server makes one every night by itself. This one shows that it works here.
+  work "Making a backup" ./backup.sh "$backups" || failed "The backup didn't work."
 
   url=$(sed -n 's/^TRACEGALE_WEB_URL=//p' .env)
   url=${url:-https://localhost:8444}

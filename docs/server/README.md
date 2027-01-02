@@ -12,8 +12,8 @@ You need Docker with Compose, and nothing else. The first start makes the server
 | Fleet | CPU | Memory | Disk |
 |---|---|---|---|
 | Up to 10,000 devices | 1 core | 1 GB | 20 GB |
-| **Up to 100,000 devices: recommended** | **2 cores** | **2 GB** | **100 GB SSD** |
-| 100,000 devices that must all be back quickly after an outage | 4 cores | 4 GB | 100 GB SSD |
+| **Up to 100,000 devices: recommended** | **2 cores** | **2 GB** | **200 GB SSD** |
+| 100,000 devices that must all be back quickly after an outage | 4 cores | 4 GB | 200 GB SSD |
 
 These were measured, on small machines made with the kernel's own limits and no swap, with Docker and every part of the
 server counted: [the report](../reports/2026-12-20-server-sizes.md). Use x86-64: Arm servers, such as a Raspberry Pi, are
@@ -25,7 +25,7 @@ untested.
 | **2 cores, 2 GB** | 100,000 devices checking in over 2 minutes were all answered, 99% within 62 ms. After an outage, all 100,000 were back within 2 minutes 11 seconds |
 | **4 cores, 4 GB** | After an outage, 90% of 100,000 devices got in at their first try, and all within 1 minute 50 seconds |
 | **Memory** | The stack at rest: about 400 to 500 MB with the file cache, of which about 300 MB is its programs' own. Docker alone: under 30 MB |
-| **Disk** | Metrics from 100,000 devices checking in hourly take about 55 GB for 30 days. Logs, images, symbol files and backups add to that |
+| **Disk** | 100,000 devices checking in hourly take about 80 GB: their metrics 55 GB for 30 days, their check-ins 25 GB for 90. A backup of that is about 10 GB, by how small real records get, so a week of them on the server is 70 GB, and 30 days are 300 GB. Logs, images and symbol files add to that |
 
 > [!NOTE]
 > **The images are built one at a time.** All at once, as `docker compose up` alone does, they need more than 1 GB, and on a
@@ -299,7 +299,8 @@ The web app takes only the ports that SMTP servers use: 25, 26, 465, 587, 588, 2
 > **It worked if:** **Send a test** on the **Server** page brings you an email. If not, the page says what the SMTP server answered.
 
 The server itself can't reach any other network, since it holds the keys that your devices trust. A container of its own, `outside`, sends the email and has none of
-those keys. It also passes sign-ons on to your provider, and to no other address.
+those keys. It also passes sign-ons on to your provider, and copies of the backups to a storage service on the internet. It reaches nothing in your own network
+unless you allow it here. It can't read the copies: the backups are encrypted, and the connection to the storage service is the server's own. Its log names each new destination. If you want no copies at all to leave, set `TRACEGALE_BACKUP_STORAGE=none`.
 
 <details>
 <summary>My mail server or sign-on provider has a certificate from our own CA</summary>
@@ -610,6 +611,7 @@ Of each part's own log, which `docker compose logs` shows, the newest 100 MB are
 | Variable | Default | Meaning |
 |---|---|---|
 | `TRACEGALE_BACKUP_RECIPIENT` | None, so `backup.sh` refuses | The age public key (`age1...`) backups are encrypted to. See [Back up](#back-up) |
+| `TRACEGALE_BACKUP_STORAGE` | None | Allows copies of the backups to an S3 storage in your own network, such as `http://192.168.1.20:9000`, or on another port than 443. A service on the internet needs nothing here. With `none`, no copy can leave this machine, whatever is set in the web app |
 
 [Single sign-on](#single-sign-on) and [email](#email) have sections of their own.
 
@@ -780,20 +782,24 @@ docker compose run --rm backup backup-key > tracegale-backup.key
 
 ### Each backup
 
+A server installed from a release makes them itself, every night, and copies them to a storage service if you like. The web app has it under **Server**,
+**Backups**: [Back up, and keep a copy elsewhere](../../server/internal/admin/help/15-backups.md).
+
+By hand, or for a server built from source:
+
 ```sh
 ./backup.sh /var/backups/tracegale
 ```
 
-It writes a new file there, with a copy of `.env` beside it, and then removes those older than 30 days. The newest seven always stay. For another number of days,
-name it last: `./backup.sh /var/backups/tracegale 90`.
-
-Daily is a sensible start, with a crontab line on the server:
+It writes a new file there, with a copy of `.env` beside it. Then it removes what's no longer needed: of the last two days all stay, before that the last of
+each day, for 30 days, and the newest seven always. For another number of days, name it last: `./backup.sh /var/backups/tracegale 90`. Built from source,
+have cron run it every day:
 
 ```text
 15 3 * * * /opt/tracegale/server/backup.sh /var/backups/tracegale
 ```
 
-- [ ] Copy each file off the host
+- [ ] Keep a copy of each file off the host
 - [ ] Back up right after adding many devices, such as a production run. A restore refuses the ones it doesn't know, until you take them back
 
 <details>
@@ -812,7 +818,8 @@ age -d -i tracegale-backup.key database.dump.age > database.dump
 <!-- icon: lucide/archive-restore -->
 <!-- summary: Bring a server back on a new host, and have its devices carry on. -->
 
-1. On the new host, check out the same version or a later one, or unpack the bundle of its release. Put your `.env` in it, and don't start it.
+1. On the new host, check out the same version or a later one, or unpack the bundle of its release. Don't start it. Without a `.env` there, `restore.sh` takes the
+   one that was kept beside the backup.
 2. If the host has another name, set `TRACEGALE_SERVER_NAMES`. Point the old name at the new host too, because devices still use it.
 3. Restore:
 
@@ -890,6 +897,7 @@ scrape_configs:
 | `tracegale_mqtt_bridge_connected` | 1 while the server is connected to the MQTT broker |
 | `tracegale_mqtt_broker_busy_ratio` | How much of its time the broker's one thread has something to do, from 0 to 1 |
 | `tracegale_last_backup_timestamp_seconds` | When the backup tool last finished a backup; missing until the first |
+| `tracegale_last_backup_copy_timestamp_seconds` | When a backup was last copied to a storage service; missing until the first |
 
 ### Alerts worth having
 
@@ -898,6 +906,7 @@ scrape_configs:
 - [ ] Connection waits grow
 - [ ] Free disk is under 10%
 - [ ] The last backup is over a day old: `time() - tracegale_last_backup_timestamp_seconds > 93600`
+- [ ] The last copy elsewhere is as old: `time() - tracegale_last_backup_copy_timestamp_seconds > 93600`
 - [ ] A retention step hasn't succeeded for a day
 - [ ] The MQTT bridge is at 0 for more than a few minutes
 - [ ] The MQTT broker is over 0.9 busy for more than an hour. A fleet that large does better on HTTPS
@@ -909,8 +918,8 @@ away once it's put right. The **Overview** lists them too, and the log says the 
 
 **Without Prometheus,** say on the **Server** page who gets an [email](#email) when this server needs someone. Server administrators also see the essentials there: disk, memory, CPU, the MQTT broker, the messages being
 answered, the last backup, the database's size, and devices online in every project. What needs someone is also under **Needs
-you** on the **Overview**: a disk 80% full, first in the list from 90% or under 2 GB free; a backup over 26 hours old, first
-from 50 hours or when there's none; memory or CPU over 85%; the MQTT broker from 90%.
+you** on the **Overview**: a disk 80% full, or the percentage chosen there, first in the list from 90% or under 2 GB free; a backup two hours late, first
+once a second one is missing or when there's none; a copy of the backups that failed; memory or CPU over 85%; the MQTT broker from 90%.
 
 ## On a bad day
 <!-- icon: lucide/cloud-lightning -->
@@ -929,7 +938,8 @@ is on the disk.
 | **The disk returns wrong data** | The next backup fails, and the overview says that one is missing. Restore the last good one on another disk |
 
 The first four are tested before every release, with devices checking in all the while: every message that had been acknowledged is there afterwards, once.
-Reports: [the first three](../reports/2026-12-25-bad-days.md), [the clock and the restore](../reports/2026-12-26-restores-and-clocks.md), and
+Reports: [the first three](../reports/2026-12-25-bad-days.md), [the database's return](../reports/2027-01-02-database-comes-back.md),
+[the clock and the restore](../reports/2026-12-26-restores-and-clocks.md), and
 [the whole fleet](../reports/2026-12-26-a-fleet-updates.md).
 
 > [!NOTE]
@@ -1004,11 +1014,12 @@ A DHCP reservation or a static address arrives sooner. Binding `0.0.0.0` avoids 
 | `nginx` | The network and the Unix sockets | The server certificate's key |
 | `broker` | The network and its own socket. Not the database's network | The server certificate's key |
 | `server` | The database, its own sockets, and those of the decoder, the broker and `outside` | Device CA key, session key, database password |
-| `outside` | Your mail server and your sign-on provider. It's alone on its network, and only the server reaches its socket | The mail server's password |
+| `outside` | Your mail server, your sign-on provider, and storage services on the internet, over HTTPS. It's alone on its network, and only the server reaches its socket | The mail server's password |
 | `decoder` | Nothing: it has no network. Only the server reaches its socket. GDB runs as a user of its own for each worker, which can write nowhere | None. It reads symbol files, and can't write them |
 | `db` | Nothing outside. It runs as PostgreSQL's own user, never root | Database password |
 | `init` | Nothing at all. It runs once at startup | All of them, because it creates them. It's the only one with the server CA's key |
-| `backup` | The database. It runs only when `backup.sh` or `restore.sh` starts it | All of them, to back them up and restore them. It encrypts them before they leave it, and holds no key that decrypts |
+| `updater` | Docker, to install releases and to run `backup`. It has no network, and only the server reaches its socket. The server can ask it for an update that's signed, for a backup, and for the encrypted backups, and for nothing else | The settings in `.env` |
+| `backup` | The database. It runs only when the updater, `backup.sh` or `restore.sh` starts it | All of them, to back them up and restore them. It encrypts them before they leave it, and holds no key that decrypts |
 
 `server` and `db` have no route to the internet. Containers run read-only with no capabilities, except `db`, which needs to write,
 `init`, which sets file owners, and `decoder`, which may change users and nothing else.

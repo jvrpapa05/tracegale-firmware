@@ -62,7 +62,7 @@ have run Tracegale on their own products, over Wi-Fi and cellular links, with up
 - **The MQTT broker uses one processor core,** so a fleet of more than about 50,000 devices is back from an outage sooner over HTTPS. Day to day it
   has plenty of room: [how far one server goes](../server/scale.md).
 - **Alerts go by email only.** For anything else, such as a chat, let Prometheus read the server's measurements.
-- **Backups stay on the server's own disk.** Copy them somewhere else; [Back up](../server/README.md#back-up) says how.
+- **Backups stay on the server's own disk until you say where else.** [Back up, and keep a copy elsewhere](../../server/internal/admin/help/15-backups.md) has the steps.
 - **A device added by hand before 1.0.0-rc.18 isn't on the MQTT broker's revocation list** when it's revoked: its certificate
   wasn't kept. The server still refuses everything it sends. Devices added since, enrolled devices and enrollment keys are.
 - **Device certificates can't be rotated remotely.** If a device's key leaks, revoke the device and provision it again.

@@ -44,6 +44,14 @@ server/upgrade.sh <version> <backup folder>
 
 > Devices and servers of different versions work together within 1.x. A feature that needs both appears once both are upgraded.
 
+## From 1.0.2 to 1.1.0
+
+Nothing in Tracegale's firmware changed, so devices can stay on 1.0.0. The server's database is upgraded by itself.
+
+- [ ] **Look at the new Backups tab** on the Server page. The server now makes its own backups, every night until you choose otherwise, into the same folder as before
+- [ ] **Set up a copy elsewhere:** [the steps](../../server/internal/admin/help/15-backups.md#copy-elsewhere)
+- [ ] The installer's line in `crontab` can stay or go. If it stays, there's one backup more each night
+
 ## From 1.0.1 to 1.0.2
 
 Nothing in Tracegale's firmware changed, and the database stays the same. Only the server is new, so devices can stay on 1.0.0.

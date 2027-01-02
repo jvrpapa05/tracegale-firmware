@@ -4,9 +4,9 @@
 |---|---|
 | **Protocol version** | 1 |
 | **Revision** | 1.0 |
-| **Matches release** | Tracegale 1.0.2 |
+| **Matches release** | Tracegale 1.1.0 |
 | **Date** | 20 December 2026 |
-| **Status** | Draft, until Tracegale 1.0.0 is released |
+| **Status** | In force since Tracegale 1.0.0, and kept compatible through every 1.x release |
 | **Author** | John Papa |
 | **Copyright** | © 2026 PHITES Embedded Research and Development on Engineering |
 | **Licence** | Apache License 2.0 |
@@ -1382,6 +1382,7 @@ Tracegale release changed in the protocol, and each revision of this document.
 - **Tracegale 1.0.0, 30 December 2026.** No change to messages.
 - **Tracegale 1.0.1, 30 December 2026.** No change to messages.
 - **Tracegale 1.0.2, 2 January 2027.** No change to messages.
+- **Tracegale 1.1.0, 2 January 2027.** No change to messages.
 
 ### 14.2 Revisions of this document
 

@@ -1,5 +1,5 @@
 # When something goes wrong
-<!-- order: 14 -->
+<!-- order: 15 -->
 <!-- icon: lucide/life-buoy -->
 <!-- summary: What common problems mean, and what to do. -->
 

@@ -43,4 +43,4 @@ docker compose up -d --wait && docker compose restart nginx
 
 > With Pangolin's sign-on, people log in twice: at Pangolin, then at Tracegale.
 
-Next: [When something goes wrong](12-troubleshooting.md).
+Next: [Back up, and keep a copy elsewhere](15-backups.md).

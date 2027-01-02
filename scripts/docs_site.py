@@ -52,6 +52,7 @@ GUIDES = [
     "09-logs",
     "10-accounts",
     "11-remote-access",
+    "15-backups",
     "12-troubleshooting",
 ]
 
